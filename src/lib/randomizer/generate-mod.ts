@@ -48,8 +48,8 @@ import { shuffleShareOf } from '@/lib/shuffle-amount';
 import { DEFAULT_MOD_EXTRAS, openClassItems, type ModExtras } from '@/lib/mod-extras';
 import { scaleExperienceRows } from '@/lib/randomizer/experience-scaler';
 import { applyMutations, preApplyMagicAffixMutationsFor, getMutationExcludedSkillsFor, hasMutation } from '@/lib/randomizer/mutations';
-import { KRAMPUS_NAME_KEY } from '@/lib/randomizer/mutations/krampus';
-import { krampusAssetFiles, useKrampusUnit, monsterStringsWithKrampus } from '@/lib/krampus-assets';
+import { KRAMPUS_NAME_KEY, KRAMPUS_HELPER_KEY } from '@/lib/randomizer/mutations/krampus';
+import { krampusAssetFiles, useKrampusUnit, monsterStringsWithKrampus, presentAssetFiles, itemNamesWithPresent, uniqueGraphicsWithPresent } from '@/lib/krampus-assets';
 import { MUTATIONS } from '@/lib/mutations/registry';
 import { mutationSavepathSuffix } from '@/lib/mutations/custom';
 import { buildGambleTable } from '@/lib/randomizer/mutations/house-always-wins';
@@ -59,7 +59,7 @@ import chatPanelHdRaw from '@/lib/randomizer/ui/chatpanelhd.json';
 import { applyForgottenArts, configureForgottenArtsShop, addSpellSynergyTooltips, AKARA_SHOP_WEIGHTS, SPELL_SHOP_ACTS, buildForgottenArtsItemGraphics, BOOK_SPELLS, FORGOTTEN_ARTS_PROGRESSION, FORGOTTEN_ARTS_EQUIPMENT, SPELL_EXPLORATION_REWARDS, EARLY_BOOK_SPELLS } from '@/lib/randomizer/mutations/forgotten-arts';
 import { buildGlobalSkillIcons } from '@/lib/sprites/global-skill-icons';
 import { buildForgottenArtsItemAssets } from '@/lib/sprites/forgotten-arts-items';
-import { seasonFilesForNow } from '@/lib/seasons/overlay';
+import { seasonDateFor, seasonFilesForNow } from '@/lib/seasons/overlay';
 import { openActsSavepath, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
 import { buildOpenActsFiles, runOpenActsShuffle } from '@/lib/randomizer/open-acts/generate';
 import type { OpenActsShuffle } from '@/lib/randomizer/open-acts/fill';
@@ -794,6 +794,9 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let levelsTxt: string | undefined;
   let monumodTxt: string | undefined;
   let monpropTxt: string | undefined;
+  let mutationCubemainTxt: string | undefined;
+  let mutationItemStatCostTxt: string | undefined;
+  let mutationPropertiesTxt: string | undefined;
   let monsterStringsJson: string | undefined;
   let mutationAssets: Map<string, Buffer> | undefined;
   // monster id → HD token. The enemy shuffle's map when it ran; Krampus needs one either way.
@@ -814,7 +817,14 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     }
     const krampus = hasMutation(mutationIds, 'krampus');
     const monumodSrc = hasMutation(mutationIds, 'cold-snap') ? txt('monumod.txt') : null;
-    const monpropSrc = monumodSrc ? txt('monprop.txt') : null;
+    // Cold Snap's cold pierce and Krampus's aura and fire bombs both live in monprop.txt.
+    const monpropSrc = monumodSrc || krampus ? txt('monprop.txt') : null;
+    // The Wrapped Present's unwrap recipe and its Gift Pool item type.
+    const cubemainSrc = krampus ? txt('cubemain.txt') : null;
+    const itemtypesSrc = krampus ? txt('itemtypes.txt') : null;
+    // The present's "cube it" tooltip line: a text-only stat and its property.
+    const itemstatcostSrc = krampus ? txt('itemstatcost.txt') : null;
+    const propertiesSrc = krampus ? txt('properties.txt') : null;
     if (krampus && !monsterGraphics) {
       monsterGraphics = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'hd', 'character', 'monsters.json'), 'utf8')
         .replace(/^\uFEFF/, '')) as Record<string, string>;
@@ -838,16 +848,24 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       hireling:      hirelingTxtFile ?? { headers: [], rows: [] },
       monumod:       monumodSrc ?? { headers: [], rows: [] },
       monprop:       monpropSrc ?? { headers: [], rows: [] },
+      ...(cubemainSrc && itemtypesSrc ? { cubemain: cubemainSrc, itemtypes: itemtypesSrc } : {}),
+      ...(itemstatcostSrc && propertiesSrc ? { itemstatcost: itemstatcostSrc, properties: propertiesSrc } : {}),
       monsterGraphics,
     });
 
     if (monumodSrc) monumodTxt = serializeTxtFile(monumodSrc.headers, monumodSrc.rows);
     if (monpropSrc) monpropTxt = serializeTxtFile(monpropSrc.headers, monpropSrc.rows);
+    if (cubemainSrc) mutationCubemainTxt = serializeTxtFile(cubemainSrc.headers, cubemainSrc.rows);
+    if (itemtypesSrc) itemtypesTxt = serializeTxtFile(itemtypesSrc.headers, itemtypesSrc.rows);
+    if (itemstatcostSrc) mutationItemStatCostTxt = serializeTxtFile(itemstatcostSrc.headers, itemstatcostSrc.rows);
+    if (propertiesSrc) mutationPropertiesTxt = serializeTxtFile(propertiesSrc.headers, propertiesSrc.rows);
     if (krampus && monsterGraphics) {
       // The Krampus unit (enlarged goatman + gift stack) when it matches the game build;
       // otherwise his rows keep the plain goatman token applyKrampus gave them.
-      if (useKrampusUnit(monsterGraphics)) mutationAssets = krampusAssetFiles() ?? undefined;
-      monsterStringsJson = monsterStringsWithKrampus(KRAMPUS_NAME_KEY);
+      const unit = useKrampusUnit(monsterGraphics) ? krampusAssetFiles() : null;
+      // The Wrapped Present's inventory art ships even when the unit is stale.
+      mutationAssets = new Map([...(unit ?? []), ...presentAssetFiles()]);
+      monsterStringsJson = monsterStringsWithKrampus(KRAMPUS_NAME_KEY, KRAMPUS_HELPER_KEY);
     }
 
     // Re-serialize charstats (may have been modified by Hyperdrive/Hollow Shell)
@@ -893,10 +911,10 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let inventorySpellsJson: string | undefined;
   let globalSkillIcons: Map<string, Buffer> | undefined;
   let inventorySpellAssets: Map<string, Buffer> | undefined;
-  let cubemainTxt: string | undefined;
+  let cubemainTxt: string | undefined = mutationCubemainTxt;
   let objectsTxt: string | undefined;
-  let itemStatCostTxt: string | undefined;
-  let propertiesTxt: string | undefined;
+  let itemStatCostTxt: string | undefined = mutationItemStatCostTxt;
+  let propertiesTxt: string | undefined = mutationPropertiesTxt;
   let itemGraphicsJson: string | undefined;
   let uniqueGraphicsJson: string | undefined;
   if (forgottenArts) {
@@ -1019,6 +1037,13 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     magicSuffixContent = serializeTxtFile(magicSuffixTxt.headers, magicSuffixTxt.rows);
   }
 
+  // Krampus Is Coming: the Wrapped Present's name and HD unique art (never with
+  // Forgotten Arts, which writes its own item names and unique art).
+  if (!forgottenArts && hasMutation(mutationIds, 'krampus')) {
+    itemNamesJson = itemNamesWithPresent(itemNamesJson);
+    uniqueGraphicsJson = uniqueGraphicsWithPresent();
+  }
+
   if (openActsObjects) objectsTxt = serializeTxtFile(openActsObjects.headers, openActsObjects.rows);
 
   // Step 12: Build zip
@@ -1125,7 +1150,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     animDataD2: animAssets.animData,
     charCofs: animAssets.cofs,
     // A multiworld can outlast a season. Its mod must not change when the month does.
-    seasonFiles: ap || !extras.seasonal ? undefined : seasonFilesForNow(),
+    seasonFiles: ap || !extras.seasonal ? undefined : seasonFilesForNow(seasonDateFor(weeklyEnabled ? weekNumber : 0)),
     questsJson: openActsFiles.questsJson,
     openActsSpoilerJson: openActsFiles.spoilerJson,
     starterSaves: openActsFiles.starterSaves,

@@ -368,6 +368,46 @@ async function preview(objFile, rgba, pngFile, views) {
     .composite(composite).png().toFile(pngFile);
 }
 
+// ── Present inventory icon ───────────────────────────────────────────────────
+// The Wrapped Present unique charm (src/lib/randomizer/mutations/krampus.ts): one of
+// the sack's red presents, rendered at 4x and scaled to D2R's 1x1 inventory cell
+// (98 px; 49 px for the low-end sprite), as a SpA1 sprite.
+const SPRITE_HEADER = 40; // matches vanilla 1x1 item sprites (98x98, 38456 bytes)
+function spriteFile(rgba, size) {
+  const head = Buffer.alloc(SPRITE_HEADER);
+  head.write('SpA1', 0, 4, 'ascii');
+  head.writeUInt16LE(31, 4);
+  head.writeUInt16LE(size, 6);
+  head.writeUInt32LE(size, 8);
+  head.writeUInt32LE(size, 12);
+  head.writeUInt32LE(1, 20);
+  return Buffer.concat([head, rgba]);
+}
+async function presentIcon(rgba) {
+  const m = new Mesh();
+  giftBox(m, [0, 0, 0], [0.62, 0.5, 0.62], p => rotY(p, 0.18), 0);
+  const v = m.v.map(([x, y, z]) => [x * 0.9, y * 0.9 - 0.02, z * 0.9]);
+  const mesh = { v, vt: m.vt, vn: m.vn, f: m.f.map(t => t.map(i => [i - 1, i - 1, i - 1])) };
+  const S = 392, KEY = [255, 0, 255];
+  const img = render(mesh, { rgba, width: TEX, height: TEX }, { size: S, yaw: 0.62, pitch: 0.5, bg: KEY });
+  for (let i = 0; i < S * S; i++) {
+    if (img[4 * i] === KEY[0] && img[4 * i + 1] === KEY[1] && img[4 * i + 2] === KEY[2]) img.fill(0, 4 * i, 4 * i + 4);
+  }
+  const out = {};
+  for (const [name, size] of [['present', 98], ['present.lowend', 49]]) {
+    // Trim, then fit into the cell with a small margin, centred.
+    const trimmed = await sharp(img, { raw: { width: S, height: S, channels: 4 } }).trim({ threshold: 1 }).png().toBuffer();
+    const inner = Math.round(size * 0.9);
+    const fitted = await sharp(trimmed).resize(inner, inner, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+    const cell = await sharp({ create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite([{ input: fitted, gravity: 'center' }]).raw().toBuffer();
+    out[name] = spriteFile(cell, size);
+    if (size === 98) await sharp(cell, { raw: { width: size, height: size, channels: 4 } }).png().toFile(path.join(OUT, 'present_preview.png'));
+  }
+  fs.writeFileSync(path.join(OUT, 'present.sprite'), out.present);
+  fs.writeFileSync(path.join(OUT, 'present.lowend.sprite'), out['present.lowend']);
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const mesh = buildSack();
@@ -386,6 +426,7 @@ async function main() {
   fs.writeFileSync(path.join(OUT, 'sack_orm.texture'), buildBC5Texture(orm.rgba, orm.width, orm.height));
   const r = patchModel(fs.readFileSync(TEMPLATE), fs.readFileSync(objFile, 'utf8'), { alb: SACK_TEXTURE, orm: SACK_ORM });
   fs.writeFileSync(path.join(OUT, 'sack_lod0.model'), r.bytes);
+  await presentIcon(rgba);
   console.log(`sack: ${r.verts} verts, ${r.tris} tris, bounds ${r.bmin.map(x => x.toFixed(2))} .. ${r.bmax.map(x => x.toFixed(2))}`);
 }
 

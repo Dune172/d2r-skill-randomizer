@@ -49,6 +49,12 @@ export interface MutationContext {
   /** monumod.txt and monprop.txt — loaded only when Cold Snap is active (empty otherwise). */
   monumod:       { headers: string[]; rows: string[][] };
   monprop:       { headers: string[]; rows: string[][] };
+  /** cubemain.txt and itemtypes.txt — loaded only when Krampus Is Coming is active (the Wrapped Present's recipe). */
+  cubemain?:     { headers: string[]; rows: string[][] };
+  itemtypes?:    { headers: string[]; rows: string[][] };
+  /** itemstatcost.txt and properties.txt — loaded only when Krampus Is Coming is active (the present's tooltip hint). */
+  itemstatcost?: { headers: string[]; rows: string[][] };
+  properties?:   { headers: string[]; rows: string[][] };
   /**
    * hd/character/monsters.json (monster id → HD token), mutable. Krampus adds his
    * rows here; the generator ships it whenever it is present.

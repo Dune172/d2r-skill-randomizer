@@ -23,8 +23,8 @@ December 1–31, 2026 is **Challenge 18: Krampusnacht**, seed **24066**
 (`getMutationIds`/`getWeekName` override, `DECEMBER_2026_CHALLENGE`):
 
 - Dead Reckoning (existing).
-- Krampus Is Coming (new, challenge-only): Krampus replaces Bishibosh,
-  Beetleburst, Stormtree and Frozenstein. See [krampus.md](krampus.md).
+- Krampus Is Coming (new, challenge-only): a Krampus in every act, each replacing a
+  superunique (spots kept off the site). See [krampus.md](krampus.md).
 - Cold Snap (new, challenge-only): champions, uniques and superuniques are Cold
   Enchanted (frost nova on death); every monster's cold damage pierces 10 cold
   resistance. See [krampus.md](krampus.md).
