@@ -69,3 +69,6 @@ __pycache__/
 # site build has no Go.
 /public/archipelago/*
 !/public/archipelago/d2rr-ap.exe
+
+# Krampus sack build intermediate (scripts/build-krampus-sack.mjs)
+/data/krampus/assets/*.obj

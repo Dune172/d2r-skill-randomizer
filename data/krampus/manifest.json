@@ -7,15 +7,15 @@
     "bone": "neck_bind_jnt",
     "translation": {
       "x": 0,
-      "y": -1,
-      "z": -1
+      "y": 0,
+      "z": -1.3
     },
     "rotation": {
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "scale": 4
+    "scale": 3.2
   },
-  "scale": 1.45
+  "scale": 1.23
 }

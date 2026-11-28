@@ -27,7 +27,7 @@ export function krampusAssetFiles(): Map<string, Buffer> | null {
     cached = null;
     return cached;
   }
-  const winter = path.join(DATA_DIR, 'winter', 'assets');
+  const assets = path.join(dir, 'assets');
   const unit = fs.readFileSync(path.join(dir, `${KRAMPUS_TOKEN}.json`));
   cached = new Map([
     // The game picks the folder by monster type (seen in game: a town NPC mapped to a
@@ -35,9 +35,12 @@ export function krampusAssetFiles(): Map<string, Buffer> | null {
     // like the goatman, so enemy/ is the one used; npc/ is a cheap safety copy.
     [`hd/character/enemy/${KRAMPUS_TOKEN}.json`, unit],
     [`hd/character/npc/${KRAMPUS_TOKEN}.json`, unit],
-    ['hd/d2rr/krampus/krampus_gifts.json', fs.readFileSync(path.join(dir, 'krampus_gifts.json'))],
-    ['hd/bvt/models/skin_sphere_lod0.model', fs.readFileSync(path.join(winter, 'gifts_lod0.model'))],
-    ['hd/d2rr/winter/gifts_alb.texture', fs.readFileSync(path.join(winter, 'gifts_alb.texture'))],
+    // The sack of presents (scripts/build-krampus-sack.mjs), attached to his neck bone,
+    // in an unused vanilla test model slot.
+    ['hd/d2rr/krampus/krampus_sack.json', fs.readFileSync(path.join(dir, 'krampus_sack.json'))],
+    ['hd/bvt/models/skin_sphere_lod0.model', fs.readFileSync(path.join(assets, 'sack_lod0.model'))],
+    ['hd/d2rr/krampus/sack_alb.texture', fs.readFileSync(path.join(assets, 'sack_alb.texture'))],
+    ['hd/d2rr/krampus/sack_orm.texture', fs.readFileSync(path.join(assets, 'sack_orm.texture'))],
   ]);
   return cached;
 }

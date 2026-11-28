@@ -39,27 +39,27 @@ export const TEXTURE_PATHS = {
 };
 
 // ── Vector helpers ───────────────────────────────────────────────────────────
-const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const mul3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const norm3 = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
-const rotY = (p, a) => [Math.cos(a) * p[0] + Math.sin(a) * p[2], p[1], -Math.sin(a) * p[0] + Math.cos(a) * p[2]];
-const rotZ = (p, a) => [Math.cos(a) * p[0] - Math.sin(a) * p[1], Math.sin(a) * p[0] + Math.cos(a) * p[1], p[2]];
-const rotX = (p, a) => [p[0], Math.cos(a) * p[1] - Math.sin(a) * p[2], Math.sin(a) * p[1] + Math.cos(a) * p[2]];
+export const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const mul3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+export const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const norm3 = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+export const rotY = (p, a) => [Math.cos(a) * p[0] + Math.sin(a) * p[2], p[1], -Math.sin(a) * p[0] + Math.cos(a) * p[2]];
+export const rotZ = (p, a) => [Math.cos(a) * p[0] - Math.sin(a) * p[1], Math.sin(a) * p[0] + Math.cos(a) * p[1], p[2]];
+export const rotX = (p, a) => [p[0], Math.cos(a) * p[1] - Math.sin(a) * p[2], Math.sin(a) * p[1] + Math.cos(a) * p[2]];
 // A UV rectangle in the atlas and a point inside it.
-const rect = (u0, u1, v0, v1) => ({ u0, u1, v0, v1 });
+export const rect = (u0, u1, v0, v1) => ({ u0, u1, v0, v1 });
 // Inset from the region edges so BC3 blocks and filtering never pick up the
 // neighbouring region.
 const INSET = 4 / 512;
-const at = (r, s, t) => {
+export const at = (r, s, t) => {
   const iu = Math.min(INSET, (r.u1 - r.u0) / 4), iv = Math.min(INSET, (r.v1 - r.v0) / 4);
   return [r.u0 + iu + (r.u1 - r.u0 - 2 * iu) * s, r.v0 + iv + (r.v1 - r.v0 - 2 * iv) * t];
 };
 
 // ── Mesh builder ─────────────────────────────────────────────────────────────
-class Mesh {
+export class Mesh {
   constructor() { this.v = []; this.vt = []; this.vn = []; this.f = []; }
   vert(p, uv, n) { this.v.push(p); this.vt.push(uv); this.vn.push(norm3(n)); return this.v.length; }
   // Winding follows the vertex normals (counter-clockwise around them).
@@ -97,7 +97,7 @@ class Mesh {
 
 // Ellipsoid centred at c; t runs top (0) to bottom (1). `xf` transforms
 // local points/normals (rotation) before translation.
-function ellipsoid(m, c, [rx, ry, rz], region, ns = 32, nt = 16, xf = p => p, bump = () => 1) {
+export function ellipsoid(m, c, [rx, ry, rz], region, ns = 32, nt = 16, xf = p => p, bump = () => 1) {
   m.grid((s, t) => {
     const th = s * 2 * Math.PI, ph = t * Math.PI, k = bump(th, ph);
     const u = [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)];
@@ -109,7 +109,7 @@ function ellipsoid(m, c, [rx, ry, rz], region, ns = 32, nt = 16, xf = p => p, bu
 
 // Tube along a polyline with per-point radii (0 = pointed tip), closed with a
 // cap at each non-zero end. t runs along the path, s around it.
-function tube(m, pts, radii, region, seg = 8, caps = true, phase = 0) {
+export function tube(m, pts, radii, region, seg = 8, caps = true, phase = 0) {
   const frames = pts.map((p, k) => {
     const d = norm3(sub3(pts[Math.min(k + 1, pts.length - 1)], pts[Math.max(k - 1, 0)]));
     const ref = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
@@ -137,7 +137,7 @@ function tube(m, pts, radii, region, seg = 8, caps = true, phase = 0) {
 }
 
 // Torus in the XZ plane around c (major R, minor r), then rotated by xf.
-function torus(m, c, R, r, region, ns = 32, nt = 10, xf = p => p, squashY = 1) {
+export function torus(m, c, R, r, region, ns = 32, nt = 10, xf = p => p, squashY = 1) {
   m.grid((s, t) => {
     const a = s * 2 * Math.PI, b = t * 2 * Math.PI;
     const ring = [Math.cos(a), 0, Math.sin(a)];
@@ -293,15 +293,15 @@ function lantern() {
 }
 
 // ── Textures ─────────────────────────────────────────────────────────────────
-function hash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
-function smoothNoise(x, y) {
+export function hash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+export function smoothNoise(x, y) {
   const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
   const s = t => t * t * (3 - 2 * t);
   const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
   return a + (b - a) * s(xf) + (c - a) * s(yf) + (a - b - c + d) * s(xf) * s(yf);
 }
-const fbm = (x, y) => 0.5 * smoothNoise(x, y) + 0.25 * smoothNoise(2 * x, 2 * y) + 0.125 * smoothNoise(4 * x, 4 * y);
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+export const fbm = (x, y) => 0.5 * smoothNoise(x, y) + 0.25 * smoothNoise(2 * x, 2 * y) + 0.125 * smoothNoise(4 * x, 4 * y);
+export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const inRect = (r, u, v) => u >= r.u0 && u < r.u1 && v >= r.v0 && v < r.v1;
 const local = (r, u, v) => [(u - r.u0) / (r.u1 - r.u0), (v - r.v0) / (r.v1 - r.v0)];
 
@@ -422,5 +422,6 @@ async function main() {
   }
 }
 
-// Run as a script only (build-winter-overlay imports LANTERN_FLAME_Y).
+// Run as a script only (build-winter-overlay imports LANTERN_FLAME_Y; build-krampus-sack
+// imports the mesh and noise helpers).
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e => { console.error(e.message); process.exit(1); });

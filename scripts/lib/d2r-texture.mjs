@@ -206,3 +206,38 @@ export function buildBC3Texture(rgba, width, height) {
   }
   return writeTexture(FORMAT_BC3, width, height, levels);
 }
+
+/** Encode one RG8 level (R and G of an RGBA8 image) to BC5: two BC4 blocks per 4x4. */
+export function encodeBC5(rgba, width, height) {
+  const bw = Math.max(1, Math.ceil(width / 4)), bh = Math.max(1, Math.ceil(height / 4));
+  const dst = Buffer.alloc(bw * bh * 16);
+  let o = 0;
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    const r = [], g = [];
+    for (let p = 0; p < 16; p++) {
+      const x = Math.min(width - 1, bx * 4 + (p & 3)), y = Math.min(height - 1, by * 4 + (p >> 2));
+      const i = (y * width + x) * 4;
+      r.push(rgba[i]);
+      g.push(rgba[i + 1]);
+    }
+    encodeAlphaBlock(r, dst, o);
+    encodeAlphaBlock(g, dst, o + 8);
+    o += 16;
+  }
+  return dst;
+}
+
+/**
+ * Build a full-mip-chain BC5 .texture (R and G channels) from a square
+ * power-of-two RGBA8 image: the format of vanilla _nrm and _orm textures.
+ */
+export function buildBC5Texture(rgba, width, height) {
+  const levels = [];
+  let cur = { rgba, width, height };
+  for (;;) {
+    levels.push(encodeBC5(cur.rgba, cur.width, cur.height));
+    if (cur.width === 1 && cur.height === 1) break;
+    cur = halve(cur.rgba, cur.width, cur.height);
+  }
+  return writeTexture(FORMAT_BC5, width, height, levels);
+}
