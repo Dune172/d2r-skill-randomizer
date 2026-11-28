@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og';
-import { LATEST_CHANGELOG } from '@/lib/changelog/entries';
+import { latestChangelog } from '@/lib/changelog/entries';
 import { OG_FONTS } from '@/lib/og/fonts';
 import { OG_PALETTE } from '@/lib/og/palette';
 import { OgFrame, OG_SIZE, OG_CONTENT_TYPE } from '@/lib/og/frame';
@@ -39,7 +39,7 @@ function BulletNote({ text }: { text: string }) {
 }
 
 export default function Image() {
-  const { version, date, tagline, notes } = LATEST_CHANGELOG;
+  const { version, date, tagline, notes } = latestChangelog();
   const highlights = notes.slice(0, 3);
 
   return new ImageResponse(

@@ -8,18 +8,37 @@ export interface ChangelogEntry {
   /** One-line summary used in OG preview and schema description fallbacks. */
   tagline: string;
   notes: string[];
+  /**
+   * ISO instant before which the entry is hidden everywhere (for a release merged ahead
+   * of a challenge it announces). Pages that show the changelog revalidate hourly, so
+   * the entry appears within the hour after.
+   */
+  publishAt?: string;
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: 'v0.348',
-    date: 'November 2026',
+    version: 'v0.349',
+    date: 'December 2026',
+    // Hidden until the challenge starts, so merging it early does not reveal the lineup.
+    publishAt: '2026-12-01T08:00:00Z',
     tagline: 'December’s challenge: Krampusnacht',
     notes: [
       'December’s challenge is Krampusnacht: Dead Reckoning, Krampus Is Coming and Cold Snap on seed 24066, from December 1 to December 31',
       'New mutation, Krampus Is Coming, exclusive to December. Krampus takes the place of Bishibosh, Beetleburst, Stormtree and Frozenstein: a hulking goat-demon with a sack of presents on his back, twice the life, Cold Enchanted, Cursed and Extra Strong, with a pack of goat-men. He drops that act’s boss haul',
       'New mutation, Cold Snap, exclusive to December. Champion packs, unique monsters and every superunique are Cold Enchanted, so they burst into a frost nova when they die. Every monster’s cold attacks pierce 10 of your cold resistance, even at the 75% cap',
       'Krampus’s look is HD only; in classic graphics he is a Moon Clan goat-man',
+    ],
+  },
+  {
+    version: 'v0.348',
+    date: 'November 2026',
+    tagline: 'Every past challenge gets its own page',
+    notes: [
+      'Each finished Mutation Challenge now has its own page in the archive, from Swarming Plague (#1) to Return to Tristram (#16)',
+      'A challenge page shows its dates and seed, what each mutation did with strategy tips, the challenge settings, the full Normal and Hell leaderboards with run videos, and every class’s skill trees for that seed',
+      'Mystery Box challenges keep their layout secret, the same as in game. You can still generate and play any challenge from its page',
+      'Open one from the link on each archive card, or from the “Featured in” lists in the mutations guide',
     ],
   },
   {
@@ -617,5 +636,12 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
 ];
 
-/** Most recent release — used by OG previews and navigation badges. */
-export const LATEST_CHANGELOG = CHANGELOG[0];
+/** The entries public at `now`: every entry whose publishAt has passed (or has none). */
+export function publishedChangelog(now: Date = new Date()): ChangelogEntry[] {
+  return CHANGELOG.filter(e => !e.publishAt || new Date(e.publishAt).getTime() <= now.getTime());
+}
+
+/** Most recent public release — used by OG previews and navigation badges. */
+export function latestChangelog(now: Date = new Date()): ChangelogEntry {
+  return publishedChangelog(now)[0];
+}

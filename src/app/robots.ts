@@ -7,7 +7,8 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       // /archipelago only redirects to the Generate page's Archipelago tab now; this keeps
       // crawlers off the redirect and the app download (/archipelago/d2rr-ap.exe) beside it.
-      disallow: ['/archipelago'],
+      // /early/<key> pages are private tester links (noindex too).
+      disallow: ['/archipelago', '/early'],
     },
     sitemap: 'https://d2rrandomizer.com/sitemap.xml',
   };
