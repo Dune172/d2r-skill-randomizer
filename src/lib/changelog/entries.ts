@@ -25,7 +25,10 @@ export const CHANGELOG: ChangelogEntry[] = [
     tagline: 'December’s challenge: Krampusnacht',
     notes: [
       'December’s challenge is Krampusnacht: Dead Reckoning, Krampus Is Coming and Cold Snap on seed 24066, from December 1 to December 31',
-      'New mutation, Krampus Is Coming, exclusive to December. Krampus takes the place of Bishibosh, Beetleburst, Stormtree and Frozenstein: a hulking goat-demon with a sack of presents on his back, twice the life, Cold Enchanted, Cursed and Extra Strong, with a pack of goat-men. He drops that act’s boss haul',
+      'New mutation, Krampus Is Coming, exclusive to December. Krampus is hiding somewhere in every act, and finding him is up to you: a hulking, frost-white goat-demon with a sack of presents on his back, four times the life, Cold Enchanted, Cursed and Extra Strong, a Holy Freeze aura, and fire bombs he throws from his sack. He grows stronger with every act and difficulty. His escort of goat-men are Krampus’s Helpers. When he dies his sack bursts: that act boss’s haul, twice over',
+      'Every new character in the challenge starts with a Wrapped Present: a unique small charm with +10% magic find. Transmute it alone in the Horadric Cube to unwrap it into a random Nightmare-level unique weapon, armor, ring or amulet',
+      'More Wrapped Presents drop: 1 in 10 from Krampus, 1 in 100 from Nightmare and Hell bosses and superuniques, and 1 in 10,000 from any other monster',
+      'Early test builds of a challenge get that challenge’s season, so December’s builds have Winter Towns before December 1',
       'New mutation, Cold Snap, exclusive to December. Champion packs, unique monsters and every superunique are Cold Enchanted, so they burst into a frost nova when they die. Every monster’s cold attacks pierce 10 of your cold resistance, even at the 75% cap',
       'Krampus’s look is HD only; in classic graphics he is a Moon Clan goat-man',
     ],

@@ -16,6 +16,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { currentSeason, type Season } from './season';
+import { getCurrentWeekNumber, getWeekStart } from '@/lib/challenge/week';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 
@@ -45,6 +46,16 @@ function load(season: Season): Overlay | null {
   }
   overlays.set(season, overlay);
   return overlay;
+}
+
+/**
+ * The moment whose season a build gets. Normally now; a challenge that has not started
+ * yet (an early-access build, src/lib/challenge/early-access.ts) gets its own start, so
+ * testers see December's snow in November. Once the challenge runs, now is in its
+ * month anyway.
+ */
+export function seasonDateFor(weekNumber: number, now: Date = new Date()): Date {
+  return weekNumber > getCurrentWeekNumber(now) ? getWeekStart(weekNumber) : now;
 }
 
 /** Files to add under the mod's data/ folder, or undefined out of season / when unusable. */

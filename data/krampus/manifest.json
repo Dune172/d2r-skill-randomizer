@@ -1,7 +1,8 @@
 {
   "dataVersionBuild": "95032",
   "sources": {
-    "data/hd/character/enemy/goatman1.json": "6a67a8e847362b3ed9d7eef72ba916d5ba122e00"
+    "data/hd/character/enemy/goatman1.json": "6a67a8e847362b3ed9d7eef72ba916d5ba122e00",
+    "data/hd/character/enemy/goatman1/goatman1_variant.json": "6f25dde598c4a870a9423b655c24062e7f3bf52b"
   },
   "attach": {
     "bone": "neck_bind_jnt",

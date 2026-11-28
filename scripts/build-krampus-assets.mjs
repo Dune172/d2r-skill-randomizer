@@ -34,6 +34,42 @@ export const KRAMPUS_TOKEN = 'd2rr_krampus';
 export const SACK_JSON = 'data/hd/d2rr/krampus/krampus_sack.json';
 export const SACK_MODEL = 'data/hd/bvt/models/skin_sphere.model';
 export const SACK_TEXTURES = ['data/hd/d2rr/krampus/sack_alb.texture', 'data/hd/d2rr/krampus/sack_orm.texture'];
+export const GOATMAN_VARIANT = 'data/hd/character/enemy/goatman1/goatman1_variant.json';
+export const KRAMPUS_VARIANT = 'data/hd/d2rr/krampus/d2rr_krampus_variant.json';
+
+/**
+ * Frost-white. A goat-man's clan colour is a VariantColorTransform picked by its
+ * monstats TransLvl (0-4 -> level0-level4) in goatman1_variant.json. Each has three
+ * ColorTransforms for the channels of the ktint masks: Red covers the whole body
+ * (fur, skin, horns), Green the lighter mottled patches (face, chest, fur
+ * highlights), Blue is unused (the masks are two-channel BC5) and set neutral. Vanilla's grey clan
+ * (level4) desaturates Red toward a grey tint; Krampus does the same toward an icy
+ * white-blue, brightened, with whiter patches. Every level gets it, so he is white
+ * whichever clan his donor was. NOT SEEN IN GAME yet: the brightness (z) and tint
+ * weights are first guesses to tune after a look.
+ */
+const FROST = {
+  Red: { colorAdjustment: { x: 0, y: -1, z: 0.55, w: 1 }, colorTint: { x: 0.84, y: 0.93, z: 1, w: 1 } },
+  Green: { colorAdjustment: { x: 0, y: -1, z: 0.8, w: 1 }, colorTint: { x: 0.95, y: 0.98, z: 1, w: 1 } },
+  // Unused by the masks; neutral, so no clan colour can leak through.
+  Blue: { colorAdjustment: { x: 0, y: 0, z: 0, w: 1 }, colorTint: { x: 0, y: 0, z: 0, w: 0 } },
+};
+
+/** goatman1_variant.json -> Krampus's own table, every clan level frost-white. */
+export function krampusVariant(goatmanVariant) {
+  const variant = structuredClone(goatmanVariant);
+  let levels = 0;
+  for (const entry of variant.entries) {
+    if (!/^level\d$/.test(entry.name)) continue;
+    levels++;
+    entry.transforms.forEach((t, i) => {
+      const frost = FROST[['Red', 'Green', 'Blue'][i]];
+      if (frost) Object.assign(t, structuredClone(frost));
+    });
+  }
+  if (levels !== 5) throw new Error(`goatman1_variant.json: expected level0-level4, found ${levels}`);
+  return variant;
+}
 
 /**
  * Whole-body scale. Collision (monstats2 SizeX/SizeY) is unchanged. 1.45 at first;
@@ -85,6 +121,11 @@ export function krampusUnit(goatman, { attach = SACK_ATTACH, scale = KRAMPUS_SCA
   unit.name = name;
   const deps = unit.dependencies;
   const addDep = (kind, p) => { if (!deps[kind].some(d => d.path === p)) deps[kind].push({ path: p }); };
+  // His own colour table (frost-white); the goat-men keep the vanilla one.
+  deps.variantdata = deps.variantdata.map(d => (d.path === GOATMAN_VARIANT ? { path: KRAMPUS_VARIANT } : d));
+  const variantDef = unit.entities.flatMap(e => e.components).find(c => c.type === 'VariantDefinitionComponent');
+  if (!variantDef || variantDef.filename !== GOATMAN_VARIANT) throw new Error('goatman1.json: no goatman1 VariantDefinitionComponent');
+  variantDef.filename = KRAMPUS_VARIANT;
   addDep('json', sackJson);
   addDep('models', SACK_MODEL);
   for (const t of SACK_TEXTURES) addDep('textures', t);
@@ -119,11 +160,14 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/').replace(/
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, `${KRAMPUS_TOKEN}.json`), JSON.stringify(krampusUnit(goatman)));
   fs.writeFileSync(path.join(OUT, 'krampus_sack.json'), JSON.stringify(sackUnit()));
+  const variantPath = `${SRC}/hd/character/enemy/goatman1/goatman1_variant.json`;
+  const variantRaw = fs.readFileSync(variantPath);
+  fs.writeFileSync(path.join(OUT, 'd2rr_krampus_variant.json'), JSON.stringify(krampusVariant(readJson(variantPath))));
   const dataVersionBuild = fs.readFileSync('data/dataversionbuild.txt', 'utf8').trim();
   fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
     dataVersionBuild,
-    sources: { 'data/hd/character/enemy/goatman1.json': sha1(raw) },
+    sources: { 'data/hd/character/enemy/goatman1.json': sha1(raw), [GOATMAN_VARIANT]: sha1(variantRaw) },
     attach: SACK_ATTACH, scale: KRAMPUS_SCALE,
   }, null, 2) + '\n');
-  console.log(`Wrote ${OUT}/${KRAMPUS_TOKEN}.json, krampus_sack.json, manifest.json (build ${dataVersionBuild})`);
+  console.log(`Wrote ${OUT}/${KRAMPUS_TOKEN}.json, krampus_sack.json, d2rr_krampus_variant.json, manifest.json (build ${dataVersionBuild})`);
 }

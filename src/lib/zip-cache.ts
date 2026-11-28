@@ -12,7 +12,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { PIPELINE_VERSION } from './randomizer/pipeline-version';
 import { statePath } from './state-dir';
-import { seasonCacheTag } from './seasons/overlay';
+import { seasonCacheTag, seasonDateFor } from './seasons/overlay';
 
 const CACHE_KEY = '__d2r_zip_cache__';
 const CACHE_META_KEY = '__d2r_zip_cache_meta__';
@@ -408,7 +408,7 @@ export function makeCacheKey(
   raceMode: boolean = true,
   enemyShuffle: boolean = false,
   forgottenArts: boolean = false,
-  season: string = seasonCacheTag(),
+  season: string = seasonCacheTag(seasonDateFor(weeklyKey)),
 ): string {
   const actsKey = [...playersActs].sort((a, b) => a - b).join('');
   const xpActsKey = [...xpActs].sort((a, b) => a - b).join('');

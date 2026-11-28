@@ -7,27 +7,99 @@ Challenge 18 runs Dead Reckoning (13), **Krampus Is Coming (20)** and **Cold Sna
 ## Krampus Is Coming — `src/lib/randomizer/mutations/krampus.ts`
 
 New spawn points would need map edits (superuniques are placed by level presets via
-`hcIdx`), so Krampus takes over four existing, non-quest superuniques in place:
+`hcIdx`), so Krampus takes over one existing superunique in every act, in place:
 
 | Act | Replaces    | Area          | Drops (Normal / NM / Hell)     |
 | --- | ----------- | ------------- | ------------------------------ |
 | I   | Bishibosh   | Cold Plains   | Andariel (non-quest)           |
 | II  | Beetleburst | Far Oasis     | Duriel - Base                  |
 | III | Stormtree   | Lower Kurast  | Mephisto                       |
+| IV  | Lord De Seis | Chaos Sanctuary (his seal) | Diablo                |
 | V   | Frozenstein | Frozen River  | Baal                           |
 
-Act IV has only quest and seal bosses, so it has no Krampus.
+Act IV's only superuniques are the three seal bosses. Krampus takes Lord De Seis's seal:
+Diablo comes from opening the seals, and Krampus keeps De Seis's superunique slot, so
+anything tied to that boss's death still fires when Krampus dies. (Not seen in play.)
+
+**Where he is stays secret.** The site (mutation description, tips in the mutations
+guide and on the tester page, changelog) says only that he hides somewhere in every
+act. This table is for developers; the repository is public, so it is not a real secret.
+
+**Scaling.** His Normal level is the replaced monster's (2, 16, 23, 30, 43 for Acts
+I–V), Nightmare and Hell superuniques use the area level, and his life (×4) and damage
+follow from monlvl. His aura and fire bombs climb with act and difficulty:
+
+| Difficulty | Holy Freeze level (Acts I–V) | Fire Blast level (Acts I–V) |
+| --- | --- | --- |
+| Normal | 1, 2, 3, 4, 5 | 2, 4, 6, 8, 10 |
+| Nightmare | 6, 7, 8, 9, 10 | 11, 13, 15, 17, 19 |
+| Hell | 11, 12, 13, 14, 15 | 20, 22, 24, 26, 28 |
 
 - **Monster rows.** `d2rr_krampus{act}` is a goatman (goatman1–10, nearest in level)
   rebalanced onto the replaced superunique's own monster with the enemy shuffle's
-  `balanceEnemy`, so monlvl scales it to that spot. Life ×2, the replaced monster's
-  experience, `minion1` = a matching balanced goat-man row (`d2rr_krampusgoat{act}`).
-  `MonStatsEx` stays the donor's, as enemy-shuffle clones do.
+  `balanceEnemy`, so monlvl scales it to that spot. Life ×4 (×2 until the testers
+  found him weak), the replaced monster's experience, `minion1` = a matching balanced
+  goat-man row (`d2rr_krampusgoat{act}`), named "Krampus's Helper" (`D2RR_KrampusHelper`,
+  string id 42001). `MonStatsEx` stays the donor's, as enemy-shuffle clones do.
+- **Aura and fire bombs.** Goat-men have a melee-only AI (`Goatman`), so monstats
+  skills would never be cast. Instead each Krampus gets his own monprop.txt row
+  (`d2rr_krampus<act>`) of item stats: `aura` Holy Freeze and `att-skill` Fire Trauma,
+  the Assassin's Fire Blast bomb (20% on attack), at the levels in the table above. Skill
+  ids are looked up in the seed's reordered skills.txt (ids are row positions, and the
+  shuffle moves class skills). Mercenaries are monsters and use these stats from their
+  gear; **on a monster through monprop they have not been seen in play.** Cold Snap
+  adds its cold pierce to the same rows. monprop.txt loads whenever Krampus or Cold Snap
+  is active.
 - **Superunique.** Name `D2RR_Krampus` (string id 42000, added to the monster string
   table, `src/lib/krampus-assets.ts`), Mod1–3 = Cold Enchanted, Cursed, Extra Strong,
-  the act boss's treasure class (Terror Zone columns too where vanilla fills them).
+  and `D2RR Krampus Sack - <boss TC>`: Picks −2, the act boss's treasure class with
+  Prob 2, so his sack spills the boss haul twice (Terror Zone columns too where vanilla
+  fills them).
 - **Look.** `hd/character/monsters.json` maps the Krampus rows to the `d2rr_krampus`
-  unit, the goat-men to the goatman.
+  unit, the goat-men to the goatman. Krampus is **frost-white**: clan colour in HD is a
+  `VariantColorTransform` chosen by monstats `TransLvl` (0–4 → `level0`–`level4` in
+  `goatman1_variant.json`), three transforms for the channels of the two-channel ktint
+  masks (Red = the whole body, Green = the lighter patches, Blue unused). His unit points
+  at his own copy, `hd/d2rr/krampus/d2rr_krampus_variant.json`, with every level
+  desaturated, brightened and tinted icy white-blue (as vanilla's grey clan tints grey);
+  the Helpers keep their clan colour. The values are first guesses, **not seen in game**.
+- **Wrapped Present.** A new unique small charm (`uniqueitems.txt`: lvl 1, spawnable,
+  not carry-one since presents drop; +10% magic find only, after resistances and light
+  radius were cut) in every class's first free charstats item slot with `itemNquality` 7 (unique).
+  A new character's cm1 rolls it because it is the only cm1 unique at item level 1
+  (Annihilus needs 110). Name string id 42002 in item-names.json; HD art: `uniques.json`
+  points `wrapped_present` at `charm/wrapped_present`, whose sprites (98 px and 49 px,
+  plus the numbered charm variants) come from a render of one of the sack's presents
+  (`data/krampus/assets/present*.sprite`, `scripts/build-krampus-sack.mjs`); the ground
+  unit is the Identify scroll's, as Forgotten Arts does. **Not seen in game yet**,
+  including whether charstats' quality column makes a starting item unique.
+- **Unwrapping.** Transmuted alone in the Horadric Cube, the present becomes a random
+  unique at item level 50 (Nightmare): a cubemain recipe, input `Wrapped Present` (the
+  unique by name, as Forgotten Arts' recipes name uniques, so Annihilus never matches), output `"gift,uni"`, lvl 50. The
+  output is an item **type**, as vanilla's Savage Polearm recipe outputs `"pole"`: Gift Pool
+  (`gift`) is a new itemtypes row (TreasureClass 0, so no new treasure classes) made a parent
+  of `weap`, `armo`, `ring` and `amul` through their free Equiv slot, so one roll can be any of
+  the four. A base with no unique at that level should come out rare, as a failed unique
+  drop does. Right-click was asked for but is not possible: item use effects are
+  hard-coded per item kind. **Not seen in game yet.**
+- **Tooltip hint.** The present shows "Cube it to open for a surprise!": a text-only
+  stat `d2rr_present_hint` (itemstatcost: next free `*ID`, descfunc 19, descval 0,
+  descstrpos `D2RR_PresentHint`, string id 42003 in item-names.json), property
+  `d2rr-present-hint`, on the present after its magic find, the way Forgotten Arts adds
+  its synergy lines. **Not seen in game yet.**
+- **Present drops.** `D2RR Wrapped Present` drops cm1 at Unique 1024 (always unique; the
+  present is the only cm1 unique below item level 110), and `D2RR Wrapped Present 1 in N`
+  wraps it with NoDrop N−1. Krampus's sack drops a 1 in 10 first (Picks −3). Every
+  treasure class a monster or superunique names, and the rest of its upgrade group, gets
+  1 in 100 for act bosses, Nihlathak and superuniques in Nightmare/Hell, else 1 in
+  10,000. Negative-Picks classes get the 1-in-N entry inserted first with Picks one more
+  negative, so their own entries drop exactly as before. Positive-Picks classes have every
+  weight and NoDrop scaled by one integer (ratios kept) plus the present at a weight that
+  puts it at the target per kill; other drops lose about target ÷ Picks of their share
+  (≈0.01% for monsters, ≈0.14% for bosses). `scripts/verify-custom-mutations.mjs` checks
+  every class at its target and that nothing else moved. The present is no longer
+  carry-one, so they stack. **Not seen in game**, including whether a second present in
+  one game still rolls unique.
 
 ### The Krampus HD unit — `data/krampus/`, built by `scripts/build-krampus-assets.mjs`
 

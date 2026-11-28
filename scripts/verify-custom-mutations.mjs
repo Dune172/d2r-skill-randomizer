@@ -131,6 +131,7 @@ const TABLES = {
   treasureclass: 'treasureclassex', experience: 'experience', armor: 'armor', weapons: 'weapons',
   misc: 'misc', uniqueitems: 'uniqueitems', magicprefix: 'magicprefix', magicsuffix: 'magicsuffix',
   levels: 'levels', hireling: 'hireling', monumod: 'monumod', monprop: 'monprop',
+  cubemain: 'cubemain', itemtypes: 'itemtypes', itemstatcost: 'itemstatcost', properties: 'properties',
 };
 const base = Object.fromEntries(Object.entries(TABLES).map(([k, f]) => [k, loadTxtFile(`${f}.txt`)]));
 const freshCtx = () => Object.fromEntries(Object.entries(base).map(([k, t]) => [k, { headers: [...t.headers], rows: t.rows.map(r => [...r]) }]));
@@ -212,6 +213,145 @@ test('December lineup applies cleanly to the real tables', () => {
   }
   const hc = ms.rows.map(r => cell(ms, r, '*hcIdx')).filter(Boolean); // the Expansion divider is blank
   assert.equal(new Set(hc).size, hc.length, 'unique monstats hcIdx');
+
+  // Tougher: 4x the life of his escort (both balanced from the same donor and spot),
+  // a Holy Freeze aura and Fire Blast on attack, by this seed's skill ids.
+  const skillIdOf = name => String(sk.rows.findIndex(r => r[0] === name));
+  for (const spawn of krampus.KRAMPUS_SPAWNS) {
+    const m = findRow(ms, krampus.krampusId(spawn.act)), goat = findRow(ms, krampus.krampusMinionId(spawn.act));
+    for (const c of ['minHP', 'maxHP', 'MinHP(N)', 'MaxHP(H)']) {
+      assert.equal(Number(cell(ms, m, c)), Math.round(Number(cell(ms, goat, c)) * 4), `${spawn.superunique} ${c} is 4x`);
+    }
+    assert.equal(cell(ms, goat, 'NameStr'), krampus.KRAMPUS_HELPER_KEY, "his escort are Krampus's Helpers");
+    assert.equal(cell(ms, m, 'MonProp'), krampus.krampusMonprop(spawn.act));
+    // The sack bursts: a 1-in-10 present, then the boss treasure class twice.
+    const sack = findRow(tc, cell(su, findRow(su, spawn.superunique, 'Superunique'), 'TC'));
+    assert.equal(sack[0], krampus.SACK_TC(spawn.tc[0]));
+    assert.deepEqual(['Picks', 'Item1', 'Prob1', 'Item2', 'Prob2'].map(c => cell(tc, sack, c)),
+      ['-3', krampus.presentChanceTc(10), '1', spawn.tc[0], '2']);
+  }
+  // One per act, every act; aura and bombs climb with act and difficulty.
+  assert.deepEqual(krampus.KRAMPUS_SPAWNS.map(s => s.act), [1, 2, 3, 4, 5]);
+  for (const spawn of krampus.KRAMPUS_SPAWNS) {
+    const kp = findRow(ctx.monprop, krampus.krampusMonprop(spawn.act));
+    ['', ' (N)', ' (H)'].forEach((d, k) => {
+      const aura = String(krampus.AURA.level[k][spawn.act - 1]), bombs = String(krampus.BOMBS.level[k][spawn.act - 1]);
+      assert.deepEqual(['prop1', 'par1', 'min1', 'max1'].map(c => cell(ctx.monprop, kp, c.replace(/\d$/, m => m + d))),
+        ['aura', skillIdOf('Holy Freeze'), aura, aura], `act ${spawn.act} aura${d}`);
+      assert.deepEqual(['prop2', 'par2', 'min2', 'max2'].map(c => cell(ctx.monprop, kp, c.replace(/\d$/, m => m + d))),
+        ['att-skill', skillIdOf('Fire Trauma'), '20', bombs], `act ${spawn.act} fire bombs${d}`);
+    });
+  }
+  const flat = a => a.flat();
+  for (const table of [krampus.AURA.level, krampus.BOMBS.level]) {
+    const seq = flat(table);
+    assert.ok(seq.every((v, i) => i === 0 || v > seq[i - 1]), 'levels rise with every act and difficulty');
+  }
+
+  // The Wrapped Present: a lvl 1 unique small charm, the only cm1 unique a new character
+  // can roll, in every class's starting items at unique quality.
+  const ui = ctx.uniqueitems;
+  const present = findRow(ui, krampus.PRESENT_NAME, 'index');
+  assert.deepEqual(['code', 'lvl', 'spawnable'].map(c => cell(ui, present, c)), ['cm1', '1', '1']);
+  assert.deepEqual([1, 2].map(i => [cell(ui, present, `prop${i}`), cell(ui, present, `min${i}`), cell(ui, present, `max${i}`)]), [['mag%', '10', '10'], [krampus.PRESENT_HINT_PROPERTY, '1', '1']], 'magic find, then the cube hint');
+  // The hint: a text-only stat (descfunc 19, no value) with the string key, and its property.
+  const isc = ctx.itemstatcost, hint = findRow(isc, krampus.PRESENT_HINT_STAT);
+  assert.deepEqual(['descfunc', 'descval', 'descstrpos', 'Save Bits'].map(c => cell(isc, hint, c)), ['19', '0', krampus.PRESENT_HINT_KEY, '1']);
+  const maxId = Math.max(...base.itemstatcost.rows.map(r => Number(cell(base.itemstatcost, r, '*ID')) || 0));
+  assert.equal(cell(isc, hint, '*ID'), String(maxId + 1), 'next stat id');
+  assert.ok(maxId + 1 < 511, 'within saved stat ids');
+  const prop = findRow(ctx.properties, krampus.PRESENT_HINT_PROPERTY, 'code');
+  assert.deepEqual(['func1', 'stat1'].map(c => cell(ctx.properties, prop, c)), ['1', krampus.PRESENT_HINT_STAT]);
+  assert.deepEqual(ui.rows.filter(r => cell(ui, r, 'code') === 'cm1' && Number(cell(ui, r, 'lvl')) <= 1).map(r => r[0]), [krampus.PRESENT_NAME]);
+  const cs = ctx.charstats;
+  for (const r of cs.rows.filter(r => cell(cs, r, 'class') && cell(cs, r, 'class') !== 'Expansion')) {
+    const slot = Array.from({ length: 10 }, (_, i) => i + 1).find(i => cell(cs, r, `item${i}`) === 'cm1');
+    assert.ok(slot, `${cell(cs, r, 'class')} starts with the present`);
+    assert.deepEqual([cell(cs, r, `item${slot}count`), cell(cs, r, `item${slot}quality`)], ['1', '7']);
+  }
+  // Cubed alone it unwraps into a random level-50 unique from the Gift Pool type
+  // (weapons, armor, rings and amulets).
+  const it = ctx.itemtypes, cm = ctx.cubemain;
+  const gift = findRow(it, krampus.GIFT_TYPE, 'Code');
+  assert.ok(gift, 'Gift Pool type');
+  assert.equal(cell(it, gift, 'TreasureClass'), '0', 'no treasure classes of its own');
+  for (const code of ['weap', 'armo', 'ring', 'amul']) {
+    const row = findRow(it, code, 'Code');
+    assert.ok([cell(it, row, 'Equiv1'), cell(it, row, 'Equiv2')].includes(krampus.GIFT_TYPE), `${code} is in the Gift Pool`);
+    const vanilla = findRow(base.itemtypes, code, 'Code');
+    assert.ok([cell(it, row, 'Equiv1'), cell(it, row, 'Equiv2')].includes(cell(base.itemtypes, vanilla, 'Equiv1') || krampus.GIFT_TYPE), `${code} keeps its own parent`);
+  }
+  assert.equal(it.rows.length, base.itemtypes.rows.length + 1, 'one new item type, appended');
+  const unwrap = cm.rows.at(-1);
+  assert.deepEqual(['enabled', 'numinputs', 'input 1', 'output', 'lvl'].map(c => cell(cm, unwrap, c)),
+    ['1', '1', krampus.PRESENT_NAME, '"gift,uni"', String(krampus.GIFT_LEVEL)]);
+  assert.equal(cm.rows.length, base.cubemain.rows.length + 1);
+
+  // Presents drop: the always-a-present class (unique 1024, cm1) and its 1-in-N wrappers.
+  const pt = findRow(tc, krampus.PRESENT_TC);
+  assert.deepEqual(['Picks', 'Unique', 'Item1', 'Prob1'].map(c => cell(tc, pt, c)), ['1', '1024', 'cm1', '1']);
+  for (const n of [10, 100, 10000]) {
+    const w = findRow(tc, krampus.presentChanceTc(n));
+    assert.deepEqual(['Picks', 'NoDrop', 'Item1', 'Prob1'].map(c => cell(tc, w, c)), ['1', String(n - 1), krampus.PRESENT_TC, '1']);
+  }
+  assert.equal(cell(ui, present, 'carry1'), '', 'presents stack: not carry-one');
+  const slots = Array.from({ length: 10 }, (_, i) => i + 1);
+  const entries = (t, r) => slots.map(i => [cell(t, r, `Item${i}`), Number(cell(t, r, `Prob${i}`)) || 0]).filter(([it]) => it);
+  // Baseline: the tables as the lineup leaves them before Krampus (Dead Reckoning halves NoDrop).
+  const pre = freshCtx();
+  orchestrator.applyMutations(getMutationIds(18).filter(id => id < 20), pre);
+  /** Per-kill chance of the present in a modified class, and a check that nothing else moved. */
+  const check = (name) => {
+    const now = findRow(tc, name), was = findRow(pre.treasureclass, name);
+    const picks = Number(cell(tc, now, 'Picks')), before = Number(cell(pre.treasureclass, was, 'Picks'));
+    const e = entries(tc, now), o = entries(pre.treasureclass, was);
+    if (picks < 0) {
+      // Inserted first, counted in Picks; the original entries follow unchanged.
+      assert.equal(picks, before - 1, `${name} Picks`);
+      assert.deepEqual(e.slice(1), o, `${name} keeps its entries`);
+      const n = Number(/1 in (\d+)$/.exec(e[0][0])[1]);
+      return 1 / n;
+    }
+    // Weighted: the original weights scaled by one factor, the present appended.
+    assert.equal(picks, before, `${name} Picks`);
+    assert.deepEqual(e.slice(0, -1).map(x => x[0]), o.map(x => x[0]), `${name} keeps its entries`);
+    assert.equal(e.at(-1)[0], krampus.PRESENT_TC);
+    const k = e[0][1] / o[0][1];
+    assert.ok(Number.isInteger(k) && k >= 1, `${name} scale`);
+    o.forEach(([, prob], i) => assert.equal(e[i][1], prob * k, `${name} ratio kept`));
+    assert.equal(Number(cell(tc, now, 'NoDrop')) || 0, (Number(cell(pre.treasureclass, was, 'NoDrop')) || 0) * k, `${name} NoDrop ratio kept`);
+    const total = (Number(cell(tc, now, 'NoDrop')) || 0) + e.reduce((t, [, w]) => t + w, 0);
+    const one = e.at(-1)[1] / total;
+    return 1 - (1 - one) ** Math.max(1, picks);
+  };
+  const near = (chance, n, what) => assert.ok(Math.abs(chance * n - 1) < 0.2, `${what}: 1 in ${(1 / chance).toFixed(0)}, want 1 in ${n}`);
+  // Every class a monster names, by difficulty and boss status.
+  const msCols = ms.headers.filter(h => /^TreasureClass/.test(h));
+  let checked = 0;
+  for (const r of base.monstats.rows) {
+    if (!r[0] || r[0] === 'Expansion') continue;
+    for (const c of msCols) {
+      const name = cell(base.monstats, r, c);
+      if (!name) continue;
+      const boss = krampus.PRESENT_BOSSES.includes(r[0]) && /\((N|H)\)$/.test(c);
+      const chance = check(name);
+      // A class shared with a boss (or upgraded into one) gets the boss odds.
+      if (boss) near(chance, 100, `${r[0]} ${c} ${name}`);
+      else assert.ok(chance >= 1 / 10000 * 0.8, `${r[0]} ${c} ${name}: at least 1 in 10,000`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 1000, 'monster classes checked');
+  // Nightmare/Hell superuniques: 1 in 100 (Krampus's sacks carry their own 1 in 10).
+  for (const r of base.superuniques.rows.filter(r => r[0])) {
+    for (const c of ['TC(N)', 'TC(H)']) {
+      const name = cell(su, findRow(su, r[0], 'Superunique'), c);
+      if (!name || name.startsWith(krampus.SACK_TC(''))) continue;
+      near(check(name), 100, `${r[0]} ${c}`);
+    }
+  }
+  // An ordinary Normal monster: 1 in 10,000.
+  near(check(cell(ms, findRow(ms, 'zombie1'), 'TreasureClass')), 10000, 'zombie1 Normal');
 
   // Cold Snap: Cold Enchanted wins unique and champion picks; every superunique has it.
   const cold = findRow(mu, '18', 'id');

@@ -95,9 +95,13 @@ export const MUTATION_TIPS: Record<string, string[]> = {
     'An Act II mercenary’s aura or an Act III mercenary’s spells become far more important with their boosted skill levels.',
   ],
   'krampus': [
-    'Krampus waits where Bishibosh, Beetleburst, Stormtree and Frozenstein would be. He has twice their life and a curse, so come prepared or come back later.',
+    'Krampus is hiding somewhere in every act, and nobody is going to tell you where. Explore: a frost-white goat-demon with a sack of presents is hard to miss.',
+    'He has four times the life of the monster whose place he took, and he gets stronger with every act and difficulty. Come prepared, or come back later.',
+    'His Holy Freeze aura slows you whenever you are near him, and he lobs fire bombs out of his sack when he attacks. Fight him from range if you can, and don’t stand in the fire.',
     'He is Cold Enchanted: step back when he falls, or his frost nova will catch you.',
-    'He drops the act boss’s haul, so he is worth the detour.',
+    'His sack bursts open when he dies: the act boss’s haul, twice over.',
+    'Your Wrapped Present gives +10% magic find while you carry it. Or put it in the Horadric Cube on its own and transmute it to unwrap a random Nightmare-level unique weapon, armor, ring or amulet. Choose when to open it.',
+    'More presents drop: Krampus drops one 1 time in 10, Nightmare and Hell bosses and superuniques 1 in 100, and any other monster 1 in 10,000.',
   ],
   'cold-snap': [
     'Every champion, unique and superunique bursts into a frost nova when it dies. Back off before the killing blow, or finish them from range.',
