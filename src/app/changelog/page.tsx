@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CHANGELOG } from '@/lib/changelog/entries';
+import { publishedChangelog, type ChangelogEntry } from '@/lib/changelog/entries';
 
-export const dynamic = 'force-static';
+// Hourly, so an entry held back with publishAt appears once its time comes.
+export const revalidate = 3600;
 
 const description = 'Version history and patch notes for D2R Randomizer — free skill randomizer mod for Diablo 2 Resurrected.';
 
@@ -23,23 +24,25 @@ export const metadata: Metadata = {
   },
 };
 
-const changelog = CHANGELOG;
-
-const changelogSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'ItemList',
-  name: 'D2R Randomizer Changelog',
-  description,
-  url: 'https://d2rrandomizer.com/changelog',
-  itemListElement: changelog.map(({ version, date, notes }, i) => ({
-    '@type': 'ListItem',
-    position: i + 1,
-    name: `D2R Randomizer ${version} — ${date}`,
-    description: notes.join('. '),
-  })),
-};
+function schemaFor(changelog: ChangelogEntry[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'D2R Randomizer Changelog',
+    description,
+    url: 'https://d2rrandomizer.com/changelog',
+    itemListElement: changelog.map(({ version, date, notes }, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: `D2R Randomizer ${version} — ${date}`,
+      description: notes.join('. '),
+    })),
+  };
+}
 
 export default function ChangelogPage() {
+  const changelog = publishedChangelog();
+  const changelogSchema = schemaFor(changelog);
   return (
     <main className="min-h-screen">
       <script

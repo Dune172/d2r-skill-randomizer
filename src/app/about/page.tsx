@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import ContentPage, { contentMetadata } from '@/app/components/ContentPage';
-import { CHANGELOG } from '@/lib/changelog/entries';
+import { publishedChangelog } from '@/lib/changelog/entries';
 
 export const revalidate = 3600;
 
@@ -12,8 +12,9 @@ export const metadata: Metadata = contentMetadata(
 );
 
 export default function AboutPage() {
-  const releases = CHANGELOG.length;
-  const latest = CHANGELOG[0];
+  const changelog = publishedChangelog();
+  const releases = changelog.length;
+  const latest = changelog[0];
 
   return (
     <ContentPage

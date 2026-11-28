@@ -1,0 +1,129 @@
+#!/usr/bin/env node
+// Krampus (offline): the HD unit for the Krampus Is Coming mutation. Writes data/krampus/.
+//
+//   node scripts/build-krampus-assets.mjs [--src D:/D2RModding/data/data]
+//
+// --src is a CASC extraction holding data/hd/character/enemy/goatman1.json
+// (scripts/extract-casc.ps1 -Files "data:data\hd\character\enemy\goatman1.json").
+// No d2rpp or Python: nothing here touches a model file.
+//
+// - d2rr_krampus.json: goatman1.json (the Moon Clan goat-demon) under a new token,
+//   enlarged with a root TransformDefinitionComponent (vanilla act2hire.json scales
+//   its root the same way, to 0.95), carrying a sack of presents on its back.
+//   The sack is a UnitAttachmentComponent on a skeleton bone, the mechanism weapons
+//   use and the Pumpkin King's head proved in game, so it follows every animation.
+// - krampus_sack.json: the attachment's UnitDefinition, a single model entity.
+//   The model is data/krampus/assets/sack_lod0.model (scripts/build-krampus-sack.mjs),
+//   shipped by src/lib/krampus-assets.ts in the unused vanilla test slot
+//   hd/bvt/models/skin_sphere (the seasons use blend_sphere, glass_sphere and
+//   detail_normal_sphere). Its material points at data/hd/d2rr/krampus/sack_alb.texture
+//   and sack_orm.texture, so those ship too.
+// - manifest.json: the DataVersionBuild and the SHA-1 of goatman1.json it was built
+//   from. The server ships these files only while data/dataversionbuild.txt matches
+//   (Krampus then falls back to the plain goatman model).
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+
+const args = process.argv.slice(2);
+const arg = (name, fallback) => { const i = args.indexOf(`--${name}`); return i === -1 ? fallback : args[i + 1]; };
+const SRC = arg('src', 'D:/D2RModding/data/data');
+const OUT = 'data/krampus';
+
+export const KRAMPUS_TOKEN = 'd2rr_krampus';
+export const SACK_JSON = 'data/hd/d2rr/krampus/krampus_sack.json';
+export const SACK_MODEL = 'data/hd/bvt/models/skin_sphere.model';
+export const SACK_TEXTURES = ['data/hd/d2rr/krampus/sack_alb.texture', 'data/hd/d2rr/krampus/sack_orm.texture'];
+
+/**
+ * Whole-body scale. Collision (monstats2 SizeX/SizeY) is unchanged. 1.45 at first;
+ * 15% smaller once he carried the sack (it made him look too big).
+ */
+export const KRAMPUS_SCALE = 1.23;
+/**
+ * Sack on the back, in neck_bind_jnt space (goatman1 body ~6.6 units tall; in the
+ * bind pose the neck sits at y 5.3, its frame tilted ~23° forward and scaled 0.82,
+ * body facing +z). Measured against the body offline (bind pose) and checked in
+ * town (idle, walking): at scale 4 and (0, −0.6, −0.25) the sack's front half sat
+ * inside his back and shoulders; at (0, 0.3, −2) it floated off his idle hunch;
+ * scale 3.2 at (0, 0, −1.0) rests it on his back, and (0, 0, −1.3) keeps a margin
+ * for the walk and attack swings without floating. See docs/krampus.md.
+ */
+export const SACK_ATTACH = {
+  bone: 'neck_bind_jnt',
+  translation: { x: 0, y: 0, z: -1.3 },
+  rotation: { x: 0, y: 0, z: 0 },
+  scale: 3.2,
+};
+
+const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+const sha1 = (buf) => crypto.createHash('sha1').update(buf).digest('hex');
+
+export function sackUnit() {
+  return {
+    dependencies: {
+      particles: [], models: [{ path: SACK_MODEL }], skeletons: [], animations: [],
+      textures: SACK_TEXTURES.map(p => ({ path: p })), physics: [], json: [], variantdata: [], objecteffects: [], other: [],
+    },
+    type: 'UnitDefinition', name: 'd2rr_krampus_sack',
+    entities: [
+      { type: 'Entity', name: 'root_entity', id: 3910000000, components: [
+        { type: 'UnitRootComponent', name: 'root_entity_UnitRootComponent', state_machine_filename: '',
+          doNotInheritRotation: false, rotationOverride: { x: 0, y: 0, z: 0, w: 1 }, doNotUseHDHeight: false,
+          hideAllMeshWhenInOpenedMode: false, onCreateEventName: '', animations: [] }] },
+      { type: 'Entity', name: 'model_entity', id: 3910000001, components: [
+        { type: 'ModelDefinitionComponent', name: 'model_entity_ModelDefinitionComponent', filename: SACK_MODEL,
+          visibleLayers: 1, lightMask: 19, shadowMask: 3, ghostShadows: false, floorModel: false,
+          terrainBlendEnableYUpBlend: false, terrainBlendMode: 1 }] },
+    ],
+  };
+}
+
+/** goatman1.json → the Krampus unit. `attach` and `scale` are parameters so test builds can try variants. */
+export function krampusUnit(goatman, { attach = SACK_ATTACH, scale = KRAMPUS_SCALE, name = KRAMPUS_TOKEN, sackJson = SACK_JSON } = {}) {
+  const unit = structuredClone(goatman);
+  unit.name = name;
+  const deps = unit.dependencies;
+  const addDep = (kind, p) => { if (!deps[kind].some(d => d.path === p)) deps[kind].push({ path: p }); };
+  addDep('json', sackJson);
+  addDep('models', SACK_MODEL);
+  for (const t of SACK_TEXTURES) addDep('textures', t);
+
+  const root = unit.entities.find(e => e.components.some(c => c.type === 'UnitRootComponent'));
+  if (!root) throw new Error('goatman1.json has no root entity');
+  if (root.components.some(c => c.type === 'TransformDefinitionComponent')) throw new Error('goatman1.json root already has a transform');
+  root.components.push({
+    type: 'TransformDefinitionComponent', name: 'entity_root_TransformDefinition',
+    position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: scale, y: scale, z: scale }, inheritOnlyPosition: false,
+  });
+
+  const torso = unit.entities.find(e => e.name === 'entity_torso');
+  const variant = torso?.components.find(c => c.type === 'UnitPartComponent')?.variant ?? 'lit';
+  const s = attach.scale;
+  unit.entities.push({ type: 'Entity', name: 'entity_d2rr_krampus_sack', id: 3910000010, components: [
+    { type: 'UnitPartComponent', name: 'entity_d2rr_krampus_sack_UnitPart', part: 'torso', variant },
+    { type: 'UnitAttachmentComponent', name: 'entity_d2rr_krampus_sack_UnitAttachment', filename: sackJson,
+      overrideBoneName: attach.bone, orientTowardBoneName: '',
+      attachmentTransform: { type: 'Transform', name: 'entity_d2rr_krampus_sack_attachmentTransform',
+        translation: attach.translation, rotation: attach.rotation, scale: { x: s, y: s, z: s } },
+      attachmentStateMachineFilename: '', part: 'torso', variant },
+  ] });
+  return unit;
+}
+
+if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/').replace(/^\//, '')}`) {
+  const srcPath = `${SRC}/hd/character/enemy/goatman1.json`;
+  const raw = fs.readFileSync(srcPath);
+  const goatman = readJson(srcPath);
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, `${KRAMPUS_TOKEN}.json`), JSON.stringify(krampusUnit(goatman)));
+  fs.writeFileSync(path.join(OUT, 'krampus_sack.json'), JSON.stringify(sackUnit()));
+  const dataVersionBuild = fs.readFileSync('data/dataversionbuild.txt', 'utf8').trim();
+  fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
+    dataVersionBuild,
+    sources: { 'data/hd/character/enemy/goatman1.json': sha1(raw) },
+    attach: SACK_ATTACH, scale: KRAMPUS_SCALE,
+  }, null, 2) + '\n');
+  console.log(`Wrote ${OUT}/${KRAMPUS_TOKEN}.json, krampus_sack.json, manifest.json (build ${dataVersionBuild})`);
+}
