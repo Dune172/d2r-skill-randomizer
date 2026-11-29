@@ -33,6 +33,8 @@ export { getActiveMutations };
  */
 export interface MutationContext {
   monsterDestinationActs?: ReadonlyMap<string, number>;
+  /** The challenge number, or 0 for a Generate page pick; absent is 0. */
+  weekNumber?: number;
   /** Wrapped Presents each new character starts with (Krampus Is Coming); absent is 1. */
   presentCount?: number;
   monstats:      { headers: string[]; rows: string[][] };
@@ -182,5 +184,5 @@ export function applyMutations(ids: readonly number[], ctx: MutationContext): vo
 
 /** Apply the active mutations for the given week number to the provided context. */
 export function applyWeeklyMutations(weekNumber: number, ctx: MutationContext): void {
-  applyMutations(getMutationIds(weekNumber), ctx);
+  applyMutations(getMutationIds(weekNumber), { ...ctx, weekNumber });
 }

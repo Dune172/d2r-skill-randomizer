@@ -60,6 +60,7 @@ export interface ZipContents {
   charCofs?: Map<string, Buffer>;   // zip path under data/ → COF with injected trigger frame (must match animDataD2)
   seasonFiles?: Map<string, Buffer>; // seasonal HD overlay, paths under data/ (src/lib/seasons)
   questsJson?: string;              // quests.json with Open Acts quest-log hints
+  voJson?: string;                  // vo.json with Open Acts NPC subtitles pointing at the shuffled acts
   openActsSpoilerJson?: string;     // quest-shuffle.json: where every Open Acts item is
   starterSaves?: Map<string, Buffer>; // Open Acts starter characters, file name → .d2s
   starterReadme?: string;           // how to install the starter characters
@@ -130,6 +131,9 @@ export function buildZip(contents: ZipContents): Buffer {
   }
   if (contents.questsJson) {
     zip.addFile(`${d}/data/local/lng/strings/quests.json`, str(contents.questsJson));
+  }
+  if (contents.voJson) {
+    zip.addFile(`${d}/data/local/lng/strings/vo.json`, str(contents.voJson));
   }
   if (contents.mutationsJson) {
     zip.addFile(`${root}mutations.json`, str(contents.mutationsJson));

@@ -72,4 +72,9 @@
 // v72: level balancing keeps shuffled skills within 6 levels of their vanilla required
 // level (level-aware co-placement and exclusion swaps, then trades between classes) for
 // Generate seeds and challenges from 18 on. Challenges 1-17 and Archipelago keep theirs.
-export const PIPELINE_VERSION = 72;
+// v73: Dead Reckoning sets treasure-class Unique/Set/Rare to 950 (raising rows only) for
+// Generate picks and challenges from 18 on; earlier challenges keep 1200. Open Acts ships
+// vo.json with the NPC subtitles that named vanilla spots pointing at the shuffled acts and
+// Cain's Act I-III gossip naming the items you need in each act (hints on); the Den of
+// Evil quest-log line, which carried that summary, is vanilla again.
+export const PIPELINE_VERSION = 73;

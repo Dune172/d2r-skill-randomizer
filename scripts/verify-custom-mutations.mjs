@@ -500,3 +500,27 @@ test('Open Acts starters have Cain rescued in every difficulty; the install scri
   assert.ok(script.includes(String.raw`if exist "%DEST%\%%~nxF"`), 'never replaces an installed character');
   assert.equal(starterInstallScript('bad name!'), null);
 });
+
+test('Dead Reckoning raises quality to 950 from challenge 18 (never lowering a row); earlier challenges keep 1200', () => {
+  const dr = load('src/lib/randomizer/mutations/dead-reckoning.ts');
+  assert.equal(dr.deadReckoningQuality(0), 950);
+  assert.equal(dr.deadReckoningQuality(17), 1200);
+  assert.equal(dr.deadReckoningQuality(18), 950);
+  const cols = ['Unique', 'Set', 'Rare'];
+  const vanilla = base.treasureclass;
+  const idx = cols.map(c => vanilla.headers.indexOf(c));
+  for (const [week, expect] of [[18, v => Math.max(v, 950)], [0, v => Math.max(v, 950)], [13, () => 1200]]) {
+    const ctx = freshCtx();
+    orchestrator.applyMutations([13], { ...ctx, weekNumber: week });
+    vanilla.rows.forEach((row, r) => idx.forEach(i => {
+      const v = parseInt(row[i], 10);
+      if (!(v > 0)) return;
+      assert.equal(Number(ctx.treasureclass.rows[r][i]), expect(v), `week ${week} ${row[0]} ${vanilla.headers[i]}`);
+    }));
+  }
+  // The weekly entry point carries the challenge number through.
+  const ctx = { ...freshCtx(), monsterGraphics: { ...graphicsBase } };
+  orchestrator.applyWeeklyMutations(18, ctx);
+  const u = ctx.treasureclass.headers.indexOf('Unique');
+  assert.ok(ctx.treasureclass.rows.every(r => !(parseInt(r[u], 10) > 0) || Number(r[u]) <= 1024), 'challenge 18 has no value past 1024');
+});

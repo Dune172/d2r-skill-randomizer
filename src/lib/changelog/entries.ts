@@ -34,6 +34,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Glass Cannon now takes Thorns out of the skill shuffle, so neither you nor your mercenary can get it. It applies when you pick Glass Cannon on the Generate page and in challenges from now on; past challenges keep their skill trees',
       'Krampusnacht is the first challenge played with Open Acts: Acts II and III are open from the start and the quest items are shuffled. Play one of the starter characters in the download (each carries its Wrapped Present); the README in the starter-saves folder says where they go',
       'Shuffled skills now stay within 6 levels of where they normally unlock, so a level-18 skill can land anywhere from level 12 to 24 but no longer at level 1. Two things pushed skills far from home: the step that keeps werewolf and werebear attacks with their form, and classes dealt too few (or too many) low-level skills. It applies on the Generate page and in challenges from now on; past challenges keep their skill trees',
+      'Dead Reckoning’s loot boost is retuned to a predictable value: uniques, set items and rares are about three times as likely as in the base game for each item that drops, on top of items dropping more often. Its old setting was past the end of the game’s scale. It applies on the Generate page and in challenges from now on; past challenges keep their loot tables',
+      'Open Acts hints now come from the NPCs. Akara and Kashya (the Scroll of Inifuss), Charsi and Cain (the Horadric Malus) and Cain (the Black Book) name the act where each item now lies, and Deckard Cain’s gossip tells you how many of the items you need are in each act and which ones. Only their dialogue text changes; their voices still speak the original lines',
     ],
   },
   {

@@ -3,7 +3,7 @@ import path from 'path';
 import { CLASS_DEFS } from '../config';
 import { applyOpenActsShuffle, hostModes, type OpenActsTables, type Table } from './apply';
 import { shuffleOpenActs, type OpenActsShuffle } from './fill';
-import { applyHints, hintStrings, neutralStrings, type QuestString } from './hints';
+import { applyDialogue, applyHints, dialogueStrings, hintStrings, neutralStrings, type QuestString } from './hints';
 import { openActsLabel, starterName, type OpenActsSettings } from './options';
 import { patchStarterSave, startSkillSlot } from './starter-save';
 import type { SaveItem } from './save-item';
@@ -65,6 +65,8 @@ function fingerprint(seed: number, classIndex: number, item: number): number {
 export interface OpenActsFiles {
   /** quests.json with the hint (or neutral) lines; only with the shuffle. */
   questsJson?: string;
+  /** vo.json with the NPC subtitles that named vanilla spots rewritten; only with the shuffle. */
+  voJson?: string;
   /** quest-shuffle.json for the mod folder; only with the shuffle and spoiler on. */
   spoilerJson?: string;
   /** File name → patched starter character; only when acts start open. */
@@ -84,6 +86,11 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
     applyHints(entries, settings.hints ? hintStrings(shuffle.manifest) : neutralStrings(input.startWithCube));
     // Same layout as the game's file: BOM, CRLF, 2-space indent.
     files.questsJson = '﻿' + JSON.stringify(entries, null, 2).replace(/\n/g, '\r\n');
+    // NPC subtitles that named the vanilla spots (the voices stay vanilla).
+    const voRaw = fs.readFileSync(path.join(input.dataDir, 'local', 'strings', 'vo.json'), 'utf-8');
+    const vo = JSON.parse(voRaw.replace(/^﻿/, '')) as QuestString[];
+    applyDialogue(vo, dialogueStrings(settings.hints ? shuffle.manifest : null));
+    files.voJson = '﻿' + JSON.stringify(vo, null, 2).replace(/\n/g, '\r\n');
     if (settings.spoiler) {
       files.spoilerJson = JSON.stringify({
         seed: input.seed,

@@ -41,10 +41,11 @@ const table = buf => {
 const entryMap = zip => new Map(zip.getEntries().filter(e => !e.isDirectory).map(e => [e.entryName, e.getData()]));
 
 const m = `seed${seed}`;
-const d = `${m}/${m}.mpq`;
+// Since v64 the zip root is the mod folder: seedN.mpq/, quest-shuffle.json, starter-saves/.
+const d = `${m}.mpq`;
 const X = `${d}/data/global/excel`;
 const ALLOWED = new Set([`${X}/objects.txt`, `${X}/treasureclassex.txt`, `${X}/monstats.txt`, `${X}/superuniques.txt`,
-  `${d}/data/local/lng/strings/quests.json`, `${m}/quest-shuffle.json`, `${d}/modinfo.json`]);
+  `${d}/data/local/lng/strings/quests.json`, `${d}/data/local/lng/strings/vo.json`, 'quest-shuffle.json', `${d}/modinfo.json`]);
 const BOSS_MONSTATS = new Set(['bloodraven', 'andariel', 'radament', 'summoner', 'duriel']);
 const BOSS_SUPERUNIQUES = new Set(['Griswold', 'Radament', 'The Summoner', 'Sarina the Battlemaid', 'Icehawk Riftwing']);
 
@@ -72,10 +73,10 @@ for (const v of variants) {
   }
   const added = [...on.keys()].filter(k => !off.has(k));
   const expectAdded = new Set([
-    ...(shuffle ? [`${d}/data/local/lng/strings/quests.json`] : []),
-    ...(shuffle && v.spoiler ? [`${m}/quest-shuffle.json`] : []),
+    ...(shuffle ? [`${d}/data/local/lng/strings/quests.json`, `${d}/data/local/lng/strings/vo.json`] : []),
+    ...(shuffle && v.spoiler ? ['quest-shuffle.json'] : []),
     ...(shuffle ? [`${X}/objects.txt`] : []),
-    ...(v.acts.length ? [...(v.starters ?? ['Amazon', 'Sorceress', 'Necromancer', 'Paladin', 'Barbarian', 'Druid', 'Assassin', 'Warlock']).map(c => `${m}/starter-saves/${c}.d2s`), `${m}/starter-saves/README.txt`] : []),
+    ...(v.acts.length ? [...(v.starters ?? ['Amazon', 'Sorceress', 'Necromancer', 'Paladin', 'Barbarian', 'Druid', 'Assassin', 'Warlock']).map(c => `starter-saves/${c}.d2s`), `starter-saves/README.txt`, 'Install starter characters.cmd'] : []),
   ]);
   for (const k of added) if (!expectAdded.has(k) && !off.has(k) && k !== `${X}/treasureclassex.txt`) fail(`${label}: unexpected file ${k}`);
   for (const k of expectAdded) if (!on.has(k)) fail(`${label}: missing ${k}`);
@@ -119,10 +120,10 @@ for (const v of variants) {
     const den = q.find(e => e.Key === 'qstsa1q11').enUS;
     const eye = q.find(e => e.Key === 'qstsa3q21').enUS;
     if (v.hints && !/Act I/.test(eye)) fail(`${label}: no act hint in "${eye}"`);
-    if (!v.hints && (/Act I/.test(eye) || /Relic acts:/.test(den))) fail(`${label}: hints off but "${eye}"`);
+    if (!v.hints && (/Act I/.test(eye) || /Quest items, any difficulty/.test(den))) fail(`${label}: hints off but "${eye}"`);
   }
   if (shuffle && v.spoiler) {
-    const s = JSON.parse(on.get(`${m}/quest-shuffle.json`).toString());
+    const s = JSON.parse(on.get('quest-shuffle.json').toString());
     if (!s.playthrough?.some(p => p.key)) fail(`${label}: empty spoiler`);
   }
   const modinfo = JSON.parse(on.get(`${d}/modinfo.json`).toString());
@@ -156,7 +157,7 @@ for (const [label, spoilerField, params, want] of [
   if (!res.ok) { fail(`${label}: randomize ${res.status}`); continue; }
   const dl = await retry(() => fetch(`${base}/api/download?seed=${seed}${params}`));
   if (!dl.ok) { fail(`${label}: download ${dl.status} (cache key mismatch?)`); continue; }
-  const has = entryMap(new AdmZip(Buffer.from(await dl.arrayBuffer()))).has(`${m}/quest-shuffle.json`);
+  const has = entryMap(new AdmZip(Buffer.from(await dl.arrayBuffer()))).has('quest-shuffle.json');
   if (has !== want) fail(`${label}: spoiler file ${has ? 'present' : 'missing'}`);
   else ok(`${label}: spoiler file ${has ? 'present' : 'absent'}, link "${params}" downloads it`);
 }
