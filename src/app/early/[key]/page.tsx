@@ -56,10 +56,13 @@ export default async function EarlyAccessPage({ params }: Params) {
       <h2>Download</h2>
       <p>
         Generating takes about a minute. You need Diablo II: Resurrected with Reign of the Warlock; the{' '}
-        <Link href="/guide/install">install guide</Link> walks through the rest.
+        <Link href="/guide/install">install guide</Link> walks through the rest. Tester builds start every new
+        character with a Horadric Cube, which the public challenge won&apos;t.
       </p>
       <div className="not-prose my-8 text-center">
-        <ChallengeGenerator seed={seed} weekNumber={n} weekOverride={n} />
+        {/* Testers start with a Horadric Cube so cube recipes can be tried at once; the
+            public challenge build does not have it. */}
+        <ChallengeGenerator seed={seed} weekNumber={n} weekOverride={n} startingCube />
       </div>
 
       <h2>The mutations</h2>
