@@ -48,7 +48,7 @@ import { shuffleShareOf } from '@/lib/shuffle-amount';
 import { DEFAULT_MOD_EXTRAS, openClassItems, type ModExtras } from '@/lib/mod-extras';
 import { scaleExperienceRows } from '@/lib/randomizer/experience-scaler';
 import { applyMutations, preApplyMagicAffixMutationsFor, getMutationExcludedSkillsFor, hasMutation } from '@/lib/randomizer/mutations';
-import { KRAMPUS_NAME_KEY, KRAMPUS_HELPER_KEY } from '@/lib/randomizer/mutations/krampus';
+import { KRAMPUS_NAME_KEY, KRAMPUS_HELPER_KEY, presentSaveItem } from '@/lib/randomizer/mutations/krampus';
 import { krampusAssetFiles, useKrampusUnit, monsterStringsWithKrampus, presentAssetFiles, itemNamesWithPresent, uniqueGraphicsWithPresent } from '@/lib/krampus-assets';
 import { MUTATIONS } from '@/lib/mutations/registry';
 import { mutationSavepathSuffix } from '@/lib/mutations/custom';
@@ -61,7 +61,7 @@ import { buildGlobalSkillIcons } from '@/lib/sprites/global-skill-icons';
 import { buildForgottenArtsItemAssets } from '@/lib/sprites/forgotten-arts-items';
 import { seasonDateFor, seasonFilesForNow } from '@/lib/seasons/overlay';
 import { openActsSavepath, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
-import { buildOpenActsFiles, runOpenActsShuffle } from '@/lib/randomizer/open-acts/generate';
+import { buildOpenActsFiles, runOpenActsShuffle, type StarterItem } from '@/lib/randomizer/open-acts/generate';
 import type { OpenActsShuffle } from '@/lib/randomizer/open-acts/fill';
 import { ApModeOptions, ApManifest, ApTables, applyApCharstats, applyApTables, buildApLayoutFiles, buildApManifest } from '@/lib/randomizer/ap-mode';
 
@@ -114,6 +114,8 @@ export interface GenerateModOptions {
   itemRando?: ItemRandoLevel;
   /** Open Acts settings; DEFAULT_OPEN_ACTS when off. */
   openActs: OpenActsSettings;
+  /** Wrapped Presents per new character under Krampus Is Coming (src/lib/challenge/early-presents.ts); absent is 1. */
+  startingPresents?: number;
   /** Every mutation applied: the challenge's set, or the player's picks. */
   mutationIds: readonly number[];
   /** The player's picks only (empty for a challenge): the savepath suffix and mutations.json. */
@@ -795,6 +797,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let monumodTxt: string | undefined;
   let monpropTxt: string | undefined;
   let mutationCubemainTxt: string | undefined;
+  // Items written into Open Acts starter saves (Krampus Is Coming's presents).
+  let starterItems: StarterItem[] = [];
   let mutationItemStatCostTxt: string | undefined;
   let mutationPropertiesTxt: string | undefined;
   let monsterStringsJson: string | undefined;
@@ -848,6 +852,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       hireling:      hirelingTxtFile ?? { headers: [], rows: [] },
       monumod:       monumodSrc ?? { headers: [], rows: [] },
       monprop:       monpropSrc ?? { headers: [], rows: [] },
+      presentCount:  opts.startingPresents ?? 1,
       ...(cubemainSrc && itemtypesSrc ? { cubemain: cubemainSrc, itemtypes: itemtypesSrc } : {}),
       ...(itemstatcostSrc && propertiesSrc ? { itemstatcost: itemstatcostSrc, properties: propertiesSrc } : {}),
       monsterGraphics,
@@ -859,6 +864,12 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     if (itemtypesSrc) itemtypesTxt = serializeTxtFile(itemtypesSrc.headers, itemtypesSrc.rows);
     if (itemstatcostSrc) mutationItemStatCostTxt = serializeTxtFile(itemstatcostSrc.headers, itemstatcostSrc.rows);
     if (propertiesSrc) mutationPropertiesTxt = serializeTxtFile(propertiesSrc.headers, propertiesSrc.rows);
+    // Open Acts starter characters are saves, so charstats starting items never reach them:
+    // their Wrapped Presents are written into the saves (buildOpenActsFiles below).
+    if (krampus && openActs.acts.length && ui && itemstatcostSrc && propertiesSrc) {
+      const present = presentSaveItem({ uniqueitems: ui, itemstatcost: itemstatcostSrc, properties: propertiesSrc });
+      starterItems = Array.from({ length: opts.startingPresents ?? 1 }, () => present);
+    }
     if (krampus && monsterGraphics) {
       // The Krampus unit (enlarged goatman + gift stack) when it matches the game build;
       // otherwise his rows keep the plain goatman token applyKrampus gave them.
@@ -1066,7 +1077,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     // An Archipelago slot plays one class: only its character is made.
     startWithCube: startingHoradricCube,
     raceClassCode: raceMode ? pickRaceClassCode(seed) : ap ? ap.characterClass : null,
-    charstats, skills: skillsTxt,
+    charstats, skills: skillsTxt, starterItems,
   });
   // Archipelago: the key stat, the optional key gates and the chat-panel message box.
   // Challenges, Forgotten Arts, mutations and the quest shuffle are all refused with AP

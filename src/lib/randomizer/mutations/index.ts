@@ -32,6 +32,8 @@ export { getActiveMutations };
  */
 export interface MutationContext {
   monsterDestinationActs?: ReadonlyMap<string, number>;
+  /** Wrapped Presents each new character starts with (Krampus Is Coming); absent is 1. */
+  presentCount?: number;
   monstats:      { headers: string[]; rows: string[][] };
   charstats:     { headers: string[]; rows: string[][] };
   skills:        { headers: string[]; rows: string[][] };
@@ -165,7 +167,7 @@ export function applyMutations(ids: readonly number[], ctx: MutationContext): vo
   // misreads a decimal cell as a much larger number. Vanilla data has no bare
   // decimal cells, so any match here is a mutation bug.
   for (const [name, file] of Object.entries(ctx) as [string, MutationContext[keyof MutationContext]][]) {
-    if (!file || name === 'monsterGraphics' || !('headers' in file)) continue;
+    if (!file || typeof file !== 'object' || name === 'monsterGraphics' || !('headers' in file)) continue;
     if (typeof file.headers === 'string' || typeof file.rows === 'string') continue;
     assertNoFractionalCells(`${name}.txt`, file.headers, file.rows);
   }

@@ -15,6 +15,7 @@ const require = createRequire(import.meta.url);
 const REAL = new Set([
   '@/lib/mutations/custom', '@/lib/mutations/registry', '@/lib/skill-points',
   '@/lib/shuffle-amount', '@/lib/mod-extras', '@/lib/base-game', '@/lib/item-rando',
+  '@/lib/randomizer/open-acts/options', '@/lib/challenge/early-presents', '@/lib/challenge/week',
 ]);
 function load(file, dependencies = {}) {
   const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');

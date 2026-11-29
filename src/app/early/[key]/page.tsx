@@ -8,6 +8,7 @@ import { getActiveMutations, getWeekName } from '@/lib/mutations/registry';
 import { MUTATION_TIPS } from '@/lib/mutations/tips';
 import { formatWeekDate, getWeekEnd, getWeekSeed, getWeekStart } from '@/lib/challenge/week';
 import { earlyAccess } from '@/lib/challenge/early-access';
+import { EARLY_ACCESS_PRESENTS } from '@/lib/challenge/early-presents';
 
 // Checked on every request: the key decides what the page shows, and the page closes
 // (redirecting to /challenge) once the challenge starts.
@@ -57,12 +58,13 @@ export default async function EarlyAccessPage({ params }: Params) {
       <p>
         Generating takes about a minute. You need Diablo II: Resurrected with Reign of the Warlock; the{' '}
         <Link href="/guide/install">install guide</Link> walks through the rest. Tester builds start every new
-        character with a Horadric Cube, which the public challenge won&apos;t.
+        character with a Horadric Cube, and with {EARLY_ACCESS_PRESENTS} Wrapped Presents when the challenge has
+        Krampus Is Coming. The public challenge won&apos;t have either.
       </p>
       <div className="not-prose my-8 text-center">
         {/* Testers start with a Horadric Cube so cube recipes can be tried at once; the
             public challenge build does not have it. */}
-        <ChallengeGenerator seed={seed} weekNumber={n} weekOverride={n} startingCube />
+        <ChallengeGenerator seed={seed} weekNumber={n} weekOverride={n} startingCube startingPresents={EARLY_ACCESS_PRESENTS} />
       </div>
 
       <h2>The mutations</h2>
