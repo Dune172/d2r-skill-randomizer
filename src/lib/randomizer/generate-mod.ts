@@ -17,7 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import { createRNG } from '@/lib/randomizer/seed';
 import { loadTreeGrid, loadSkills, loadSkillDescs, loadTxtFile, serializeTxtFile, loadSkillStrings, txtDir, type GameData } from '@/lib/data-loader';
-import { groupByClass } from '@/lib/randomizer/skill-placer';
+import { groupByClass, levelBalancedPlacement } from '@/lib/randomizer/skill-placer';
 import { runPlacement } from '@/lib/randomizer/placement-step';
 import type { ResolvedClassBuild } from '@/lib/builder/class-build-server';
 import { applyRaceMode, getHirelingSkillNames, pickRaceClassCode, RACE_LOCKED_REQLEVEL } from '@/lib/randomizer/race-mode';
@@ -222,6 +222,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     build: classBuild ?? undefined,
     shuffleShare: shuffleShareOf(shuffleAmount),
     ...(baseGame ? { classes: classDefs } : {}),
+    levelBalance: levelBalancedPlacement(weekNumber, ap !== undefined),
   });
   const treeAssignments = placed.treeAssignments;
   const droppedSkillNames = placed.droppedSkillNames;

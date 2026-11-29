@@ -2,6 +2,40 @@ import { ClassCode, ClassDef, SkillEntry, SkillPlacement, TreePage } from './typ
 import { SeededRNG } from './seed';
 import { CLASS_DEFS } from './config';
 
+/** The character level each tree row unlocks (written to skills.txt reqlevel). */
+export const ROW_TO_LEVEL: Readonly<Record<number, number>> = { 1: 1, 2: 6, 3: 12, 4: 18, 5: 24, 6: 30 };
+
+/**
+ * How far a shuffled skill may sit from its vanilla required level (one row either
+ * way). Level balancing (placeSkills opts.levelBalance) trades skills between classes
+ * until every skill is within it, where a legal trade exists.
+ */
+export const LEVEL_TOLERANCE = 6;
+
+/**
+ * The first challenge placed with level balancing. Challenge 17 was live when it was
+ * added, and earlier challenges keep their trees so archive downloads match the runs
+ * played on them. Generate page seeds (week 0) are balanced; Archipelago mods are not,
+ * so a room's mod stays the same when a player downloads it again mid-run.
+ */
+export const LEVEL_BALANCE_FROM_CHALLENGE = 18;
+
+/** Whether placement balances levels for this challenge number (0 = not a challenge). */
+export function levelBalancedPlacement(weekNumber: number, archipelago = false): boolean {
+  if (archipelago) return false;
+  return weekNumber === 0 || weekNumber >= LEVEL_BALANCE_FROM_CHALLENGE;
+}
+
+/** Levels between a skill's vanilla requirement and the row it sits in. */
+function levelDrift(skill: SkillEntry, row: number): number {
+  return Math.abs((ROW_TO_LEVEL[row] ?? 1) - skill.reqlevel);
+}
+
+/** Levels beyond LEVEL_TOLERANCE. */
+function levelExcess(skill: SkillEntry, row: number): number {
+  return Math.max(0, levelDrift(skill, row) - LEVEL_TOLERANCE);
+}
+
 // Skills that cannot be placed on specific classes.
 // Charge requires SQ animation + seqinput=8 for smooth client-side movement;
 // Necromancer lacks SQ support, so Charge on nec always breaks movement/shake.
@@ -164,7 +198,11 @@ export function placeSkills(
   rng: SeededRNG,
   skills: SkillEntry[],
   treeAssignments: Map<ClassCode, TreePage[]>,
-  opts?: { excludeSkills?: Set<string>; fixed?: FixedClass | readonly FixedClass[]; shuffleShare?: number; classes?: readonly ClassDef[] },
+  opts?: {
+    excludeSkills?: Set<string>; fixed?: FixedClass | readonly FixedClass[]; shuffleShare?: number; classes?: readonly ClassDef[];
+    /** Keep skills near their vanilla level (levelBalancedPlacement). Uses no RNG. */
+    levelBalance?: boolean;
+  },
 ): { placements: SkillPlacement[]; droppedSkillNames: Set<string>; substitutes: SkillSubstitute[] } {
   // Drop categorization: a skill is dropped if (a) the user explicitly excluded it
   // via excludeSkills (e.g. "Remove Teleport") or (b) it's a HARDCODED_CLASS_SKILLS
@@ -259,6 +297,8 @@ export function placeSkills(
   const share = opts?.shuffleShare;
   const partial = share !== undefined && share < 1 && !fixed;
   const homeByClass = new Map<ClassCode, SkillEntry[]>();
+  // Skills a partial shuffle keeps in their vanilla slot; level balancing leaves them there.
+  const partialLocked = new Set<string>();
   let movingPool = shufflePool;
   if (partial) {
     const moving = new Set<SkillEntry>();
@@ -348,6 +388,7 @@ export function placeSkills(
         const i = slotOf.get(skill.skill);
         if (i === undefined) throw new Error(`Partial shuffle: ${skill.skill} has no vanilla slot on ${classCode}`);
         put(skill, i);
+        partialLocked.add(skill.skill);
       }
       const drops = droppedSkillsByClass.get(classCode) || [];
       const dropSlots = drops.map(d => slotOf.get(d.skill));
@@ -508,8 +549,13 @@ export function placeSkills(
     }
   }
 
-  resolveExclusions(placements, isFixed);
-  resolveCoplacements(placements, droppedSkillNames, isFixed);
+  const levelBalance = opts?.levelBalance === true;
+  resolveExclusions(placements, isFixed, levelBalance);
+  resolveCoplacements(placements, droppedSkillNames, isFixed, levelBalance);
+  if (levelBalance) {
+    balanceLevels(placements, substitutes, p =>
+      isFixed(p.targetClass) || droppedSkillNames.has(p.skill.skill) || partialLocked.has(p.skill.skill));
+  }
 
   // reorderSkillsRows (skills-writer.ts) lays skills.txt out in contiguous
   // 30-row class blocks; a class with any other count corrupts every block
@@ -535,7 +581,7 @@ export function placeSkills(
  * placement where X is allowed on the partner's class and the partner's skill
  * is allowed on C. Swaps just the skill entries, leaving slot geometry intact.
  */
-function resolveExclusions(placements: SkillPlacement[], isFixed: (cls: ClassCode) => boolean): void {
+function resolveExclusions(placements: SkillPlacement[], isFixed: (cls: ClassCode) => boolean, levelAware = false): void {
   for (let i = 0; i < placements.length; i++) {
     const p = placements[i];
     // Hand-built classes are validated before they get here and are never touched.
@@ -544,7 +590,7 @@ function resolveExclusions(placements: SkillPlacement[], isFixed: (cls: ClassCod
     if (!excluded?.has(p.skill.skill)) continue;
 
     // Find a swap partner on a different class
-    let swapped = false;
+    const candidates: number[] = [];
     for (let j = 0; j < placements.length; j++) {
       if (j === i) continue;
       const partner = placements[j];
@@ -561,14 +607,16 @@ function resolveExclusions(placements: SkillPlacement[], isFixed: (cls: ClassCod
       // Can't pull a pinned skill off its native class.
       if (partner.skill.skill in HARDCODED_CLASS_SKILLS) continue;
 
-      [placements[i].skill, placements[j].skill] = [placements[j].skill, placements[i].skill];
-      swapped = true;
-      break;
+      candidates.push(j);
+      if (!levelAware) break;
     }
 
-    if (!swapped) {
+    const j = pickSwapPartner(placements, i, candidates, levelAware);
+    if (j === undefined) {
       console.warn(`Could not find a valid swap partner for ${p.skill.skill} on ${p.targetClass} — exclusion not enforced`);
+      continue;
     }
+    [placements[i].skill, placements[j].skill] = [placements[j].skill, placements[i].skill];
   }
 }
 
@@ -607,6 +655,7 @@ function resolveCoplacements(
   placements: SkillPlacement[],
   droppedSkillNames: Set<string>,
   isFixed: (cls: ClassCode) => boolean,
+  levelAware = false,
 ): void {
   // Build skill name → placement index for quick lookup
   const bySkill = new Map<string, number>();
@@ -659,7 +708,7 @@ function resolveCoplacements(
 
     // Swap skillName with any skill on destClass that isn't a required peer
     const peerSet = new Set(peers);
-    let swapped = false;
+    const candidates: number[] = [];
     for (let j = 0; j < placements.length; j++) {
       if (j === skillIdx) continue;
       const partner = placements[j];
@@ -676,16 +725,174 @@ function resolveCoplacements(
       if (SKILL_CLASS_EXCLUSIONS[destClass]?.has(skillName)) continue;
       if (SKILL_CLASS_EXCLUSIONS[currentClass]?.has(partner.skill.skill)) continue;
 
-      [placements[skillIdx].skill, placements[j].skill] = [placements[j].skill, placements[skillIdx].skill];
-      bySkill.set(placements[skillIdx].skill.skill, skillIdx);
-      bySkill.set(placements[j].skill.skill, j);
-      swapped = true;
-      break;
+      candidates.push(j);
+      if (!levelAware) break;
     }
 
-    if (!swapped) {
+    const j = pickSwapPartner(placements, skillIdx, candidates, levelAware);
+    if (j === undefined) {
       console.warn(`Could not satisfy co-placement constraint: ${skillName} requires one of [${peers.join(', ')}]`);
+      continue;
     }
+    [placements[skillIdx].skill, placements[j].skill] = [placements[j].skill, placements[skillIdx].skill];
+    bySkill.set(placements[skillIdx].skill.skill, skillIdx);
+    bySkill.set(placements[j].skill.skill, j);
+  }
+}
+
+/**
+ * The partner for swapping placements[i]'s skill. Without level awareness, the first
+ * candidate in slot order, so usually a row-1 slot (Rabies once landed at level 1 this
+ * way). With it, the candidate that leaves both skills nearest their vanilla levels:
+ * smallest larger drift, then smallest total, then the earliest.
+ */
+function pickSwapPartner(
+  placements: SkillPlacement[], i: number, candidates: readonly number[], levelAware: boolean,
+): number | undefined {
+  if (!levelAware) return candidates[0];
+  const p = placements[i];
+  let best: number | undefined;
+  let bestWorst = Infinity;
+  let bestTotal = Infinity;
+  for (const j of candidates) {
+    const q = placements[j];
+    const a = levelDrift(p.skill, q.row);
+    const b = levelDrift(q.skill, p.row);
+    const worst = Math.max(a, b);
+    if (worst < bestWorst || (worst === bestWorst && a + b < bestTotal)) {
+      best = j;
+      bestWorst = worst;
+      bestTotal = a + b;
+    }
+  }
+  return best;
+}
+
+/**
+ * Level balancing. Each class is dealt a random set of skills and sorts it into its
+ * rows, so a class dealt few low skills pushes level-24 skills down to row 1 or 2, and
+ * one dealt many level-1 skills spills them into rows 3 and up. This trades skills
+ * between classes (each takes the other's slot) while that brings skills back within
+ * LEVEL_TOLERANCE of their vanilla level, then re-sorts every class by level.
+ *
+ * Never moves a locked placement (hand-built classes, substitutes, a partial shuffle's
+ * stay-at-home skills), and only moves across classes skills free to live anywhere:
+ * no pinned skills, no co-placement keys or anchors, nothing onto a class that excludes
+ * it or already shows it as a substitute. Deterministic and uses no RNG.
+ */
+function balanceLevels(
+  placements: SkillPlacement[],
+  substitutes: readonly SkillSubstitute[],
+  locked: (p: SkillPlacement) => boolean,
+): void {
+  const coplacement = new Set([...Object.keys(COPACEMENT_REQUIRES), ...Object.values(COPACEMENT_REQUIRES).flat()]);
+  const shownAsSubstitute = new Set(substitutes.map(s => `${s.targetClass}:${s.sourceSkill.skill}`));
+  const mobile = (skill: SkillEntry) => !(skill.skill in HARDCODED_CLASS_SKILLS) && !coplacement.has(skill.skill);
+  const canLiveOn = (skill: SkillEntry, cls: ClassCode) =>
+    !SKILL_CLASS_EXCLUSIONS[cls]?.has(skill.skill) && !shownAsSubstitute.has(`${cls}:${skill.skill}`);
+  const open = placements.map((_, i) => i).filter(i => !locked(placements[i]));
+
+  // Within each class the lowest skills take the earliest slots (rows only grow with skillIndex).
+  const resort = () => {
+    const byClass = new Map<ClassCode, number[]>();
+    for (const i of open) {
+      const cls = placements[i].targetClass;
+      if (!byClass.has(cls)) byClass.set(cls, []);
+      byClass.get(cls)!.push(i);
+    }
+    for (const idx of byClass.values()) {
+      idx.sort((a, b) => placements[a].skillIndex - placements[b].skillIndex);
+      const sorted = idx.map(i => placements[i].skill).sort((a, b) => a.reqlevel - b.reqlevel);
+      idx.forEach((i, k) => { placements[i].skill = sorted[k]; });
+    }
+  };
+
+  resort();
+  for (let pass = 0; pass < 50; pass++) {
+    let changed = false;
+    for (const i of open) {
+      const p = placements[i];
+      const before = levelExcess(p.skill, p.row);
+      if (before === 0 || !mobile(p.skill)) continue;
+      let best: number | undefined;
+      let bestGain = 0;
+      let bestDrift = Infinity;
+      for (const j of open) {
+        const q = placements[j];
+        if (q.targetClass === p.targetClass || !mobile(q.skill)) continue;
+        if (!canLiveOn(p.skill, q.targetClass) || !canLiveOn(q.skill, p.targetClass)) continue;
+        const gain = before + levelExcess(q.skill, q.row) - levelExcess(p.skill, q.row) - levelExcess(q.skill, p.row);
+        if (gain <= 0) continue;
+        const drift = levelDrift(p.skill, q.row) + levelDrift(q.skill, p.row);
+        if (gain > bestGain || (gain === bestGain && drift < bestDrift)) {
+          best = j;
+          bestGain = gain;
+          bestDrift = drift;
+        }
+      }
+      if (best === undefined) continue;
+      [placements[i].skill, placements[best].skill] = [placements[best].skill, placements[i].skill];
+      changed = true;
+    }
+    if (!changed) break;
+    resort();
+  }
+
+  // What is left is mostly skills that cannot change class (Dragon Flight pinned to an
+  // Assassin dealt too few low skills). Fix their class's mix instead: trade any two
+  // mobile skills between it and another class when, after both re-sort, the two
+  // classes are further within tolerance than before.
+  const classOpen = () => {
+    const byClass = new Map<ClassCode, number[]>();
+    for (const i of open) {
+      const cls = placements[i].targetClass;
+      if (!byClass.has(cls)) byClass.set(cls, []);
+      byClass.get(cls)!.push(i);
+    }
+    for (const idx of byClass.values()) idx.sort((a, b) => placements[a].skillIndex - placements[b].skillIndex);
+    return byClass;
+  };
+  // Excess of a class's open slots once `skills` are sorted into them.
+  const sortedExcess = (idx: readonly number[], skills: SkillEntry[]) => {
+    const sorted = [...skills].sort((a, b) => a.reqlevel - b.reqlevel);
+    return idx.reduce((sum, i, k) => sum + levelExcess(sorted[k], placements[i].row), 0);
+  };
+  for (let pass = 0; pass < 50; pass++) {
+    const byClass = classOpen();
+    let improved = false;
+    for (const [cls, idx] of byClass) {
+      const skills = idx.map(i => placements[i].skill);
+      const own = sortedExcess(idx, skills);
+      if (own === 0) continue;
+      let best: { i: number; j: number } | undefined;
+      let bestGain = 0;
+      for (const [other, otherIdx] of byClass) {
+        if (other === cls) continue;
+        const otherSkills = otherIdx.map(j => placements[j].skill);
+        const base = own + sortedExcess(otherIdx, otherSkills);
+        for (let a = 0; a < idx.length; a++) {
+          const sa = skills[a];
+          if (!mobile(sa) || !canLiveOn(sa, other)) continue;
+          for (let b = 0; b < otherIdx.length; b++) {
+            const sb = otherSkills[b];
+            if (!mobile(sb) || !canLiveOn(sb, cls)) continue;
+            const mine = skills.map((s, k) => (k === a ? sb : s));
+            const theirs = otherSkills.map((s, k) => (k === b ? sa : s));
+            const gain = base - sortedExcess(idx, mine) - sortedExcess(otherIdx, theirs);
+            if (gain > bestGain) {
+              best = { i: idx[a], j: otherIdx[b] };
+              bestGain = gain;
+            }
+          }
+        }
+      }
+      if (!best) continue;
+      [placements[best.i].skill, placements[best.j].skill] = [placements[best.j].skill, placements[best.i].skill];
+      resort();
+      improved = true;
+      break;
+    }
+    if (!improved) break;
   }
 }
 

@@ -3,7 +3,7 @@ import { CLASS_BY_CODE, CLASS_DEFS } from './config';
 
 const CLASS_ORDER = CLASS_DEFS.map(d => d.code);
 import { PrereqAssignment } from './prereq-assigner';
-import { HARDCODED_CLASS_SKILLS } from './skill-placer';
+import { HARDCODED_CLASS_SKILLS, ROW_TO_LEVEL } from './skill-placer';
 
 // Animation codes each class's character model supports.
 // Using an animation code not in this set causes game freezes.
@@ -180,7 +180,6 @@ export function writeSkillsRows(
   }
 
   // Row number → required level mapping
-  const ROW_TO_LEVEL: Record<number, number> = { 1: 1, 2: 6, 3: 12, 4: 18, 5: 24, 6: 30 };
 
   // Resolve column indices dynamically (fallback to hardcoded)
   const charclassIdx = safeGetCol(headers, 'charclass', COL.charclass);

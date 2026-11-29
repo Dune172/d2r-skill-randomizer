@@ -69,4 +69,7 @@
 // 3 and 17 keep theirs.
 // v71: the Wrapped Present gets nolimit, so Krampus's presents can drop while players
 // carry their starting one; Open Acts starters get Cain rescued and the install script.
-export const PIPELINE_VERSION = 71;
+// v72: level balancing keeps shuffled skills within 6 levels of their vanilla required
+// level (level-aware co-placement and exclusion swaps, then trades between classes) for
+// Generate seeds and challenges from 18 on. Challenges 1-17 and Archipelago keep theirs.
+export const PIPELINE_VERSION = 72;
