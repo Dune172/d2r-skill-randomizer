@@ -15,18 +15,22 @@ export function ChallengeGenerator({
   seed,
   weekNumber,
   weekOverride,
+  startingCube = false,
   onReady,
 }: {
   seed: number;
   weekNumber: number;
   /** When set, instructs the API to apply the mutations from this past week instead of the current one. */
   weekOverride?: number;
+  /** Start every character with a Horadric Cube (early-access tester builds only). */
+  startingCube?: boolean;
   onReady?: () => void;
 }) {
   const [status, setStatus] = useState<GenStatus>('idle');
   const [errorMsg, setErrorMsg] = useState('');
   const challengeWeek = weekOverride ?? weekNumber;
   const forgottenArts = getActiveMutations(challengeWeek).some(m => m.id === 'forgotten-arts');
+  const horadricCube = SEASON1_OPTIONS.startingItems.horadricCube || startingCube;
 
   const downloadUrl =
     `/api/download?seed=${seed}` +
@@ -34,7 +38,7 @@ export function ChallengeGenerator({
     `&teleportStaff=${forgottenArts ? 0 : SEASON1_OPTIONS.startingItems.teleportStaffLevel}` +
     `&dropSource=${SEASON1_OPTIONS.startingItems.teleportStaffDropSource}` +
     (SEASON1_OPTIONS.startingItems.teleportStaffSpeed ? '' : '&staffSpeed=0') +
-    (SEASON1_OPTIONS.startingItems.horadricCube ? '&cube=1' : '') +
+    (horadricCube ? '&cube=1' : '') +
     (SEASON1_OPTIONS.disableChat ? '&disableChat=1' : '') +
     `&xpMultiplier=${SEASON1_OPTIONS.xpMultiplier}` +
     `&xpActs=${SEASON1_OPTIONS.xpActs.join(',')}` +
@@ -53,7 +57,7 @@ export function ChallengeGenerator({
       await generateMod(JSON.stringify({
         seed,
         ...SEASON1_OPTIONS,
-        startingItems: { ...SEASON1_OPTIONS.startingItems, teleportStaff: !forgottenArts },
+        startingItems: { ...SEASON1_OPTIONS.startingItems, teleportStaff: !forgottenArts, horadricCube },
         weeklyChallenge: { enabled: true, weekOverride: challengeWeek },
       }), setErrorMsg);
       const elapsed = Date.now() - buildingStart;
