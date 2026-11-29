@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import ProgressIndicator from '@/components/ProgressIndicator';
 import { generateMod } from '@/lib/generate-mod';
-import { challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { openActsLabel } from '@/lib/randomizer/open-acts/options';
 import { getActiveMutations } from '@/lib/mutations/registry';
 
 import { SEASON1_OPTIONS } from '@/lib/challenge/options';
@@ -16,6 +17,7 @@ export function ChallengeGenerator({
   weekNumber,
   weekOverride,
   startingCube = false,
+  startingPresents = 1,
   onReady,
 }: {
   seed: number;
@@ -24,12 +26,15 @@ export function ChallengeGenerator({
   weekOverride?: number;
   /** Start every character with a Horadric Cube (early-access tester builds only). */
   startingCube?: boolean;
+  /** Wrapped Presents per new character; the server honors more than 1 only before an upcoming Krampus challenge starts. */
+  startingPresents?: number;
   onReady?: () => void;
 }) {
   const [status, setStatus] = useState<GenStatus>('idle');
   const [errorMsg, setErrorMsg] = useState('');
   const challengeWeek = weekOverride ?? weekNumber;
   const forgottenArts = getActiveMutations(challengeWeek).some(m => m.id === 'forgotten-arts');
+  const openActs = challengeOpenActs(challengeWeek);
   const horadricCube = SEASON1_OPTIONS.startingItems.horadricCube || startingCube;
 
   const downloadUrl =
@@ -46,6 +51,7 @@ export function ChallengeGenerator({
     `&weekly=1` +
     `&week=${weekNumber}` +
     `&weekOverride=${challengeWeek}` +
+    (startingPresents > 1 ? `&presents=${startingPresents}` : '') +
     `&raceMode=0`;
 
   const handleGenerate = async () => {
@@ -58,7 +64,7 @@ export function ChallengeGenerator({
         seed,
         ...SEASON1_OPTIONS,
         startingItems: { ...SEASON1_OPTIONS.startingItems, teleportStaff: !forgottenArts, horadricCube },
-        weeklyChallenge: { enabled: true, weekOverride: challengeWeek },
+        weeklyChallenge: { enabled: true, weekOverride: challengeWeek, ...(startingPresents > 1 ? { startingPresents } : {}) },
       }), setErrorMsg);
       const elapsed = Date.now() - buildingStart;
       if (elapsed < 6000) await new Promise(r => setTimeout(r, 6000 - elapsed));
@@ -100,6 +106,12 @@ export function ChallengeGenerator({
       {challengeRandomizesMonsters(challengeWeek) && (
         <p className="text-center text-xs text-[#c8a870]">
           Monster randomization is enabled for this challenge, with stats balanced for each area.
+        </p>
+      )}
+      {openActs.acts.length > 0 && (
+        <p className="text-center text-xs text-[#c8a870]">
+          {openActsLabel(openActs.acts)} start open{openActs.shuffle ? ' and the quest items are shuffled' : ''}. Play one of the
+          starter characters from the zip&apos;s starter-saves folder; its README says where they go.
         </p>
       )}
       {forgottenArts && <p className="text-center text-xs text-[#c8a870]">Start a new character with a Fire Bolt scroll and Cube. Skills come from scrolls, books and equipment.</p>}

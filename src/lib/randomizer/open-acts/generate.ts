@@ -6,6 +6,7 @@ import { shuffleOpenActs, type OpenActsShuffle } from './fill';
 import { applyHints, hintStrings, neutralStrings, type QuestString } from './hints';
 import { openActsLabel, starterName, type OpenActsSettings } from './options';
 import { patchStarterSave, startSkillSlot } from './starter-save';
+import type { SaveItem } from './save-item';
 
 /**
  * Generator glue for Open Acts (Node only). The route calls runOpenActsShuffle in the
@@ -36,6 +37,26 @@ export interface OpenActsFilesInput {
   raceClassCode: string | null;
   charstats: Table;
   skills: Table;
+  /**
+   * Items every starter character also carries (charstats starting items never reach a
+   * save), e.g. Krampus Is Coming's Wrapped Presents. Placed in inventory columns 0–7.
+   */
+  starterItems?: readonly StarterItem[];
+}
+
+/** An inventory item for the starter saves; its cell and fingerprint are assigned here. */
+export type StarterItem = Omit<SaveItem, 'x' | 'y' | 'fingerprint'>;
+
+/** Inventory columns the templates leave free (scrolls and the Cube sit in 8–9). */
+const FREE_COLUMNS = 8;
+const INVENTORY_ROWS = 4;
+
+/** A stable non-zero 32-bit fingerprint per seed, class and item. */
+function fingerprint(seed: number, classIndex: number, item: number): number {
+  let h = Math.imul(seed ^ 0x6b72616d, 0x9e3779b1) ^ Math.imul(classIndex + 1, 0x85ebca6b) ^ Math.imul(item + 1, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return ((h ^ (h >>> 16)) >>> 0) || 1;
 }
 
 export interface OpenActsFiles {
@@ -79,7 +100,9 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
       ? CLASS_DEFS.filter(d => d.code === input.raceClassCode)
       : CLASS_DEFS;
     const saves = new Map<string, Buffer>();
-    for (const def of classes) {
+    const extra = input.starterItems ?? [];
+    if (extra.length > FREE_COLUMNS * INVENTORY_ROWS) throw new Error(`open-acts: ${extra.length} starter items do not fit`);
+    for (const [classIndex, def] of classes.entries()) {
       const template = path.join(input.dataDir, 'starter-saves', `${def.name.toLowerCase()}${input.startWithCube ? '-cube' : ''}.d2s`);
       const row = input.charstats.rows.find(r => r[classCol] === def.name);
       if (!row) throw new Error(`open-acts: charstats.txt has no ${def.name}`);
@@ -88,6 +111,9 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
       const name = starterName(settings.name, def.name, classes.length === 1);
       saves.set(`${name}.d2s`, patchStarterSave(fs.readFileSync(template), {
         name, startSkillSlot: slot, openActs: settings.acts, hardcore: settings.hardcore,
+        items: extra.map((item, i) => ({
+          ...item, x: i % FREE_COLUMNS, y: Math.floor(i / FREE_COLUMNS), fingerprint: fingerprint(input.seed, classIndex, i),
+        })),
       }));
     }
     files.starterSaves = saves;

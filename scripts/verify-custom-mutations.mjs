@@ -415,3 +415,64 @@ test('Krampus and Cold Snap each apply alone, and Krampus refuses a second pass'
   orchestrator.applyMutations([21], cold);
   assert.throws(() => orchestrator.applyMutations([21], cold), /applied twice/);
 });
+
+test('early-access testers can start with 10 presents, but only before a Krampus challenge starts', () => {
+  const { resolveStartingPresents, startingPresentsCacheSegment } = load('src/lib/challenge/early-presents.ts');
+  const before = new Date('2026-11-28T12:00:00Z'), after = new Date('2026-12-01T08:00:00Z');
+  assert.equal(resolveStartingPresents(10, 18, before), 10, 'upcoming Krampusnacht');
+  assert.equal(resolveStartingPresents(50, 18, before), 10, 'clamped');
+  assert.equal(resolveStartingPresents(10, 18, after), 1, 'live challenge');
+  assert.equal(resolveStartingPresents(10, 17, before), 1, 'no Krampus');
+  assert.equal(resolveStartingPresents(undefined, 18, before), 1);
+  assert.equal(resolveStartingPresents('abc', 18, before), 1);
+  assert.equal(startingPresentsCacheSegment(1), '');
+  assert.equal(startingPresentsCacheSegment(10), ':gifts10');
+  const ctx = { ...freshCtx(), monsterGraphics: { ...graphicsBase }, presentCount: 10 };
+  orchestrator.applyMutations(getMutationIds(18), ctx);
+  const { headers: h, rows } = ctx.charstats;
+  for (const row of rows) {
+    if (!row[0] || row[0] === 'Expansion') continue;
+    const slot = Array.from({ length: 10 }, (_, i) => i + 1).find(i => row[h.indexOf(`item${i}`)] === 'cm1');
+    assert.ok(slot, `${row[0]} has the present`);
+    assert.equal(row[h.indexOf(`item${slot}count`)], '10', `${row[0]} gets 10`);
+  }
+});
+
+test('Krampusnacht plays Open Acts: Acts II–III and the quest shuffle; other challenges keep it off', () => {
+  const { challengeOpenActs } = load('src/lib/challenge/rules.ts');
+  const dec = challengeOpenActs(18);
+  assert.deepEqual(dec.acts, [2, 3]);
+  assert.equal(dec.shuffle, true);
+  for (const n of [1, 16, 17, 19]) assert.deepEqual(challengeOpenActs(n), { shuffle: false, bosses: true, hints: true, spoiler: true, acts: [], hardcore: false, name: '' });
+});
+
+test('starter saves carry the Wrapped Presents: encoder matches the templates, saves stay valid', () => {
+  const { encodeSaveItem } = load('src/lib/randomizer/open-acts/save-item.ts');
+  const krampus = load('src/lib/randomizer/mutations/krampus.ts');
+  const { patchStarterSave, d2sChecksum } = load('src/lib/randomizer/open-acts/starter-save.ts');
+  const tpl = fs.readFileSync(path.join(root, 'data/starter-saves/amazon-cube.d2s'));
+  // The template's own Horadric Cube, re-encoded bit for bit.
+  const cube = encodeSaveItem({ code: 'box', fingerprint: 0x2491c210, level: 1, quality: 2, x: 8, y: 0 });
+  assert.ok(tpl.includes(cube), 'Cube re-encodes exactly');
+
+  const ctx = { ...freshCtx(), monsterGraphics: { ...graphicsBase } };
+  orchestrator.applyMutations(getMutationIds(18), ctx);
+  const present = krampus.presentSaveItem(ctx);
+  const real = ctx.uniqueitems.rows.filter(r => r[0] && r[0] !== 'Expansion');
+  assert.equal(real[present.uniqueId][0], krampus.PRESENT_NAME);
+  const hintId = Number(cell(ctx.itemstatcost, findRow(ctx.itemstatcost, krampus.PRESENT_HINT_STAT), '*ID'));
+  assert.deepEqual(present.stats, [{ id: 80, bits: 8, add: 100, value: 10 }, { id: hintId, bits: 1, add: 0, value: 1 }]);
+
+  const items = Array.from({ length: 10 }, (_, i) => ({ ...present, x: i % 8, y: Math.floor(i / 8), fingerprint: 1000 + i }));
+  const plain = patchStarterSave(tpl, { name: 'Amazon', startSkillSlot: null, openActs: [2, 3] });
+  const save = patchStarterSave(tpl, { name: 'Amazon', startSkillSlot: null, openActs: [2, 3], items });
+  const list = plain.indexOf('JM', 880, 'latin1');
+  assert.equal(save.readUInt16LE(list + 2), plain.readUInt16LE(list + 2) + 10, 'item count');
+  assert.equal(save.readUInt32LE(8), save.length, 'size field');
+  assert.equal(save.readUInt32LE(12), d2sChecksum(save), 'checksum');
+  const added = Buffer.concat(items.map(encodeSaveItem));
+  assert.equal(save.length, plain.length + added.length);
+  const corpse = plain.lastIndexOf(Buffer.from('JM\x00\x00jf', 'latin1'));
+  assert.ok(save.subarray(corpse, corpse + added.length).equals(added), 'presents sit at the end of the character list');
+  assert.ok(save.subarray(corpse + added.length).equals(plain.subarray(corpse)), 'corpse, mercenary and the rest unchanged');
+});

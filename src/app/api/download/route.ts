@@ -5,7 +5,7 @@ import { BuildRequestError, resolveClassBuild } from '@/lib/builder/class-build-
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
 import { getActiveMutations } from '@/lib/mutations/registry';
 import { getCurrentWeekNumber } from '@/lib/challenge/week';
-import { challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
 import { DEFAULT_OPEN_ACTS, openActsCacheSegment, openActsFromParams } from '@/lib/randomizer/open-acts/options';
 import { mutationCacheSegment, parseMutationParam } from '@/lib/mutations/custom';
 import { parseSkillPoints, skillPointsCacheSegment } from '@/lib/skill-points';
@@ -13,6 +13,7 @@ import { parseShuffleAmount, shuffleAmountCacheSegment } from '@/lib/shuffle-amo
 import { DEFAULT_MOD_EXTRAS, modExtrasCacheSegment, modExtrasFromParams } from '@/lib/mod-extras';
 import { baseGameCacheSegment, baseGameFromParams, baseGameModName } from '@/lib/base-game';
 import { itemRandoCacheSegment, parseItemRando } from '@/lib/item-rando';
+import { resolveStartingPresents, startingPresentsCacheSegment } from '@/lib/challenge/early-presents';
 
 export const maxDuration = 60;
 
@@ -67,6 +68,8 @@ export async function GET(request: NextRequest) {
     const hirelingAura   = searchParams.get('hirelingAura')   !== '0';  // default true
     const disableChat    = searchParams.get('disableChat')    === '1';  // default false
     const horadricCube   = searchParams.get('cube')           === '1';  // default false
+    // Same guard as /api/randomize: extra presents only for an upcoming Krampus challenge.
+    const startingPresents = weeklyParam ? resolveStartingPresents(searchParams.get('presents'), weeklyKey) : 1;
     const enablePrereqs  = searchParams.get('noPrereqs')      !== '1';  // default true
     const xpMultiplier   = Math.min(3, Math.max(1, Number(searchParams.get('xpMultiplier')) || 1));
     const xpActsParam    = searchParams.get('xpActs');
@@ -85,8 +88,9 @@ export async function GET(request: NextRequest) {
     const raceMode = classBuild || weeklyParam || forgottenArts ? false : (searchParams.get('raceMode') !== '0');
     const enemyShuffle = weeklyParam ? challengeRandomizesMonsters(weeklyKey) : searchParams.get('enemyShuffle') === '1';
     // Same guard as /api/randomize: no Open Acts for challenges.
-    const openActs = weeklyParam || forgottenArts
-      ? DEFAULT_OPEN_ACTS : openActsFromParams(name => searchParams.get(name), raceMode);
+    // Same guard as /api/randomize: a challenge plays its own Open Acts settings.
+    const openActs = weeklyParam ? challengeOpenActs(weeklyKey)
+      : forgottenArts ? DEFAULT_OPEN_ACTS : openActsFromParams(name => searchParams.get(name), raceMode);
     // Picked mutations, normalized the same way /api/randomize does; challenges ignore them.
     const customMutations = weeklyParam ? [] : parseMutationParam(searchParams.get('mut'));
     // Same guard as /api/randomize: challenges keep vanilla skill points.
@@ -102,7 +106,7 @@ export async function GET(request: NextRequest) {
       makeCacheKey(seed, playersCount, teleportStaffLevel, playersActs, hirelingAura, dropSourceParam, disableChat, horadricCube, enablePrereqs, xpMultiplier, xpActs, xpDifficulties, weeklyKey, teleportStaffSpeed, false, raceMode, enemyShuffle, forgottenArts)
         + openActsCacheSegment(openActs) + mutationCacheSegment(customMutations) + skillPointsCacheSegment(skillPoints)
         + shuffleAmountCacheSegment(shuffleAmount) + modExtrasCacheSegment(extras) + baseGameCacheSegment(baseGame)
-        + itemRandoCacheSegment(itemRando),
+        + itemRandoCacheSegment(itemRando) + startingPresentsCacheSegment(startingPresents),
       classBuild?.code,
     );
     const zipBuffer = getCached(cacheKey);

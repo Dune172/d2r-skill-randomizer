@@ -26,6 +26,7 @@
  */
 
 import { isValidCharacterName, type OpenAct } from './options';
+import { appendSaveItems, encodeSaveItem, type SaveItem } from './save-item';
 
 const MAGIC = 0xaa55aa55;
 const VERSION = 105;
@@ -62,6 +63,8 @@ export interface StarterSaveOptions {
   openActs?: readonly OpenAct[];
   /** Make the character hardcore (status bit 2). */
   hardcore?: boolean;
+  /** Extra items for the inventory (the templates keep columns 0–7 free). */
+  items?: readonly SaveItem[];
 }
 
 export { isValidCharacterName };
@@ -126,9 +129,10 @@ export function patchStarterSave(template: Uint8Array, opts: StarterSaveOptions)
     buf[skills + opts.startSkillSlot] = 1;
   }
 
-  buf.writeUInt32LE(buf.length, 8);
-  buf.writeUInt32LE(d2sChecksum(buf), 12);
-  return buf;
+  const out = appendSaveItems(buf, skills + SKILL_SLOTS, (opts.items ?? []).map(encodeSaveItem));
+  out.writeUInt32LE(out.length, 8);
+  out.writeUInt32LE(d2sChecksum(out), 12);
+  return out;
 }
 
 /**
