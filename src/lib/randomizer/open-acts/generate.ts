@@ -7,6 +7,7 @@ import { applyHints, hintStrings, neutralStrings, type QuestString } from './hin
 import { openActsLabel, starterName, type OpenActsSettings } from './options';
 import { patchStarterSave, startSkillSlot } from './starter-save';
 import type { SaveItem } from './save-item';
+import { INSTALL_SCRIPT_NAME, starterInstallScript } from './install-script';
 
 /**
  * Generator glue for Open Acts (Node only). The route calls runOpenActsShuffle in the
@@ -67,6 +68,8 @@ export interface OpenActsFiles {
   /** File name → patched starter character; only when acts start open. */
   starterSaves?: Map<string, Buffer>;
   starterReadme?: string;
+  /** "Install starter characters.cmd" for the mod folder; with the starter saves. */
+  installScript?: string;
 }
 
 export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
@@ -117,6 +120,8 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
       }));
     }
     files.starterSaves = saves;
+    const script = starterInstallScript(input.savepath);
+    if (script) files.installScript = script;
     const opened = openActsLabel(settings.acts);
     files.starterReadme = [
       'D2R Randomizer - Open Acts starter characters',
@@ -126,7 +131,13 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
       'They are built for this seed: load them only with this mod.',
       ...(settings.hardcore ? ['Hardcore: a character that dies stays dead. Keep a backup copy of these files.'] : []),
       '',
-      'To install, copy the .d2s files from this folder to:',
+      ...(script ? [
+        `To install, double-click "${INSTALL_SCRIPT_NAME}" in the mod folder (one level up`,
+        'from this one). It copies these characters into your save folder and never replaces',
+        'a character that is already there. If Windows asks whether to run it, choose Run.',
+        '',
+        'Or copy them yourself: put the .d2s files from this folder in',
+      ] : ['To install, copy the .d2s files from this folder to:']),
       `  %USERPROFILE%\\Saved Games\\Diablo II Resurrected\\mods\\${input.savepath}\\`,
       '',
       `Create the "${input.savepath}" folder if it does not exist yet (or launch the mod once).`,

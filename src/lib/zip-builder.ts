@@ -1,5 +1,6 @@
 import AdmZip from 'adm-zip';
 import { createD2RShortcut } from './lnk-builder';
+import { INSTALL_SCRIPT_NAME } from './randomizer/open-acts/install-script';
 
 export interface ZipContents {
   modName: string;
@@ -62,6 +63,7 @@ export interface ZipContents {
   openActsSpoilerJson?: string;     // quest-shuffle.json: where every Open Acts item is
   starterSaves?: Map<string, Buffer>; // Open Acts starter characters, file name → .d2s
   starterReadme?: string;           // how to install the starter characters
+  installScript?: string;           // "Install starter characters.cmd" next to starter-saves/
   mutationsJson?: string;           // mutations.json: the mutations the player picked
   apManifestJson?: string;          // Archipelago mode: what the companion client reads about this mod
   apLayoutFiles?: Map<string, Buffer>; // Archipelago mode: chat-panel layouts with the message box, paths under data/
@@ -138,6 +140,7 @@ export function buildZip(contents: ZipContents): Buffer {
   if (contents.starterSaves) {
     for (const [name, save] of contents.starterSaves) zip.addFile(`${root}starter-saves/${name}`, save);
     if (contents.starterReadme) zip.addFile(`${root}starter-saves/README.txt`, str(contents.starterReadme));
+    if (contents.installScript) zip.addFile(`${root}${INSTALL_SCRIPT_NAME}`, str(contents.installScript));
   }
   if (contents.globalSkillIcons) {
     for (const [relativePath, buffer] of contents.globalSkillIcons) {

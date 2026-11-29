@@ -476,3 +476,24 @@ test('starter saves carry the Wrapped Presents: encoder matches the templates, s
   assert.ok(save.subarray(corpse, corpse + added.length).equals(added), 'presents sit at the end of the character list');
   assert.ok(save.subarray(corpse + added.length).equals(plain.subarray(corpse)), 'corpse, mercenary and the rest unchanged');
 });
+
+test('Open Acts starters have Cain rescued in every difficulty; the install script ships with them', () => {
+  const { patchStarterSave, SEARCH_FOR_CAIN_WORD, QUEST_COMPLETE } = load('src/lib/randomizer/open-acts/starter-save.ts');
+  const tpl = fs.readFileSync(path.join(root, 'data/starter-saves/paladin.d2s'));
+  const save = patchStarterSave(tpl, { name: 'Paladin', startSkillSlot: null, openActs: [2, 3] });
+  for (let d = 0; d < 3; d++) {
+    const quests = 403 + 10 + d * 96;
+    assert.equal(tpl.readUInt16LE(quests + SEARCH_FOR_CAIN_WORD * 2), 0, 'template starts with Cain unrescued');
+    assert.equal(save.readUInt16LE(quests + SEARCH_FOR_CAIN_WORD * 2), QUEST_COMPLETE, `difficulty ${d}`);
+    for (const w of [1, 2, 3, 5, 6]) assert.equal(save.readUInt16LE(quests + w * 2), 0, `other Act I quests untouched (word ${w})`);
+  }
+  assert.equal(SEARCH_FOR_CAIN_WORD, 4);
+
+  const { starterInstallScript, INSTALL_SCRIPT_NAME } = load('src/lib/randomizer/open-acts/install-script.ts');
+  const script = starterInstallScript('seed24066');
+  assert.equal(INSTALL_SCRIPT_NAME, 'Install starter characters.cmd');
+  assert.ok(!/[^\r]\n/.test(script), 'CRLF line endings for cmd');
+  assert.ok(script.includes(String.raw`Diablo II Resurrected\mods\seed24066"`), 'save folder');
+  assert.ok(script.includes(String.raw`if exist "%DEST%\%%~nxF"`), 'never replaces an installed character');
+  assert.equal(starterInstallScript('bad name!'), null);
+});

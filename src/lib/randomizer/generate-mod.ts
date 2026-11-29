@@ -1167,6 +1167,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     openActsSpoilerJson: openActsFiles.spoilerJson,
     starterSaves: openActsFiles.starterSaves,
     starterReadme: openActsFiles.starterReadme,
+    installScript: openActsFiles.installScript,
     mutationsJson: customMutations.length
       ? JSON.stringify({ mutations: customMutations.map(id => ({ id, name: MUTATIONS[id].name })) }, null, 2)
       : undefined,

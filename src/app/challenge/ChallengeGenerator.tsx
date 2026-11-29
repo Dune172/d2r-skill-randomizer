@@ -111,7 +111,7 @@ export function ChallengeGenerator({
       {openActs.acts.length > 0 && (
         <p className="text-center text-xs text-[#c8a870]">
           {openActsLabel(openActs.acts)} start open{openActs.shuffle ? ' and the quest items are shuffled' : ''}. Play one of the
-          starter characters from the zip&apos;s starter-saves folder; its README says where they go.
+          starter characters: after extracting the mod, double-click &ldquo;Install starter characters&rdquo; in its folder.
         </p>
       )}
       {forgottenArts && <p className="text-center text-xs text-[#c8a870]">Start a new character with a Fire Bolt scroll and Cube. Skills come from scrolls, books and equipment.</p>}

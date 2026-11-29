@@ -19,6 +19,12 @@
  *              Without 26 the Act V tab stays hidden (tested in game 2026-10-29), and
  *              the quest log then shows Terror's End as "completed in a previous game"
  *              (Diablo can still be fought).
+ *              Word 4 is The Search for Cain (Act I order: Den of Evil, Sisters' Burial
+ *              Grounds, Tools of the Trade, Search for Cain, ...). Starters get it completed
+ *              (0x1001: reward granted, quest log updated) in every difficulty, so Cain is
+ *              free from the start: once a character has left Act I he could no longer be
+ *              rescued (seen in game 2026-11-29). Completed, the Cairn Stones should open Tristram
+ *              without the Scroll of Inifuss, as they do for Tristram runs (not yet seen in game).
  *   'WS' at 701: 8-byte header, then 3 × 24 bytes: 02 01, then the waypoint bitfield
  *              bit 9 = Lut Gholein, 18 = Kurast Docks, 27 = Pandemonium Fortress,
  *              30 = Harrogath
@@ -37,6 +43,9 @@ const NAME_BYTES = 16;
 const STATUS_OFFSET = 20;
 const STATUS_HARDCORE = 0x04;
 const ACT_DONE = 0x2001; // reward granted + primary goal done, as Warriv/Meshif write it
+/** The Search for Cain, completed: Cain is rescued from the start. */
+export const SEARCH_FOR_CAIN_WORD = 4;
+export const QUEST_COMPLETE = 0x1001; // reward granted + quest log updated
 /** Per act that can start open: the quest words that grant access and its town waypoint bit. */
 const ACT_ACCESS = {
   2: { words: [7], waypoint: 9 },
@@ -120,6 +129,9 @@ export function patchStarterSave(template: Uint8Array, opts: StarterSaveOptions)
       bits.push(waypoint);
     }
     for (const bit of bits) buf[wp + 2 + (bit >> 3)] |= 1 << (bit & 7);
+    if (acts.length && buf.readUInt16LE(quests + SEARCH_FOR_CAIN_WORD * 2) === 0) {
+      buf.writeUInt16LE(QUEST_COMPLETE, quests + SEARCH_FOR_CAIN_WORD * 2);
+    }
   }
 
   const skills = skillSection(buf);

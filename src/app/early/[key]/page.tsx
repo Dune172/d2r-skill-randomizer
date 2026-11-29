@@ -58,8 +58,9 @@ export default async function EarlyAccessPage({ params }: Params) {
       <p>
         Generating takes about a minute. You need Diablo II: Resurrected with Reign of the Warlock; the{' '}
         <Link href="/guide/install">install guide</Link> walks through the rest. Tester builds start every new
-        character with a Horadric Cube, and with {EARLY_ACCESS_PRESENTS} Wrapped Presents when the challenge has
-        Krampus Is Coming. The public challenge won&apos;t have either.
+        character with a Horadric Cube
+        {EARLY_ACCESS_PRESENTS > 1 ? ` and ${EARLY_ACCESS_PRESENTS} Wrapped Presents when the challenge has Krampus Is Coming` : ''}, which
+        the public challenge won&apos;t.
       </p>
       <div className="not-prose my-8 text-center">
         {/* Testers start with a Horadric Cube so cube recipes can be tried at once; the
