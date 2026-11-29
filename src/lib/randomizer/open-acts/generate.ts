@@ -43,6 +43,8 @@ export interface OpenActsFilesInput {
    * save), e.g. Krampus Is Coming's Wrapped Presents. Placed in inventory columns 0–7.
    */
   starterItems?: readonly StarterItem[];
+  /** Starters begin with Cain rescued (patchStarterSave rescueCain); off for Archipelago. */
+  rescueCain?: boolean;
 }
 
 /** An inventory item for the starter saves; its cell and fingerprint are assigned here. */
@@ -114,6 +116,7 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
       const name = starterName(settings.name, def.name, classes.length === 1);
       saves.set(`${name}.d2s`, patchStarterSave(fs.readFileSync(template), {
         name, startSkillSlot: slot, openActs: settings.acts, hardcore: settings.hardcore,
+        rescueCain: input.rescueCain,
         items: extra.map((item, i) => ({
           ...item, x: i % FREE_COLUMNS, y: Math.floor(i / FREE_COLUMNS), fingerprint: fingerprint(input.seed, classIndex, i),
         })),

@@ -481,8 +481,10 @@ test('starter saves carry the Wrapped Presents: encoder matches the templates, s
 test('Open Acts starters have Cain rescued in every difficulty; the install script ships with them', () => {
   const { patchStarterSave, SEARCH_FOR_CAIN_WORD, QUEST_COMPLETE } = load('src/lib/randomizer/open-acts/starter-save.ts');
   const tpl = fs.readFileSync(path.join(root, 'data/starter-saves/paladin.d2s'));
-  const save = patchStarterSave(tpl, { name: 'Paladin', startSkillSlot: null, openActs: [2, 3] });
+  const save = patchStarterSave(tpl, { name: 'Paladin', startSkillSlot: null, openActs: [2, 3], rescueCain: true });
+  const ap = patchStarterSave(tpl, { name: 'Paladin', startSkillSlot: null, openActs: [2, 3] });
   for (let d = 0; d < 3; d++) {
+    assert.equal(ap.readUInt16LE(403 + 10 + d * 96 + SEARCH_FOR_CAIN_WORD * 2), 0, "Archipelago keeps Cain's quest open");
     const quests = 403 + 10 + d * 96;
     assert.equal(tpl.readUInt16LE(quests + SEARCH_FOR_CAIN_WORD * 2), 0, 'template starts with Cain unrescued');
     assert.equal(save.readUInt16LE(quests + SEARCH_FOR_CAIN_WORD * 2), QUEST_COMPLETE, `difficulty ${d}`);
