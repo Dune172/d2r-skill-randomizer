@@ -233,7 +233,8 @@ if (fs.existsSync(bak) && fs.existsSync(spike)) {
   const actOf = code => actName[sample.manifest.find(m => m.item === code).act];
   if (!h.qstsa2q22.includes(`Staff of Kings is somewhere in ${actOf('msf')}.`)) fail('staff hint wrong');
   if (!h.qstsa3q21.includes(actOf('qey') + '.')) fail('eye hint wrong');
-  if (!h.qstsa1q11.includes(`Heart ${actOf('qhr').replace('Act ', '')}`)) fail('summary wrong');
+  // The Den of Evil line stays vanilla: Cain's gossip carries the summary now.
+  if ('qstsa1q11' in h || 'qstsa1q11' in hints.neutralStrings(false)) fail('Den of Evil line is still rewritten');
   const noCube = hints.hintStrings(fill.shuffleOpenActs(1234, combos[1], modes).manifest);
   if (/Cube/.test(noCube.qstsa2q22)) fail('cube hint shown though the character starts with it');
   // The quest log shows no line breaks and has room for about 175 characters (seen in game).
@@ -251,7 +252,66 @@ if (fs.existsSync(bak) && fs.existsSync(spike)) {
     if (staff.deDE !== h.qstsa2q22 || staff.enUS !== h.qstsa2q22) fail('applyHints missed a locale');
     console.log(`hints: applied ${Object.keys(h).length} lines to quests.json in every locale`);
   }
-  console.log('\nseed 1234 Den of Evil line:\n' + h.qstsa1q11.split('\n').map(l => '  ' + l).join('\n'));
+  // NPC subtitles: every rewritten key exists, keeps each locale's leading number, names
+  // the shuffled act (or no act with hints off), and no vanilla spot is left in them.
+  const voPath = path.join(repo, 'data', 'local', 'strings', 'vo.json');
+  const voBase = JSON.parse(fs.readFileSync(voPath, 'utf8').replace(/^﻿/, ''));
+  for (const manifest of [sample.manifest, null]) {
+    const vo = JSON.parse(JSON.stringify(voBase));
+    const lines = hints.dialogueStrings(manifest);
+    hints.applyDialogue(vo, lines);
+    if (vo.length !== voBase.length) fail('applyDialogue changed the entry count');
+    for (const key of Object.keys(lines)) {
+      const before = voBase.find(e => e.Key === key), after = vo.find(e => e.Key === key);
+      for (const loc of Object.keys(before).filter(k => k !== 'id' && k !== 'Key')) {
+        const num = String(before[loc]).match(/^\d*/)[0];
+        if (!String(after[loc]).startsWith(num) || /^\d/.test(String(after[loc]).slice(num.length))) fail(`${key} ${loc} lost its leading number`);
+      }
+      if (/Tree of Inifuss|Barracks|ruined temples/.test(after.enUS)) fail(`${key} still names a vanilla spot`);
+    }
+    const scroll = vo.find(e => e.Key === 'A1Q4EarlyReturnSKashya').enUS;
+    if (manifest && !scroll.includes(`somewhere in ${actOf('bks')}.`)) fail(`scroll dialogue hint wrong: ${scroll}`);
+    if (!manifest && /Act I/.test(scroll)) fail('hints off but the dialogue names an act');
+  }
+  if (Object.values(h).some(t => /outdated/.test(t))) fail('quest log still warns about NPC directions');
+
+  // Cain's gossip: with hints on, every Act I–III gossip line gives the per-act count of the
+  // items you need, for every setting a Generate run can pick (Cube or not, bosses or not,
+  // no acts open, Act II only, Acts II–III, up to V). With hints off it stays vanilla.
+  const voKeys = new Set(voBase.map(e => e.Key));
+  for (const key of hints.CAIN_GOSSIP_KEYS) if (!voKeys.has(key)) fail(`vo.json has no ${key}`);
+  const words = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const allCombos = [...actCombos, ...combos.map(c => ({ ...c, openActs: [2, 3, 4, 5] }))];
+  let checked = 0;
+  for (const opts of allCombos) for (let seed = 1; seed <= 200; seed++) {
+    const manifest = fill.shuffleOpenActs(seed, opts, modes).manifest;
+    const lines = hints.dialogueStrings(manifest);
+    const keys = manifest.filter(m => m.key);
+    const expected = opts.startWithCube ? 5 : 6;
+    if (keys.length !== expected) fail(`${JSON.stringify(opts)} seed ${seed}: ${keys.length} items you need, expected ${expected}`);
+    for (const key of hints.CAIN_GOSSIP_KEYS) {
+      const text = lines[key];
+      if (!text) { fail(`${key} missing for ${JSON.stringify(opts)} seed ${seed}`); continue; }
+      for (const act of [1, 2, 3]) {
+        const roman = { 1: 'Act I', 2: 'Act II', 3: 'Act III' }[act];
+        const here = keys.filter(m => m.act === act);
+        const want = `${words[here.length]} in ${roman}`;
+        if (!new RegExp(`\\b${want}( \\(|,| and|\\.)`).test(text)) fail(`${key} seed ${seed} ${JSON.stringify(opts)}: no "${want}" in "${text}"`);
+        // Each item is named inside its own act's parentheses.
+        const group = here.length ? (text.split(`${want} (`)[1] ?? '').split(')')[0] : '';
+        for (const m of here) if (!group.includes(m.itemName)) fail(`${key} seed ${seed}: ${m.itemName} not named under ${roman} in "${text}"`);
+      }
+      if (!text.toLowerCase().includes(`${words[expected]} `)) fail(`${key} seed ${seed}: total ${expected} missing in "${text}"`);
+    }
+    checked++;
+  }
+  const off = hints.dialogueStrings(null);
+  if (hints.CAIN_GOSSIP_KEYS.some(k => k in off)) fail('hints off but Cain gives counts');
+  const sampleVo = JSON.parse(JSON.stringify(voBase));
+  hints.applyDialogue(sampleVo, hints.dialogueStrings(sample.manifest));
+  console.log(`cain: per-act counts in all ${hints.CAIN_GOSSIP_KEYS.length} gossip lines for ${checked} shuffles across ${allCombos.length} setting combinations`);
+  console.log('  e.g. ' + sampleVo.find(e => e.Key === 'CainGossip1').enUS);
+  console.log('dialogue: NPC subtitles point at the shuffled acts, leading numbers kept');
 }
 
 fs.rmSync(out, { recursive: true, force: true });

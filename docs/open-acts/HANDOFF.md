@@ -114,9 +114,9 @@ A generator option where **Acts I–III are open from the start** and the **key 
   - A vacant non-chest host gets a filler handler. A duplicate source is harmless.
 - **Malus host whitelist:** handlers 21/39/41/57/58/59 only (from `Mode1=0` in objects.txt).
 - **Hints replace vanilla lines** that name vanilla spots: `qstsa1q41`, `qstsa2q22`, `qstsa3q21`, `qstsa3q22`, `qstsa3q24`.
-  - The Den of Evil line (`qstsa1q11`) also carries a summary of every key's act, because the Khalim quest appears late.
+  - Because the Khalim quest appears late, Cain's Act I–III gossip (vo.json `CainGossip*`, `CainAct2Gossip*`, `CainAct3Gossip*`) names every key item's act and counts them per act. The Den of Evil line (`qstsa1q11`) used to carry this summary and is vanilla again.
   - Every locale gets the English hint.
-  - **Known gap:** spoken NPC lines still mention vanilla spots. The voice audio can't change and their subtitle strings aren't in quests.json (extracting them needs D2RMM's CascLib), so the Den of Evil line ends with "NPC directions are outdated." The filler quests' lines (Malus `qstsa1q31`, Lam Esen `qstsa3q11`) get act hints too.
+  - NPC subtitles that named vanilla spots (Akara/Kashya on the Scroll, Charsi/Cain on the Malus, Cain on the Black Book) are rewritten in vo.json (data/local/strings, extracted from D2R 3.4.95032 with scripts/extract-casc.ps1) to the shuffled act; the voices stay vanilla, so the quest log no longer warns. The filler quests' lines (Malus `qstsa1q31`, Lam Esen `qstsa3q11`) get act hints too.
 - **Sub-RNG** `createRNG(seed ^ 0x4F504E41)`, so existing seeds don't change.
 
 ## Testing

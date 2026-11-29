@@ -837,6 +837,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     }
 
     applyMutations(mutationIds, {
+      weekNumber,
       monsterDestinationActs: enemies?.destinationActs,
       monstats:      monstatsSrc,
       charstats:     charstats,
@@ -1167,6 +1168,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     // A multiworld can outlast a season. Its mod must not change when the month does.
     seasonFiles: ap || !extras.seasonal ? undefined : seasonFilesForNow(seasonDateFor(weeklyEnabled ? weekNumber : 0)),
     questsJson: openActsFiles.questsJson,
+    voJson: openActsFiles.voJson,
     openActsSpoilerJson: openActsFiles.spoilerJson,
     starterSaves: openActsFiles.starterSaves,
     starterReadme: openActsFiles.starterReadme,

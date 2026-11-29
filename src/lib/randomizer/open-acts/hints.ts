@@ -5,17 +5,16 @@ import type { ItemCode } from './pool';
  * Vague quest-log hints: each key item's act, never its exact spot. They replace the
  * vanilla lines that name the vanilla locations, which would be wrong after a shuffle.
  *
- * Act III's Khalim quest only shows once the player enters the Great Marsh, so the Den of
- * Evil line (visible from the start) also carries a summary of every hint.
+ * NPC subtitles that named the vanilla spots are rewritten the same way (dialogueStrings,
+ * vo.json); the voices still speak the vanilla lines. Act III's Khalim quest only shows
+ * once the player enters the Great Marsh, so Cain's gossip names every item's act from the
+ * start (the Den of Evil quest-log line used to carry that summary; it is vanilla again).
  *
  * Quest-log text has no line breaks and stays under HINT_MAX_LENGTH characters, like the
  * vanilla lines (longest 173), so it fits above the Play Quest Dialogue button.
  */
 
 export const HINT_MAX_LENGTH = 175;
-
-/** NPCs still give their vanilla directions (spoken audio can't be changed). */
-export const NPC_WARNING = 'NPC directions are outdated.';
 
 const ACT_NAMES = { 1: 'Act I', 2: 'Act II', 3: 'Act III' } as const;
 
@@ -36,20 +35,6 @@ export function hintStrings(manifest: ManifestEntry[]): Record<string, string> {
   const at = (code: ItemCode) => actOf(manifest, code);
   const cube = at('box');
   const out: Record<string, string> = {};
-
-  // One line, short enough for the quest log: it ignores line breaks (shown as '*'), and
-  // text past about 175 characters runs under the Play Quest Dialogue button (seen in game).
-  // NPCs still speak their vanilla directions (voice audio can't change), so say so here.
-  const roman = (code: ItemCode) => at(code)?.replace('Act ', '');
-  const summary = [
-    `Scroll ${roman('bks')}`,
-    cube ? `Cube ${roman('box')}` : null,
-    `Staff ${roman('msf')}`,
-    `Eye ${roman('qey')}`,
-    `Brain ${roman('qbr')}`,
-    `Heart ${roman('qhr')}`,
-  ].filter(Boolean).join(', ');
-  out.qstsa1q11 = `Look for the Den in the wilderness outside the Rogues' Camp. Relic acts: ${summary}. ${NPC_WARNING}`;
 
   out.qstsa1q41 = `Search for the Scroll of Inifuss. It lies somewhere in ${at('bks')}.`;
   // The fillers move too, and their vanilla lines name the Barracks and Kurast's temples.
@@ -72,7 +57,6 @@ export function hintStrings(manifest: ManifestEntry[]): Record<string, string> {
  */
 export function neutralStrings(startWithCube: boolean): Record<string, string> {
   return {
-    qstsa1q11: `Look for the Den in the wilderness outside the Rogues' Camp. The relics have moved. ${NPC_WARNING}`,
     qstsa1q31: 'Look for the Horadric Malus. Its hiding place is unknown. Beware of the Smith in the Barracks.',
     qstsa3q11: "Search for Lam Esen's Tome. Its hiding place is unknown.",
     qstsa1q41: 'Search for the Scroll of Inifuss. Its hiding place is unknown.',
@@ -85,6 +69,111 @@ export function neutralStrings(startWithCube: boolean): Record<string, string> {
     qstsa3q22: "Khalim's Brain lies hidden somewhere.",
     qstsa3q24: "Khalim's Heart lies hidden somewhere.",
   };
+}
+
+/**
+ * NPC dialogue subtitles (vo.json) that send the player to an item's vanilla spot, rewritten
+ * to its shuffled act (hints on, pass the manifest) or to nowhere in particular (hints off,
+ * pass null). Only the text changes: the voice still speaks the vanilla line.
+ *
+ * These are every line in vo.json (D2R 3.4.95032) that names where a shuffled item lies.
+ * The Cube, Staff of Kings and Khalim's relics are never placed by name in dialogue, and
+ * the Viper Amulet does not move.
+ */
+export function dialogueStrings(manifest: ManifestEntry[] | null): Record<string, string> {
+  const spot = (code: ItemCode) => {
+    const act = manifest ? actOf(manifest, code) : null;
+    return act ? `somewhere in ${act}` : 'somewhere in these lands';
+  };
+  return {
+    // Akara, when the Search for Cain starts.
+    A1Q4AfterInitScrollAkara:
+      'Tristram is too far to journey by foot...  Cain would likely be dead, when you arrived. '
+      + 'However, there is a magical portal that will take you there instantly.\n\n'
+      + 'To open it, one must stand within the circle of Cairn Stones and touch them in a certain order. '
+      + 'The proper order is written in the runes on the Scroll of Inifuss.\n\n'
+      + `The Scroll lies ${spot('bks')}. Bring it back, and I will translate the runes to unlock the Stones' mystic pattern.`,
+    A1Q4EarlyReturnSAkara:
+      'How will you find Cain without going to Tristram? Finding the Scroll of Inifuss is the first step '
+      + `on your journey. It lies ${spot('bks')}.`,
+    A1Q4EarlyReturnSKashya: `The Scroll of Inifuss lies ${spot('bks')}. It is hard to find, but you'll know it when you see it.`,
+    // Charsi and Cain on the Horadric Malus (vanilla: the Monastery Barracks).
+    A1Q3InitCharsi:
+      'When I fled the Monastery, I lost the Horadric Malus, my enchanted smithing hammer. '
+      + `It has turned up ${spot('hdm')}. If you can retrieve it for me, I'll use its magic to strengthen your equipment.`,
+    A1Q3EarlyReturnCain: `The Malus has eluded you so far. It lies ${spot('hdm')}, far from the Rogues' forge. Search thoroughly.`,
+    // Cain on Lam Esen's Tome (vanilla: Kurast's ruined temples).
+    A3Q1EarlyReturnCainAct3: `I have heard that the Black Book lies ${spot('bbb')}. Perhaps you will find it there.`,
+    ...(manifest ? cainGossip(manifest) : {}),
+  };
+}
+
+/**
+ * Cain's everyday gossip in Acts I–III (picked at random when you choose Talk and he has no
+ * quest news). With hints on, every line tells how many of the items you need lie in each
+ * act and names them, so the relics' acts are known before their quest appears.
+ */
+export const CAIN_GOSSIP_KEYS = [
+  'CainGossip1', 'CainGossip2', 'CainGossip3', 'CainGossip4', 'CainGossip5',
+  'CainAct2Gossip1', 'CainAct2Gossip2', 'CainAct2Gossip3', 'CainAct2Gossip4', 'CainAct2Gossip5',
+  'CainAct3Gossip1', 'CainAct3Gossip2', 'CainAct3Gossip3', 'CainAct3Gossip4', 'CainAct3Gossip5', 'CainAct3Gossip6',
+] as const;
+
+const NUMBER_WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+
+/** Item names as Cain says them, in the order he lists them. */
+const SPOKEN_NAMES: Partial<Record<ItemCode, string>> = {
+  box: 'the Horadric Cube', msf: 'the Staff of Kings', bks: 'the Scroll of Inifuss',
+  qey: "Khalim's Eye", qbr: "Khalim's Brain", qhr: "Khalim's Heart",
+};
+
+function andList(items: string[]): string {
+  return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/**
+ * "two in Act I (the Staff of Kings and Khalim's Eye), none in Act II and one in Act III
+ * (Khalim's Heart)", plus the total. Counts only the items you need (key items).
+ */
+export function keyItemCounts(manifest: ManifestEntry[]): { total: number; perAct: string } {
+  const keys = manifest.filter(m => m.key);
+  const order = Object.keys(SPOKEN_NAMES) as ItemCode[];
+  const parts = ([1, 2, 3] as const).map(act => {
+    const here = keys.filter(m => m.act === act).sort((x, y) => order.indexOf(x.item) - order.indexOf(y.item));
+    const names = here.map(m => SPOKEN_NAMES[m.item] ?? m.itemName);
+    return `${NUMBER_WORDS[here.length]} in ${ACT_NAMES[act]}${names.length ? ` (${andList(names)})` : ''}`;
+  });
+  return { total: keys.length, perAct: andList(parts) };
+}
+
+function cainGossip(manifest: ManifestEntry[]): Record<string, string> {
+  const { total, perAct } = keyItemCounts(manifest);
+  const n = NUMBER_WORDS[total];
+  const N = n[0].toUpperCase() + n.slice(1);
+  const lines = [
+    `Stay awhile and listen. ${N} of the quest items you need were scattered across the land: ${perAct}.`,
+    `By my reckoning, the ${n} quest items you seek were hidden away: ${perAct}.`,
+    `I have pored over the Horadric records, my friend. Of the ${n} quest items you need, there are ${perAct}.`,
+    `Do not lose heart. The ${n} quest items you need are out there: ${perAct}.`,
+  ];
+  return Object.fromEntries(CAIN_GOSSIP_KEYS.map((key, i) => [key, lines[i % lines.length]]));
+}
+
+/**
+ * Write dialogue lines into vo.json entries, in every locale (English text, like the quest
+ * log). Each locale keeps its own leading number: the game reads it before the text and
+ * does not show it (it appears to pace the subtitle).
+ */
+export function applyDialogue(entries: QuestString[], lines: Record<string, string>): void {
+  const locales = Object.keys(entries[0] ?? {}).filter(k => k !== 'id' && k !== 'Key');
+  for (const [key, text] of Object.entries(lines)) {
+    const entry = entries.find(e => e.Key === key);
+    if (!entry) throw new Error(`open-acts: vo.json has no ${key}`);
+    for (const locale of locales) {
+      const prefix = String(entry[locale] ?? '').match(/^\d*/)![0];
+      entry[locale] = prefix + text;
+    }
+  }
 }
 
 /**
