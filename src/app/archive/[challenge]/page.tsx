@@ -7,7 +7,8 @@ import { ChallengeGenerator } from '@/app/challenge/ChallengeGenerator';
 import { getActiveMutations, getWeekName } from '@/lib/mutations/registry';
 import { MUTATION_TIPS } from '@/lib/mutations/tips';
 import { formatWeekDate, getWeekEnd, getWeekSeed, getWeekStart } from '@/lib/challenge/week';
-import { challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { openActsLabel } from '@/lib/randomizer/open-acts/options';
 import { challengeEndDate, challengePath, challengeSlug, isPastChallenge, parseChallengeSlug } from '@/lib/challenge/pages';
 import { CHALLENGE_RECAPS } from '@/lib/challenge/recaps';
 import { getEntries, stripIp, type PublicSubmission } from '@/lib/leaderboard';
@@ -198,6 +199,7 @@ export default async function ChallengeArchivePage({ params }: Params) {
   const recap = CHALLENGE_RECAPS[n] ?? [];
   const forgottenArts = mutations.some((m) => m.id === 'forgotten-arts');
   const monsters = challengeRandomizesMonsters(n);
+  const openActs = challengeOpenActs(n);
   const newer = isPastChallenge(n + 1) ? n + 1 : null;
   const older = n > 1 ? n - 1 : null;
 
@@ -289,6 +291,12 @@ export default async function ChallengeArchivePage({ params }: Params) {
             : 'Standard skill prerequisites. You start with a level 18 Teleport Staff, dropped by Corpsefire in the Den of Evil.'}
         </li>
         <li>1.5× experience in Acts I and II on Normal, and hirelings keep their auras.</li>
+        {openActs.acts.length > 0 && (
+          <li>
+            Open Acts: {openActsLabel(openActs.acts)} were open from the start through the starter characters in the
+            download, with Deckard Cain already rescued{openActs.shuffle ? ', and the quest items were shuffled across Acts I–III' : ''}.
+          </li>
+        )}
         <li>{monsters ? 'Monster shuffle is on: ordinary monster families trade places between acts, with stats and rewards rebalanced for their new areas.' : 'No monster shuffle: every area has its usual monsters.'}</li>
         <li>Offline single-player. The leaderboard ranks the fastest time to beat Baal, with a video as proof. Normal and Hell have separate boards.</li>
       </ul>

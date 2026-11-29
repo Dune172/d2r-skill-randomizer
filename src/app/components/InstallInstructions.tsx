@@ -6,8 +6,16 @@ import { mutationName, mutationSavepathSuffix } from '@/lib/mutations/custom';
 import { CustomShortcut } from './CustomShortcut';
 import { CopySeedInfo } from './CopySeedInfo';
 import { baseGameModName } from '@/lib/base-game';
+import { INSTALL_SCRIPT_NAME } from '@/lib/randomizer/open-acts/install-script';
 
-export function InstallInstructions({ seed, raceMode = true, forgottenArts = false, baseGame = false, modName, openActs, mutations = [] }: { seed: number; raceMode?: boolean; forgottenArts?: boolean; baseGame?: boolean; modName?: string; openActs?: OpenActsSettings; mutations?: number[] }) {
+/** Step-number badge. */
+const STEP = 'inline-flex items-center justify-center w-5 h-5 rounded-full border border-[#c8942a] text-[#c8942a] text-[10px] font-bold flex-shrink-0 mt-0.5';
+
+/**
+ * `challenge`: a Mutation Challenge mod, whose saves (starters included) live in the mod's
+ * own folder name rather than the Generate page's `_openacts` folder.
+ */
+export function InstallInstructions({ seed, raceMode = true, forgottenArts = false, baseGame = false, modName, openActs, mutations = [], challenge = false }: { seed: number; raceMode?: boolean; forgottenArts?: boolean; baseGame?: boolean; modName?: string; openActs?: OpenActsSettings; mutations?: number[]; challenge?: boolean }) {
   const seedUnsigned = seed >>> 0;
   // Class Builder mods are named by their build, not their seed (the server already
   // added the base-game suffix to a build's name).
@@ -16,7 +24,7 @@ export function InstallInstructions({ seed, raceMode = true, forgottenArts = fal
   const starters = openActs?.acts.length ? openActs : null;
   // Picked mutations give the mod its own save folder (see /api/randomize).
   const mutSuffix = mutationSavepathSuffix(mutations);
-  const starterFolder = starters ? openActsSavepath(mod, raceClass?.code ?? null) + mutSuffix : null;
+  const starterFolder = !starters ? null : challenge ? mod : openActsSavepath(mod, raceClass?.code ?? null) + mutSuffix;
   const starterExample = starters ? starterName(starters.name, raceClass?.name ?? 'Sorceress', !!raceClass) : '';
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[#c8a870]">
@@ -72,7 +80,9 @@ export function InstallInstructions({ seed, raceMode = true, forgottenArts = fal
         <div className="mt-2 rounded p-2 bg-[#0a2010]/60 border border-[#2a5a2a] text-[#6abf6a]">
           {forgottenArts
             ? '✓ Create a new character. Your inventory should contain a Fire Bolt scroll and Horadric Cube, and skill trees should be unavailable.'
-            : '✓ If it worked, your new character’s skill tree will show randomized skills.'}
+            : starters
+              ? '✓ If it worked, a starter character’s skill tree shows randomized skills and its waypoints reach the open acts.'
+              : '✓ If it worked, your new character’s skill tree will show randomized skills.'}
         </div>
       </div>
 
@@ -113,7 +123,9 @@ export function InstallInstructions({ seed, raceMode = true, forgottenArts = fal
         <div className="mt-2 rounded p-2 bg-[#0a2010]/60 border border-[#2a5a2a] text-[#6abf6a]">
           {forgottenArts
             ? '✓ Create a new character. Your inventory should contain a Fire Bolt scroll and Horadric Cube, and skill trees should be unavailable.'
-            : '✓ If it worked, your new character’s skill tree will show randomized skills.'}
+            : starters
+              ? '✓ If it worked, a starter character’s skill tree shows randomized skills and its waypoints reach the open acts.'
+              : '✓ If it worked, your new character’s skill tree will show randomized skills.'}
         </div>
         <div className="mt-1 rounded p-2 bg-[#080203]/60 border border-[#2a1508]/60 text-[#7a7858]">
           <span className="text-[#c8a870] font-semibold">Game Pass?</span> Use the Microsoft Store install path instead. If you&apos;re unsure where D2R is installed, search <code className="text-[#a89858]">Diablo II Resurrected</code> in File Explorer.
@@ -141,21 +153,50 @@ export function InstallInstructions({ seed, raceMode = true, forgottenArts = fal
       )}
 
       {starters && starterFolder && (
-        <div className="md:col-span-2 rounded p-3 bg-[#080203]/40 border border-[#5c1818] space-y-1">
+        <div className="md:col-span-2 rounded p-3 bg-[#140806]/70 border border-[#c8942a]/60 space-y-2">
+          <p className="font-cinzel text-[11px] tracking-[0.22em] uppercase text-[#e8c87a]">
+            {challenge ? 'Required for this challenge: ' : 'Then: '}install the starter characters
+          </p>
           <p>
-            <span className="text-[#c8942a] font-semibold">Open Acts starter characters:</span>{' '}
-            the ZIP&apos;s <code className="text-[#a89858]">{mod}\starter-saves\</code> folder has level-1{starters.hardcore ? ' hardcore' : ''} characters
-            (e.g. <code className="text-[#a89858]">{starterExample}.d2s</code>) with {openActsLabel(starters.acts)} already open. Copy the <code className="text-[#a89858]">.d2s</code> files to:
+            This mod plays with Open Acts: {openActsLabel(starters.acts)} are open from the start
+            {starters.shuffle ? ' and the quest items are shuffled' : ''}. That only works on the ready-made starter characters in the ZIP, so
+            install them once you have done the steps above:
           </p>
-          <code className="block text-[#a89858] break-all">%USERPROFILE%\Saved Games\Diablo II Resurrected\mods\{starterFolder}\</code>
-          <p className="text-[#7a7858]">Create that folder if it isn&apos;t there yet (launching the mod once also creates it).</p>
-          <p className="text-[#e0a070]">
-            <strong>Play one of these starter characters.</strong> A character you create in game starts with only Act I open
-            {starters.shuffle && starters.acts.includes(3)
-              ? '; with quest items shuffled, it will usually get stuck before Duriel because the items it needs can be in Act III.'
-              : '.'}
-            {starters.hardcore && ' Hardcore: a starter that dies stays dead, so keep a copy of the files.'}
-          </p>
+          <div className="flex items-start gap-2">
+            <span className={STEP}>1</span>
+            <div>
+              In the <code className="text-[#a89858]">{mod}</code> folder, double-click{' '}
+              <code className="text-[#a89858]">{INSTALL_SCRIPT_NAME}</code>. It copies the eight starter characters into your save folder
+              and never replaces a character that is already there.
+              <div className="mt-1 text-[#7a7858]">If Windows warns about running it, choose <em>Run</em> (or <em>More info</em> → <em>Run anyway</em>).</div>
+            </div>
+          </div>
+          <div className="flex items-start gap-2">
+            <span className={STEP}>2</span>
+            <div>
+              Start the game as above and <strong>pick one of the starter characters</strong>
+              {' '}(e.g. <code className="text-[#a89858]">{starterExample}</code>){starters.hardcore ? ', hardcore,' : ''} instead of creating a new one.
+              A character you create yourself starts with only Act I open
+              {starters.shuffle && starters.acts.includes(3)
+                ? ' and will usually get stuck before Duriel, because the quest items it needs can be in Act III.'
+                : '.'}
+            </div>
+          </div>
+          {starters.shuffle && (
+            <p className="text-[#7a7858]">
+              Deckard Cain is already rescued. Your quest log says which act each quest item is in (the Den of Evil entry lists them all);
+              NPCs still give their usual directions, which are now out of date.
+            </p>
+          )}
+          <details className="text-[#7a7858]">
+            <summary className="cursor-pointer text-[#c8a870]">Install them by hand instead</summary>
+            <p className="mt-1">
+              Copy the <code className="text-[#a89858]">.d2s</code> files from <code className="text-[#a89858]">{mod}\starter-saves\</code> to:
+            </p>
+            <code className="block text-[#a89858] break-all">%USERPROFILE%\Saved Games\Diablo II Resurrected\mods\{starterFolder}\</code>
+            <p>Create that folder if it isn&apos;t there yet (launching the mod once also creates it). If Windows moved your Saved Games folder (for example to OneDrive), use that one.</p>
+          </details>
+          {starters.hardcore && <p className="text-[#e0a070]">Hardcore: a starter that dies stays dead, so keep a copy of the files.</p>}
         </div>
       )}
 

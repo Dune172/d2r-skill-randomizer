@@ -9,6 +9,8 @@ import { MUTATION_TIPS } from '@/lib/mutations/tips';
 import { formatWeekDate, getWeekEnd, getWeekSeed, getWeekStart } from '@/lib/challenge/week';
 import { earlyAccess } from '@/lib/challenge/early-access';
 import { EARLY_ACCESS_PRESENTS } from '@/lib/challenge/early-presents';
+import { challengeOpenActs } from '@/lib/challenge/rules';
+import { InstallInstructions } from '@/app/components/InstallInstructions';
 
 // Checked on every request: the key decides what the page shows, and the page closes
 // (redirecting to /challenge) once the challenge starts.
@@ -66,6 +68,9 @@ export default async function EarlyAccessPage({ params }: Params) {
         {/* Testers start with a Horadric Cube so cube recipes can be tried at once; the
             public challenge build does not have it. */}
         <ChallengeGenerator seed={seed} weekNumber={n} weekOverride={n} startingCube startingPresents={EARLY_ACCESS_PRESENTS} />
+      </div>
+      <div className="not-prose my-8">
+        <InstallInstructions seed={seed} raceMode={false} openActs={challengeOpenActs(n)} challenge />
       </div>
 
       <h2>The mutations</h2>

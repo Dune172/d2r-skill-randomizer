@@ -6,6 +6,8 @@ import { getActiveMutations, getWeekName, type MutationDef } from '@/lib/mutatio
 import { InstallInstructions } from '@/app/components/InstallInstructions';
 import { getCurrentWeekNumber, getWeekStart, getWeekEnd, getWeekSeed, formatWeekDate } from '@/lib/challenge/week';
 import { ChallengeGenerator } from './ChallengeGenerator';
+import { challengeOpenActs } from '@/lib/challenge/rules';
+import { openActsLabel } from '@/lib/randomizer/open-acts/options';
 import { Leaderboard } from '@/app/components/Leaderboard';
 import { SubmitRunForm } from '@/app/components/SubmitRunForm';
 import SkillTreePreview from '@/components/SkillTreePreview';
@@ -113,6 +115,7 @@ function MutationCard({ mutation }: { mutation: MutationDef }) {
 export function WeekCard({ weekNumber: forcedWeek }: { weekNumber?: number } = {}) {
   const { weekNumber, currentSeed, currentStart, currentEnd } = getWeekData(forcedWeek);
   const mutations = getActiveMutations(weekNumber);
+  const openActs = challengeOpenActs(weekNumber);
   const weekName = getWeekName(weekNumber);
   // Mystery Box hides skill identities — the spoiler must show "???" too.
   const mysteryActive = mutations.some(m => m.id === 'mystery-box');
@@ -174,6 +177,12 @@ export function WeekCard({ weekNumber: forcedWeek }: { weekNumber?: number } = {
           <SettingItem label="Starting Items" value={forgottenArts ? 'Fire Bolt scroll + Cube' : 'Lvl 18 Teleport Staff · Corpsefire'} />
           <SettingItem label="Merc Auras" value="Enabled" />
           <SettingItem label="Skills" value={forgottenArts ? 'Scrolls, books and equipment' : 'Standard prerequisites'} />
+          {openActs.acts.length > 0 && (
+            <SettingItem
+              label="Open Acts"
+              value={`${openActsLabel(openActs.acts)} open${openActs.shuffle ? ' · quest items shuffled' : ''}`}
+            />
+          )}
         </div>
       </div>
 
@@ -240,7 +249,7 @@ export function WeekCard({ weekNumber: forcedWeek }: { weekNumber?: number } = {
             Install Instructions
           </p>
         </div>
-        <InstallInstructions seed={currentSeed} raceMode={false} forgottenArts={forgottenArts} />
+        <InstallInstructions seed={currentSeed} raceMode={false} forgottenArts={forgottenArts} openActs={openActs} challenge />
       </div>
     )}
     </>
