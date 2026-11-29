@@ -67,4 +67,6 @@
 // v70: Glass Cannon takes Thorns out of the skill shuffle (player trees and merc auras)
 // for Generate page picks and challenges from 18 on, so those trees change; challenges
 // 3 and 17 keep theirs.
-export const PIPELINE_VERSION = 70;
+// v71: the Wrapped Present gets nolimit, so Krampus's presents can drop while players
+// carry their starting one; Open Acts starters get Cain rescued and the install script.
+export const PIPELINE_VERSION = 71;

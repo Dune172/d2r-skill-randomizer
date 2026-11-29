@@ -1079,6 +1079,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     startWithCube: startingHoradricCube,
     raceClassCode: raceMode ? pickRaceClassCode(seed) : ap ? ap.characterClass : null,
     charstats, skills: skillsTxt, starterItems,
+    // Archipelago quests are checks, so its starter keeps every quest open.
+    rescueCain: !ap,
   });
   // Archipelago: the key stat, the optional key gates and the chat-panel message box.
   // Challenges, Forgotten Arts, mutations and the quest shuffle are all refused with AP
@@ -1167,6 +1169,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     openActsSpoilerJson: openActsFiles.spoilerJson,
     starterSaves: openActsFiles.starterSaves,
     starterReadme: openActsFiles.starterReadme,
+    installScript: openActsFiles.installScript,
     mutationsJson: customMutations.length
       ? JSON.stringify({ mutations: customMutations.map(id => ({ id, name: MUTATIONS[id].name })) }, null, 2)
       : undefined,

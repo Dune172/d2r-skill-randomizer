@@ -8,8 +8,11 @@
 import { getCurrentWeekNumber } from '@/lib/challenge/week';
 import { getMutationIds, MUTATIONS } from '@/lib/mutations/registry';
 
-/** How many presents the tester page asks for. */
-export const EARLY_ACCESS_PRESENTS = 10;
+/**
+ * How many presents the tester page asks for. 10 while the unwrap recipe was being tested
+ * (confirmed in game 2026-11-29); back to 1 so testers play what the public will.
+ */
+export const EARLY_ACCESS_PRESENTS = 1;
 const MAX_PRESENTS = 10;
 
 const KRAMPUS_ID = Number(Object.keys(MUTATIONS).find(id => MUTATIONS[Number(id)].id === 'krampus'));

@@ -311,6 +311,7 @@ test('December lineup applies cleanly to the real tables', () => {
     assert.deepEqual(['Picks', 'NoDrop', 'Item1', 'Prob1'].map(c => cell(tc, w, c)), ['1', String(n - 1), krampus.PRESENT_TC, '1']);
   }
   assert.equal(cell(ui, present, 'carry1'), '', 'presents stack: not carry-one');
+  assert.equal(cell(ui, present, 'nolimit'), '1', 'can drop while another present is in the game');
   const slots = Array.from({ length: 10 }, (_, i) => i + 1);
   const entries = (t, r) => slots.map(i => [cell(t, r, `Item${i}`), Number(cell(t, r, `Prob${i}`)) || 0]).filter(([it]) => it);
   // Baseline: the tables as the lineup leaves them before Krampus (Dead Reckoning halves NoDrop).
@@ -475,4 +476,27 @@ test('starter saves carry the Wrapped Presents: encoder matches the templates, s
   const corpse = plain.lastIndexOf(Buffer.from('JM\x00\x00jf', 'latin1'));
   assert.ok(save.subarray(corpse, corpse + added.length).equals(added), 'presents sit at the end of the character list');
   assert.ok(save.subarray(corpse + added.length).equals(plain.subarray(corpse)), 'corpse, mercenary and the rest unchanged');
+});
+
+test('Open Acts starters have Cain rescued in every difficulty; the install script ships with them', () => {
+  const { patchStarterSave, SEARCH_FOR_CAIN_WORD, QUEST_COMPLETE } = load('src/lib/randomizer/open-acts/starter-save.ts');
+  const tpl = fs.readFileSync(path.join(root, 'data/starter-saves/paladin.d2s'));
+  const save = patchStarterSave(tpl, { name: 'Paladin', startSkillSlot: null, openActs: [2, 3], rescueCain: true });
+  const ap = patchStarterSave(tpl, { name: 'Paladin', startSkillSlot: null, openActs: [2, 3] });
+  for (let d = 0; d < 3; d++) {
+    assert.equal(ap.readUInt16LE(403 + 10 + d * 96 + SEARCH_FOR_CAIN_WORD * 2), 0, "Archipelago keeps Cain's quest open");
+    const quests = 403 + 10 + d * 96;
+    assert.equal(tpl.readUInt16LE(quests + SEARCH_FOR_CAIN_WORD * 2), 0, 'template starts with Cain unrescued');
+    assert.equal(save.readUInt16LE(quests + SEARCH_FOR_CAIN_WORD * 2), QUEST_COMPLETE, `difficulty ${d}`);
+    for (const w of [1, 2, 3, 5, 6]) assert.equal(save.readUInt16LE(quests + w * 2), 0, `other Act I quests untouched (word ${w})`);
+  }
+  assert.equal(SEARCH_FOR_CAIN_WORD, 4);
+
+  const { starterInstallScript, INSTALL_SCRIPT_NAME } = load('src/lib/randomizer/open-acts/install-script.ts');
+  const script = starterInstallScript('seed24066');
+  assert.equal(INSTALL_SCRIPT_NAME, 'Install starter characters.cmd');
+  assert.ok(!/[^\r]\n/.test(script), 'CRLF line endings for cmd');
+  assert.ok(script.includes(String.raw`Diablo II Resurrected\mods\seed24066"`), 'save folder');
+  assert.ok(script.includes(String.raw`if exist "%DEST%\%%~nxF"`), 'never replaces an installed character');
+  assert.equal(starterInstallScript('bad name!'), null);
 });
