@@ -9,7 +9,7 @@
  */
 import { createRNG } from './seed';
 import { loadTreeGrid, loadSkills, loadSkillDescs, loadSkillStrings } from '@/lib/data-loader';
-import { groupByClass } from './skill-placer';
+import { groupByClass, levelBalancedPlacement } from './skill-placer';
 import { runPlacement } from './placement-step';
 import { activeClassDefs } from './config';
 import { MYSTERY_ICON } from './mutations/mystery-box';
@@ -54,6 +54,7 @@ export function buildPreview(input: PreviewInput): PreviewData | ForgottenArtsPr
     build: classBuild ?? undefined,
     shuffleShare: input.shuffleShare,
     ...(baseGame ? { classes: classDefs } : {}),
+    levelBalance: levelBalancedPlacement(input.weekNumber ?? 0),
   });
   const placementsByClass = groupByClass(placements);
 

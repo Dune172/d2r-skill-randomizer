@@ -31,6 +31,8 @@ export function runPlacement(
      * the pool, so its rows keep their vanilla place in skills.txt.
      */
     classes?: readonly ClassDef[];
+    /** Keep skills near their vanilla level (levelBalancedPlacement). */
+    levelBalance?: boolean;
   },
 ) {
   const partial = input.shuffleShare !== undefined && input.shuffleShare < 1;
@@ -51,6 +53,7 @@ export function runPlacement(
     ...(input.build ? { fixed: input.build.classes.length === 1 ? input.build.classes[0].fixed : input.build.classes.map(c => c.fixed) } : {}),
     ...(partial ? { shuffleShare: input.shuffleShare } : {}),
     ...(subset ? { classes } : {}),
+    ...(input.levelBalance ? { levelBalance: true } : {}),
   };
   const skills = subset ? input.skills.filter(s => active.has(s.charclass)) : input.skills;
   const placed = placeSkills(rng, skills, treeAssignments, Object.keys(opts).length > 0 ? opts : undefined);

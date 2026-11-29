@@ -33,6 +33,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Krampus’s look is HD only; in classic graphics he is a Moon Clan goat-man',
       'Glass Cannon now takes Thorns out of the skill shuffle, so neither you nor your mercenary can get it. It applies when you pick Glass Cannon on the Generate page and in challenges from now on; past challenges keep their skill trees',
       'Krampusnacht is the first challenge played with Open Acts: Acts II and III are open from the start and the quest items are shuffled. Play one of the starter characters in the download (each carries its Wrapped Present); the README in the starter-saves folder says where they go',
+      'Shuffled skills now stay within 6 levels of where they normally unlock, so a level-18 skill can land anywhere from level 12 to 24 but no longer at level 1. Two things pushed skills far from home: the step that keeps werewolf and werebear attacks with their form, and classes dealt too few (or too many) low-level skills. It applies on the Generate page and in challenges from now on; past challenges keep their skill trees',
     ],
   },
   {
