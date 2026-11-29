@@ -106,13 +106,29 @@ test('option conflicts: House Always Wins vs quest shuffle, No Guard vs hand-pla
   assert.match(mutationOptionConflict(16, { buildSkills: ['Fire Bolt', 'Frozen Armor'] }), /Frozen Armor/);
   assert.equal(mutationOptionConflict(16, { openActsShuffle: true }), null);
   assert.match(validateMutations([4, 9], { openActsShuffle: true }), /House Always Wins/);
+  assert.equal(mutationOptionConflict(6, { buildSkills: ['Might', 'Holy Freeze'] }), null);
+  assert.match(mutationOptionConflict(6, { buildSkills: ['Might', 'Thorns'] }), /Thorns/);
+});
+
+test('Glass Cannon takes Thorns out of the shuffle: Generate picks and challenges from 18, not 3 or 17', () => {
+  const thorns = (ids, week) => orchestrator.getMutationExcludedSkillsFor(ids, week).has('Thorns');
+  assert.equal(thorns([6], 0), true, 'Generate page pick');
+  assert.equal(thorns([2], 0), false, 'without Glass Cannon');
+  for (let week = 1; week <= WEEKLY_MUTATIONS.length + 1; week++) {
+    const ids = getMutationIds(week);
+    assert.equal(thorns(ids, week), ids.includes(6) && week >= 18, `challenge ${week}`);
+  }
+  assert.equal(thorns(getMutationIds(17), 17), false, 'Shield Wall keeps its trees');
+  assert.equal(thorns(getMutationIds(19), 19), true, 'Ruin');
+  // Still a real skill name, so the placer actually drops it.
+  assert.ok(loadTxtFile('skills.txt').rows.some(r => r[0] === 'Thorns'));
 });
 
 test('week-number wrappers match the id-based functions for every challenge', () => {
   const pre = () => ({ p: loadTxtFile('magicprefix.txt'), s: loadTxtFile('magicsuffix.txt') });
   for (let week = 0; week <= WEEKLY_MUTATIONS.length + 1; week++) {
     const ids = getMutationIds(week);
-    assert.deepEqual([...orchestrator.getMutationExcludedSkills(week)], [...orchestrator.getMutationExcludedSkillsFor(ids)]);
+    assert.deepEqual([...orchestrator.getMutationExcludedSkills(week)], [...orchestrator.getMutationExcludedSkillsFor(ids, week)]);
     for (const slug of ['mystery-box', 'no-guard', 'forgotten-arts']) {
       assert.equal(orchestrator.isMutationActiveForWeek(week, slug), orchestrator.hasMutation(ids, slug));
     }

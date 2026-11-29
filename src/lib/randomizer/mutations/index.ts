@@ -18,6 +18,7 @@ import { applyEntropy } from './entropy';
 import { applyHouseAlwaysWins } from './house-always-wins';
 import { applyMolasses } from './molasses';
 import { applyNoGuard, NO_GUARD_EXCLUDED_SKILLS } from './no-guard';
+import { GLASS_CANNON_EXCLUDED_SKILLS, glassCannonExcludesSkills } from '../../mutations/glass-cannon-skills';
 import { applyCourtOfKings } from './court-of-kings';
 import { applyBandOfBrothers } from './band-of-brothers';
 import { applyKrampus } from './krampus';
@@ -105,18 +106,24 @@ export function hasMutation(ids: readonly number[], mutationId: string): boolean
  *
  * Callers must pass the same set to the preview endpoint, or the spoiler tree
  * will not match the tree in the generated mod.
+ *
+ * `weekNumber` is the challenge number (0 for Generate page picks): Glass Cannon's
+ * Thorns removal starts at a set challenge so earlier seeds keep their trees.
  */
-export function getMutationExcludedSkillsFor(ids: readonly number[]): Set<string> {
+export function getMutationExcludedSkillsFor(ids: readonly number[], weekNumber = 0): Set<string> {
   const excluded = new Set<string>();
   if (hasMutation(ids, 'no-guard')) {
     for (const name of NO_GUARD_EXCLUDED_SKILLS) excluded.add(name);
+  }
+  if (hasMutation(ids, 'glass-cannon') && glassCannonExcludesSkills(weekNumber)) {
+    for (const name of GLASS_CANNON_EXCLUDED_SKILLS) excluded.add(name);
   }
   return excluded;
 }
 
 /** Week-number form of getMutationExcludedSkillsFor (0 = no challenge). */
 export function getMutationExcludedSkills(weekNumber: number): Set<string> {
-  return getMutationExcludedSkillsFor(weekNumber > 0 ? getMutationIds(weekNumber) : []);
+  return getMutationExcludedSkillsFor(weekNumber > 0 ? getMutationIds(weekNumber) : [], weekNumber);
 }
 
 /**

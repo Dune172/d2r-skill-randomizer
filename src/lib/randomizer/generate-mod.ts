@@ -212,12 +212,13 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   const skillDescTxt = txt('skilldesc.txt');
 
   // Step 5-6: Randomize trees and place skills
-  // Mutation pre-hook: No Guard pulls every defense-granting skill out of the
-  // shuffle pool before placement, so their tree slots get substitutes instead.
+  // Mutation pre-hook: No Guard pulls every defense-granting skill, and Glass Cannon
+  // Thorns, out of the shuffle pool before placement, so their tree slots get
+  // substitutes instead.
   const placed = runPlacement(rng, {
     treePages,
     skills,
-    excludeSkills: getMutationExcludedSkillsFor(mutationIds),
+    excludeSkills: getMutationExcludedSkillsFor(mutationIds, weekNumber),
     build: classBuild ?? undefined,
     shuffleShare: shuffleShareOf(shuffleAmount),
     ...(baseGame ? { classes: classDefs } : {}),
