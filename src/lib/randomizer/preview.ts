@@ -28,6 +28,8 @@ export type PreviewInput = {
   baseGame?: boolean;
   /** From shuffleShareOf; undefined is a full shuffle. */
   shuffleShare?: number;
+  /** The challenge number, or 0 (getMutationExcludedSkillsFor). */
+  weekNumber?: number;
 };
 
 /** Forgotten Arts disables skill trees, so there is no layout to show. */
@@ -48,7 +50,7 @@ export function buildPreview(input: PreviewInput): PreviewData | ForgottenArtsPr
   const { treeAssignments, placements, substitutes } = runPlacement(rng, {
     treePages,
     skills,
-    excludeSkills: getMutationExcludedSkillsFor(mutationIds),
+    excludeSkills: getMutationExcludedSkillsFor(mutationIds, input.weekNumber ?? 0),
     build: classBuild ?? undefined,
     shuffleShare: input.shuffleShare,
     ...(baseGame ? { classes: classDefs } : {}),
@@ -154,6 +156,7 @@ export function challengePreview(challenge: number): PreviewData | ForgottenArts
       seed: getWeekSeed(challenge),
       mutationIds: getMutationIds(challenge),
       maskSkills: false,
+      weekNumber: challenge,
     });
     challengeCache.set(challenge, preview);
   }

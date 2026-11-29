@@ -64,4 +64,7 @@
 // v69: Krampus gets 4x life, a Holy Freeze aura, fire bombs, Helpers, a double boss haul
 // and the Wrapped Present; challenges built before they start get their own season.
 // Testers had already generated challenge 18 under v68.
-export const PIPELINE_VERSION = 69;
+// v70: Glass Cannon takes Thorns out of the skill shuffle (player trees and merc auras)
+// for Generate page picks and challenges from 18 on, so those trees change; challenges
+// 3 and 17 keep theirs.
+export const PIPELINE_VERSION = 70;

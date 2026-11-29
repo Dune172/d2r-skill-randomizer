@@ -54,6 +54,7 @@ export async function POST(request: NextRequest) {
       maskSkills,
       classBuild,
       baseGame,
+      weekNumber,
       // Same guard as /api/randomize: challenges and builds always shuffle fully.
       shuffleShare: classBuild || weekNumber > 0 ? undefined : shuffleShareOf(normalizeShuffleAmount(body.shuffleAmount)),
     });

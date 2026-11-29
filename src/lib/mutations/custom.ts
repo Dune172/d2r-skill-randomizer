@@ -10,6 +10,7 @@
  */
 import { MUTATIONS, EXCLUSIVE_MUTATION_PAIRS } from './registry';
 import { NO_GUARD_EXCLUDED_SKILLS } from './no-guard-skills';
+import { GLASS_CANNON_EXCLUDED_SKILLS } from './glass-cannon-skills';
 
 /**
  * Forgotten Arts (19) rewrites skills, items and art, so it stays challenge-only.
@@ -29,6 +30,7 @@ const PICKABLE = new Set(PICKABLE_MUTATION_IDS);
 
 /** Ids by slug, for the option rules below. */
 const HOUSE_ALWAYS_WINS = 9;
+const GLASS_CANNON = 6;
 const NO_GUARD = 16;
 
 /** Clean up untrusted input: pickable integer ids only, no duplicates, sorted. */
@@ -96,6 +98,7 @@ export interface MutationOptionContext {
  *    which would also eat quest weapons the Open Acts shuffle hands to monsters.
  *  - No Guard pulls defense skills from the shuffle, but the placer keeps
  *    hand-placed skills, so a build holding one would break the rule.
+ *  - Glass Cannon pulls Thorns the same way.
  */
 export function mutationOptionConflict(id: number, ctx: MutationOptionContext): string | null {
   if (id === HOUSE_ALWAYS_WINS && ctx.openActsShuffle) {
@@ -104,6 +107,11 @@ export function mutationOptionConflict(id: number, ctx: MutationOptionContext): 
   if (id === NO_GUARD && ctx.buildSkills) {
     for (const name of ctx.buildSkills) {
       if (NO_GUARD_EXCLUDED_SKILLS.has(name)) return `Your build uses ${name}, a defense skill`;
+    }
+  }
+  if (id === GLASS_CANNON && ctx.buildSkills) {
+    for (const name of ctx.buildSkills) {
+      if (GLASS_CANNON_EXCLUDED_SKILLS.has(name)) return `Your build uses ${name}, which Glass Cannon removes`;
     }
   }
   return null;
