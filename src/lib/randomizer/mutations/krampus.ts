@@ -328,6 +328,37 @@ function addPresent(ctx: MutationContext): void {
   }
 }
 
+type Table = { headers: string[]; rows: string[][] };
+
+/**
+ * The Wrapped Present as an item in an Open Acts starter save (src/lib/randomizer/open-acts/
+ * save-item.ts), read from the mod's own tables after applyKrampus: its unique id (row
+ * position not counting the "Expansion" separator, as the *ID column numbers them) and
+ * each property's stat with that stat's save encoding.
+ */
+export function presentSaveItem(t: { uniqueitems: Table; itemstatcost: Table; properties: Table }) {
+  const real = t.uniqueitems.rows.filter(r => r[0] && r[0] !== 'Expansion');
+  const uniqueId = real.findIndex(r => r[0] === PRESENT_NAME);
+  if (uniqueId < 0) throw new Error('Krampus: no Wrapped Present in uniqueitems.txt');
+  const col = (tb: Table, name: string) => { const i = tb.headers.indexOf(name); if (i === -1) throw new Error(`Krampus: no ${name} column`); return i; };
+  const stats = [...PRESENT_PROPS, [PRESENT_HINT_PROPERTY, '1', '1'] as const].map(([prop, min, max]) => {
+    if (min !== max) throw new Error(`Krampus: ${prop} must be a fixed value to go in a save`);
+    const p = t.properties.rows.find(r => r[col(t.properties, 'code')] === prop);
+    if (!p || p[col(t.properties, 'func1')] !== '1') throw new Error(`Krampus: property ${prop} is not a plain stat`);
+    const stat = p[col(t.properties, 'stat1')];
+    const s = t.itemstatcost.rows.find(r => r[col(t.itemstatcost, 'Stat')] === stat);
+    if (!s) throw new Error(`Krampus: no stat ${stat}`);
+    if (s[col(t.itemstatcost, 'Save Param Bits')]) throw new Error(`Krampus: stat ${stat} has a parameter`);
+    return {
+      id: Number(s[col(t.itemstatcost, '*ID')]),
+      bits: Number(s[col(t.itemstatcost, 'Save Bits')]),
+      add: Number(s[col(t.itemstatcost, 'Save Add')] || 0),
+      value: Number(min),
+    };
+  });
+  return { code: PRESENT_CODE, level: 1, quality: 7 as const, uniqueId, picture: 0, stats };
+}
+
 /** The Gift Pool item type and the cube recipe that unwraps a Wrapped Present into a random unique. */
 function addPresentRecipe(ctx: MutationContext): void {
   const { cubemain, itemtypes } = ctx;

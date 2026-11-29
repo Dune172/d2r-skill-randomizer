@@ -6,7 +6,7 @@ import { generateMod } from '@/lib/randomizer/generate-mod';
 import { BuildRequestError, buildUsesWarlock, resolveClassBuild } from '@/lib/builder/class-build-server';
 import { baseGameCacheSegment, baseGameConflict, baseGameFeatureKeys, baseGameModName, normalizeBaseGame } from '@/lib/base-game';
 import { getCurrentWeekNumber } from '@/lib/challenge/week';
-import { challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
 import { getZipCacheStats, hasCached, setCached, makeCacheKey, withBuildSegment } from '@/lib/zip-cache';
 import { incrementCount } from '@/lib/counter';
 import { enqueueGeneration, getQueueDepth } from '@/lib/generation-queue';
@@ -118,8 +118,9 @@ export async function POST(request: NextRequest) {
     // Open Acts is a main-generator option: challenges and Class Builder mods never get it.
     // Mirrored in /api/download so the cache keys agree.
     // Class Builder mods support Open Acts; challenges keep their fixed rules.
-    const openActs = weeklyEnabled || forgottenArts
-      ? DEFAULT_OPEN_ACTS : normalizeOpenActs(body.openActs, raceMode);
+    // A challenge plays its own Open Acts settings (challengeOpenActs), whatever is sent.
+    const openActs = weeklyEnabled ? challengeOpenActs(weekNumber)
+      : forgottenArts ? DEFAULT_OPEN_ACTS : normalizeOpenActs(body.openActs, raceMode);
     // Player-picked mutations (Generate page). A challenge always uses its own set and
     // ignores any picks; mirrored in /api/download so the cache keys agree.
     const customMutations = weeklyEnabled ? [] : normalizeMutationIds(body.mutations);

@@ -31,6 +31,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Early test builds of a challenge get that challenge’s season, so December’s builds have Winter Towns before December 1',
       'New mutation, Cold Snap, exclusive to December. Champion packs, unique monsters and every superunique are Cold Enchanted, so they burst into a frost nova when they die. Every monster’s cold attacks pierce 10 of your cold resistance, even at the 75% cap',
       'Krampus’s look is HD only; in classic graphics he is a Moon Clan goat-man',
+      'Krampusnacht is the first challenge played with Open Acts: Acts II and III are open from the start and the quest items are shuffled. Play one of the starter characters in the download (each carries its Wrapped Present); the README in the starter-saves folder says where they go',
     ],
   },
   {

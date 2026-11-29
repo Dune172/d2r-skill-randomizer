@@ -1,5 +1,21 @@
-// Type-only: this file reaches the client bundle via ChallengeGenerator.
+// This file reaches the client bundle via ChallengeGenerator: keep its imports pure.
 import type { MonsterSelection } from '@/lib/randomizer/enemy-randomizer';
+import { DEFAULT_OPEN_ACTS, normalizeOpenActs, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
+
+/**
+ * Challenges played with Open Acts: Krampusnacht (18) opens Acts II and III through the
+ * starter characters and shuffles the quest items, with the Generate page's defaults for
+ * the rest (bosses can hold items, quest-log hints, spoiler file). Every other challenge
+ * keeps Open Acts off.
+ */
+const CHALLENGE_OPEN_ACTS: Record<number, OpenActsSettings> = {
+  18: normalizeOpenActs({ acts: [2, 3], shuffle: true }),
+};
+
+/** The Open Acts settings a challenge is played with (DEFAULT_OPEN_ACTS = off). */
+export function challengeOpenActs(weekNumber: number): OpenActsSettings {
+  return CHALLENGE_OPEN_ACTS[weekNumber] ?? DEFAULT_OPEN_ACTS;
+}
 
 // Fixed rollout boundary: never derive this from today's date or rotation slot.
 // Challenges 1–14 were published without monster randomization.

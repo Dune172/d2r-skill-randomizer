@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import ProgressIndicator from '@/components/ProgressIndicator';
 import { generateMod } from '@/lib/generate-mod';
-import { challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { openActsLabel } from '@/lib/randomizer/open-acts/options';
 import { getActiveMutations } from '@/lib/mutations/registry';
 
 import { SEASON1_OPTIONS } from '@/lib/challenge/options';
@@ -33,6 +34,7 @@ export function ChallengeGenerator({
   const [errorMsg, setErrorMsg] = useState('');
   const challengeWeek = weekOverride ?? weekNumber;
   const forgottenArts = getActiveMutations(challengeWeek).some(m => m.id === 'forgotten-arts');
+  const openActs = challengeOpenActs(challengeWeek);
   const horadricCube = SEASON1_OPTIONS.startingItems.horadricCube || startingCube;
 
   const downloadUrl =
@@ -104,6 +106,12 @@ export function ChallengeGenerator({
       {challengeRandomizesMonsters(challengeWeek) && (
         <p className="text-center text-xs text-[#c8a870]">
           Monster randomization is enabled for this challenge, with stats balanced for each area.
+        </p>
+      )}
+      {openActs.acts.length > 0 && (
+        <p className="text-center text-xs text-[#c8a870]">
+          {openActsLabel(openActs.acts)} start open{openActs.shuffle ? ' and the quest items are shuffled' : ''}. Play one of the
+          starter characters from the zip&apos;s starter-saves folder; its README says where they go.
         </p>
       )}
       {forgottenArts && <p className="text-center text-xs text-[#c8a870]">Start a new character with a Fire Bolt scroll and Cube. Skills come from scrolls, books and equipment.</p>}
