@@ -20,6 +20,7 @@ import { normalizeItemRando, itemRandoCacheSegment, itemRandoFeatureKeys } from 
 import { DEFAULT_MOD_EXTRAS, modExtrasCacheSegment, modExtrasFeatureKeys, normalizeModExtras } from '@/lib/mod-extras';
 import { DEFAULT_OPEN_ACTS, normalizeOpenActs, openActsCacheSegment, openActsFeatureKeys } from '@/lib/randomizer/open-acts/options';
 import { recordFeatures } from '@/lib/feature-stats';
+import { resolveStartingPresents, startingPresentsCacheSegment } from '@/lib/challenge/early-presents';
 
 // Concurrent requests for the same mod share one build and one rate-limit slot.
 const pendingBuilds = new Map<string, Promise<void>>();
@@ -83,6 +84,9 @@ export async function POST(request: NextRequest) {
     const hirelingAura       = body.hirelingAura       !== false;  // default true
     const disableChat        = body.disableChat        === true;   // default false
     const startingHoradricCube = body.startingItems?.horadricCube === true;
+    // Early-access testers ask for extra Wrapped Presents; ignored once the challenge starts.
+    // Mirrored in /api/download so the cache keys agree.
+    const startingPresents = weeklyEnabled ? resolveStartingPresents(body.weeklyChallenge?.startingPresents, weekNumber) : 1;
     const xpMultiplier = Math.min(3, Math.max(1, Number(body.xpMultiplier) || 1));
     const xpActs: number[] = Array.isArray(body.xpActs)
       ? (body.xpActs as unknown[]).map(Number).filter(n => n >= 1 && n <= 5)
@@ -160,7 +164,7 @@ export async function POST(request: NextRequest) {
       makeCacheKey(seed, effectivePlayers, teleportStaffLevel, effectiveActs, hirelingAura, teleportStaffDropSource, disableChat, startingHoradricCube, enablePrereqs, xpMultiplier, effectiveXpActs, effectiveXpDifficulties, weekNumber, startingTeleportStaff && teleportStaffSpeed, false, raceMode, enemyShuffle, forgottenArts)
         + openActsCacheSegment(openActs) + mutationCacheSegment(customMutations) + skillPointsCacheSegment(skillPoints)
         + shuffleAmountCacheSegment(shuffleAmount) + modExtrasCacheSegment(extras) + baseGameCacheSegment(baseGame)
-        + itemRandoCacheSegment(itemRando),
+        + itemRandoCacheSegment(itemRando) + startingPresentsCacheSegment(startingPresents),
       classBuild?.code,
     );
     const ready = { seed, status: 'ready', ...(classBuild ? { build: classBuild.code, modName: baseGameModName(classBuild.modName, baseGame) } : {}) };
@@ -223,6 +227,7 @@ export async function POST(request: NextRequest) {
       hirelingAura,
       disableChat,
       startingHoradricCube,
+      startingPresents,
       xpMultiplier,
       xpActs,
       xpDifficulties,

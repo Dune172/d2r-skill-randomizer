@@ -399,3 +399,25 @@ test('Krampus and Cold Snap each apply alone, and Krampus refuses a second pass'
   orchestrator.applyMutations([21], cold);
   assert.throws(() => orchestrator.applyMutations([21], cold), /applied twice/);
 });
+
+test('early-access testers can start with 10 presents, but only before a Krampus challenge starts', () => {
+  const { resolveStartingPresents, startingPresentsCacheSegment } = load('src/lib/challenge/early-presents.ts');
+  const before = new Date('2026-11-28T12:00:00Z'), after = new Date('2026-12-01T08:00:00Z');
+  assert.equal(resolveStartingPresents(10, 18, before), 10, 'upcoming Krampusnacht');
+  assert.equal(resolveStartingPresents(50, 18, before), 10, 'clamped');
+  assert.equal(resolveStartingPresents(10, 18, after), 1, 'live challenge');
+  assert.equal(resolveStartingPresents(10, 17, before), 1, 'no Krampus');
+  assert.equal(resolveStartingPresents(undefined, 18, before), 1);
+  assert.equal(resolveStartingPresents('abc', 18, before), 1);
+  assert.equal(startingPresentsCacheSegment(1), '');
+  assert.equal(startingPresentsCacheSegment(10), ':gifts10');
+  const ctx = { ...freshCtx(), monsterGraphics: { ...graphicsBase }, presentCount: 10 };
+  orchestrator.applyMutations(getMutationIds(18), ctx);
+  const { headers: h, rows } = ctx.charstats;
+  for (const row of rows) {
+    if (!row[0] || row[0] === 'Expansion') continue;
+    const slot = Array.from({ length: 10 }, (_, i) => i + 1).find(i => row[h.indexOf(`item${i}`)] === 'cm1');
+    assert.ok(slot, `${row[0]} has the present`);
+    assert.equal(row[h.indexOf(`item${slot}count`)], '10', `${row[0]} gets 10`);
+  }
+});

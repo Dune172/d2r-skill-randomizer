@@ -323,7 +323,7 @@ function addPresent(ctx: MutationContext): void {
     if (slot === undefined) throw new Error(`Krampus: ${cls} has no free starting item slot`);
     row[ccol(`item${slot}`)] = PRESENT_CODE;
     row[ccol(`item${slot}loc`)] = '';
-    row[ccol(`item${slot}count`)] = '1';
+    row[ccol(`item${slot}count`)] = String(ctx.presentCount ?? 1);
     row[ccol(`item${slot}quality`)] = UNIQUE_QUALITY;
   }
 }

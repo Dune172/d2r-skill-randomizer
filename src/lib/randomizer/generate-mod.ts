@@ -114,6 +114,8 @@ export interface GenerateModOptions {
   itemRando?: ItemRandoLevel;
   /** Open Acts settings; DEFAULT_OPEN_ACTS when off. */
   openActs: OpenActsSettings;
+  /** Wrapped Presents per new character under Krampus Is Coming (src/lib/challenge/early-presents.ts); absent is 1. */
+  startingPresents?: number;
   /** Every mutation applied: the challenge's set, or the player's picks. */
   mutationIds: readonly number[];
   /** The player's picks only (empty for a challenge): the savepath suffix and mutations.json. */
@@ -848,6 +850,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       hireling:      hirelingTxtFile ?? { headers: [], rows: [] },
       monumod:       monumodSrc ?? { headers: [], rows: [] },
       monprop:       monpropSrc ?? { headers: [], rows: [] },
+      presentCount:  opts.startingPresents ?? 1,
       ...(cubemainSrc && itemtypesSrc ? { cubemain: cubemainSrc, itemtypes: itemtypesSrc } : {}),
       ...(itemstatcostSrc && propertiesSrc ? { itemstatcost: itemstatcostSrc, properties: propertiesSrc } : {}),
       monsterGraphics,

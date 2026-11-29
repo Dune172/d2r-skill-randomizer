@@ -13,6 +13,7 @@ import { parseShuffleAmount, shuffleAmountCacheSegment } from '@/lib/shuffle-amo
 import { DEFAULT_MOD_EXTRAS, modExtrasCacheSegment, modExtrasFromParams } from '@/lib/mod-extras';
 import { baseGameCacheSegment, baseGameFromParams, baseGameModName } from '@/lib/base-game';
 import { itemRandoCacheSegment, parseItemRando } from '@/lib/item-rando';
+import { resolveStartingPresents, startingPresentsCacheSegment } from '@/lib/challenge/early-presents';
 
 export const maxDuration = 60;
 
@@ -67,6 +68,8 @@ export async function GET(request: NextRequest) {
     const hirelingAura   = searchParams.get('hirelingAura')   !== '0';  // default true
     const disableChat    = searchParams.get('disableChat')    === '1';  // default false
     const horadricCube   = searchParams.get('cube')           === '1';  // default false
+    // Same guard as /api/randomize: extra presents only for an upcoming Krampus challenge.
+    const startingPresents = weeklyParam ? resolveStartingPresents(searchParams.get('presents'), weeklyKey) : 1;
     const enablePrereqs  = searchParams.get('noPrereqs')      !== '1';  // default true
     const xpMultiplier   = Math.min(3, Math.max(1, Number(searchParams.get('xpMultiplier')) || 1));
     const xpActsParam    = searchParams.get('xpActs');
@@ -102,7 +105,7 @@ export async function GET(request: NextRequest) {
       makeCacheKey(seed, playersCount, teleportStaffLevel, playersActs, hirelingAura, dropSourceParam, disableChat, horadricCube, enablePrereqs, xpMultiplier, xpActs, xpDifficulties, weeklyKey, teleportStaffSpeed, false, raceMode, enemyShuffle, forgottenArts)
         + openActsCacheSegment(openActs) + mutationCacheSegment(customMutations) + skillPointsCacheSegment(skillPoints)
         + shuffleAmountCacheSegment(shuffleAmount) + modExtrasCacheSegment(extras) + baseGameCacheSegment(baseGame)
-        + itemRandoCacheSegment(itemRando),
+        + itemRandoCacheSegment(itemRando) + startingPresentsCacheSegment(startingPresents),
       classBuild?.code,
     );
     const zipBuffer = getCached(cacheKey);

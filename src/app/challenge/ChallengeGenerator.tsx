@@ -16,6 +16,7 @@ export function ChallengeGenerator({
   weekNumber,
   weekOverride,
   startingCube = false,
+  startingPresents = 1,
   onReady,
 }: {
   seed: number;
@@ -24,6 +25,8 @@ export function ChallengeGenerator({
   weekOverride?: number;
   /** Start every character with a Horadric Cube (early-access tester builds only). */
   startingCube?: boolean;
+  /** Wrapped Presents per new character; the server honors more than 1 only before an upcoming Krampus challenge starts. */
+  startingPresents?: number;
   onReady?: () => void;
 }) {
   const [status, setStatus] = useState<GenStatus>('idle');
@@ -46,6 +49,7 @@ export function ChallengeGenerator({
     `&weekly=1` +
     `&week=${weekNumber}` +
     `&weekOverride=${challengeWeek}` +
+    (startingPresents > 1 ? `&presents=${startingPresents}` : '') +
     `&raceMode=0`;
 
   const handleGenerate = async () => {
@@ -58,7 +62,7 @@ export function ChallengeGenerator({
         seed,
         ...SEASON1_OPTIONS,
         startingItems: { ...SEASON1_OPTIONS.startingItems, teleportStaff: !forgottenArts, horadricCube },
-        weeklyChallenge: { enabled: true, weekOverride: challengeWeek },
+        weeklyChallenge: { enabled: true, weekOverride: challengeWeek, ...(startingPresents > 1 ? { startingPresents } : {}) },
       }), setErrorMsg);
       const elapsed = Date.now() - buildingStart;
       if (elapsed < 6000) await new Promise(r => setTimeout(r, 6000 - elapsed));
