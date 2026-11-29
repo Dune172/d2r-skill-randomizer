@@ -311,6 +311,7 @@ test('December lineup applies cleanly to the real tables', () => {
     assert.deepEqual(['Picks', 'NoDrop', 'Item1', 'Prob1'].map(c => cell(tc, w, c)), ['1', String(n - 1), krampus.PRESENT_TC, '1']);
   }
   assert.equal(cell(ui, present, 'carry1'), '', 'presents stack: not carry-one');
+  assert.equal(cell(ui, present, 'nolimit'), '1', 'can drop while another present is in the game');
   const slots = Array.from({ length: 10 }, (_, i) => i + 1);
   const entries = (t, r) => slots.map(i => [cell(t, r, `Item${i}`), Number(cell(t, r, `Prob${i}`)) || 0]).filter(([it]) => it);
   // Baseline: the tables as the lineup leaves them before Krampus (Dead Reckoning halves NoDrop).

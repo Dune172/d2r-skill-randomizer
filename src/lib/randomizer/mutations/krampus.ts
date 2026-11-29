@@ -303,6 +303,11 @@ function addPresent(ctx: MutationContext): void {
   // Spawnable so the starting unique roll (and present drops) can pick it; lvl 1 so it
   // is the only cm1 unique a low-level roll can make. Not carry-one: presents drop.
   put('spawnable', '1');
+  // The game won't generate a unique that already exists in the game unless nolimit is
+  // set. Every character carries its starting present, so without this a dropped present
+  // could not roll the unique and would fall back to a magic small charm: the likely
+  // reason no present dropped from Krampus in game (2026-11-29).
+  put('nolimit', '1');
   put('rarity', '1');
   put('lvl', '1');
   put('lvl req', '1');

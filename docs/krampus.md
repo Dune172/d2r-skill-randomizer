@@ -98,8 +98,10 @@ follow from monlvl. His aura and fire bombs climb with act and difficulty:
   puts it at the target per kill; other drops lose about target ÷ Picks of their share
   (≈0.01% for monsters, ≈0.14% for bosses). `scripts/verify-custom-mutations.mjs` checks
   every class at its target and that nothing else moved. The present is no longer
-  carry-one, so they stack. **Not seen in game**, including whether a second present in
-  one game still rolls unique.
+  carry-one, so they stack, and has `nolimit` 1: the game will not generate a unique that
+  is already in the game otherwise, and every character carries its starting present, so
+  a dropped present would fall back to a magic small charm: the likely reason none
+  dropped from Krampus in game (2026-11-29). **Not seen in game since the fix.**
 
 ### The Krampus HD unit — `data/krampus/`, built by `scripts/build-krampus-assets.mjs`
 
