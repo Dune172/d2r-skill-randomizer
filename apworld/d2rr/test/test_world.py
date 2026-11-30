@@ -48,7 +48,7 @@ class TestKeyGates(D2RRTestBase):
         mephisto = ids.quest_location_name(0, 2, 5)
         travincal = ids.quest_location_name(0, 2, 4)  # The Blackened Temple: before the Durance
         keys = self.get_items_by_name(ids.HORADRIC_KEY_ITEM)
-        self.collect(self.get_items_by_name(ids.SKILL_POINT_ITEM))
+        self.collect(self.get_items_by_name([ids.SKILL_POINT_ITEM, ids.STAT_POINTS_ITEM]))
 
         self.assertFalse(self.can_reach_location(duriel))
         self.collect(keys[:1])
@@ -110,7 +110,7 @@ class TestOpenActs(D2RRTestBase):
         travincal = ids.quest_location_name(0, 2, 4)  # The Blackened Temple
         duriel = ids.quest_location_name(0, 1, 5)
         mephisto = ids.quest_location_name(0, 2, 5)
-        self.collect(self.get_items_by_name(ids.SKILL_POINT_ITEM))
+        self.collect(self.get_items_by_name([ids.SKILL_POINT_ITEM, ids.STAT_POINTS_ITEM]))
         self.assertTrue(self.can_reach_location(travincal))
         self.assertFalse(self.can_reach_location(duriel))
         self.assertFalse(self.can_reach_location(mephisto))
@@ -123,7 +123,7 @@ class TestClosedActs(D2RRTestBase):
     def test_act_three_waits_for_the_staff(self) -> None:
         travincal = ids.quest_location_name(0, 2, 4)
         keys = self.get_items_by_name(ids.HORADRIC_KEY_ITEM)
-        self.collect(self.get_items_by_name(ids.SKILL_POINT_ITEM))
+        self.collect(self.get_items_by_name([ids.SKILL_POINT_ITEM, ids.STAT_POINTS_ITEM]))
         self.assertFalse(self.can_reach_location(travincal))
         self.collect(keys[:ids.KEYS_FOR_HORADRIC_STAFF])
         self.assertTrue(self.can_reach_location(travincal))
@@ -157,7 +157,7 @@ class TestUniversalTrackerRebuildsTheSlot(D2RRTestBase):
 
 
 class TestFillerIsGold(D2RRTestBase):
-    options = {"goal_boss": "baal", "skill_points": 60}
+    options = {"goal_boss": "baal"}
 
     def test_no_training_fragments_and_gold_fills_the_rest(self) -> None:
         names = [item.name for item in self.multiworld.itempool if item.player == self.player]
@@ -170,6 +170,45 @@ class TestStatPointsArePooledByDefault(D2RRTestBase):
     def test_default_places_stat_points_and_tells_the_mod(self) -> None:
         self.assertGreater(len(self.get_items_by_name(ids.STAT_POINTS_ITEM)), 0)
         self.assertTrue(self.world.fill_slot_data()["mod_options"]["pooledStats"])
+
+
+class TestDefaultPoolsMatchTheGoal(D2RRTestBase):
+    options = {"goal_difficulty": "hell", "goal_boss": "baal"}
+
+    def test_points_match_an_unmodded_character_at_level_99(self) -> None:
+        self.assertEqual(self.world.pool["skill_points"], 110)
+        self.assertEqual(len(self.get_items_by_name(ids.STAT_POINTS_ITEM)), 98)
+        self.assertFalse(any(" Area: " in name for name in self.world._active_location_names()))
+
+
+class TestStatPointsAreInLogic(D2RRTestBase):
+    options = {"goal_boss": "baal", "logic_difficulty": "strict"}
+
+    def test_gates_rise_and_stay_under_what_logic_can_see(self) -> None:
+        needs = [rules.stat_bundles_needed(self.world, 0, act) for act in range(ids.ACTS)]
+        self.assertEqual(needs, sorted(needs))
+        self.assertEqual(needs[0], 0)
+        self.assertGreater(needs[1], 0)
+        self.assertLess(needs[-1], self.world.pool["logic_stat_bundles"])
+
+    def test_bundles_past_the_density_limit_are_not_progression(self) -> None:
+        bundles = self.get_items_by_name(ids.STAT_POINTS_ITEM)
+        self.assertEqual(len(bundles), self.world.pool["stat_bundles"])
+        self.assertEqual(sum(b.advancement for b in bundles), self.world.pool["logic_stat_bundles"])
+
+    def test_an_act_waits_for_stat_points_too(self) -> None:
+        skills = [self.world.create_item(ids.SKILL_POINT_ITEM) for _ in range(39)]
+        stats = [self.world.create_item(ids.STAT_POINTS_ITEM) for _ in range(35)]
+        self.collect(skills)
+        self.assertFalse(self.can_reach_region("Normal Act II"))
+        self.collect(stats[:rules.stat_bundles_needed(self.world, 0, 1)])
+        self.assertTrue(self.can_reach_region("Normal Act II"))
+
+    def test_a_tracker_leaves_an_older_rooms_logic_alone(self) -> None:
+        self.assertTrue(self.world.fill_slot_data()["stat_points_in_logic"])
+        self.world.stat_logic = False
+        self.assertEqual(rules.stat_bundles_needed(self.world, 0, 4), 0)
+        self.assertEqual(rules.skill_points_needed(self.world, 0, 4), int(0.55 * 39 * 4 / 5))
 
 
 class TestVanillaStatPoints(D2RRTestBase):

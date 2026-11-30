@@ -75,7 +75,7 @@ export default function ArchipelagoPanel() {
           Play D2R Randomizer in an{' '}
           <a href={ARCHIPELAGO_URL} target="_blank" rel="noopener noreferrer" className={extLink}>Archipelago</a>{' '}
           multiworld. Your tree is shuffled as usual, but your skill points are items scattered across
-          everyone&apos;s games: quests, waypoints, new areas and levels send items to the others, and
+          everyone&apos;s games: quests, waypoints and levels send items to the others, and
           theirs send points to you. You make a player file here; the app builds your mod from the room.
         </p>
       </section>

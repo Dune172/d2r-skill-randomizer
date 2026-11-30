@@ -189,6 +189,26 @@ class TestGoals(unittest.TestCase):
         self.assertEqual(flat, sorted(flat))
         self.assertEqual(len(set(flat)), len(flat))
 
+    def test_point_levels_rise_through_the_game(self):
+        flat = [level for row in ids.POINT_LEVELS for level in row]
+        self.assertEqual(flat, sorted(set(flat)))
+        self.assertLessEqual(flat[-1], ids.LEVEL_MAX)
+
+    def test_the_point_pools_match_an_unmodded_character_at_the_goal(self):
+        baal = [(ids.goal_skill_points(d), ids.goal_stat_bundles(d)) for d in range(ids.DIFFICULTIES)]
+        self.assertEqual(baal, [(39, 35), (70, 62), (110, 98)])
+        self.assertEqual(ids.goal_skill_points(0, 0), 11)   # level 11: ten level-ups and the Den of Evil
+        self.assertEqual(ids.goal_skill_points(1, 0), 47)   # level 43: 42, Normal's 4 and the Den again
+
+    def test_a_default_slot_holds_both_pools_with_little_left_over(self):
+        for d in range(ids.DIFFICULTIES):
+            count = len(ids.active_location_names(d, True, False, True, ids.BAAL_ACT))
+            pool = ids.resolve_pool(count, skill_points=ids.goal_skill_points(d), starting_skill_points=1,
+                                    stat_bundles=ids.goal_stat_bundles(d))
+            self.assertEqual(pool["skill_points"], ids.goal_skill_points(d))
+            self.assertEqual(pool["stat_bundles"], ids.goal_stat_bundles(d))
+            self.assertLess(pool["gold"], count * 0.3)
+
     def test_every_active_level_sits_in_an_act_the_goal_reaches(self):
         for d, act in GOALS:
             for clvl in range(ids.LEVEL_MIN, ids.LEVEL_MAX + 1):
@@ -239,7 +259,7 @@ class TestPoolSizing(unittest.TestCase):
         for sp in (20, 110, 600)
         for start in (0, 5)
         for keys in (0, 2, 5)
-        for stats in (0, 29, 74)
+        for stats in (0, 35, 98)
         for traps in (0, 10, 100)
     ]
 
@@ -270,7 +290,8 @@ class TestPoolSizing(unittest.TestCase):
                 continue  # with a handful of locations the one guaranteed point dominates
             for request in self.REQUESTS:
                 pool = ids.resolve_pool(count, **request)
-                progression = pool["keys"] + pool["placed_skill_points"]
+                progression = pool["keys"] + pool["placed_skill_points"] + pool["logic_stat_bundles"]
+                self.assertLessEqual(pool["logic_stat_bundles"], pool["stat_bundles"])
                 self.assertLessEqual(progression, max(pool["keys"] + 1, int(count * ids.PROGRESSION_DENSITY_CAP)),
                                      (count, request, pool))
 
