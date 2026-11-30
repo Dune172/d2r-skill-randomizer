@@ -65,8 +65,8 @@ export default function OpenActsFields({
               id="questHints"
               checked={value.hints}
               onChange={v => update({ hints: v })}
-              label="Quest-log hints"
-              tooltip="The quest log says which act each item is in, e.g. “Khalim's Eye is somewhere in Act I.” Turn off to search with no hints."
+              label="Hints"
+              tooltip="The quest log and NPC dialogue say which act an item is in, e.g. “Khalim's Eye is somewhere in Act I.” Deckard Cain's gossip tells you how many of the items you need are in each act, and which ones. Turn off to search with no hints."
             />
             <Checkbox
               id="questSpoiler"

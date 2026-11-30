@@ -12,7 +12,7 @@ class Clock extends Date {
   static now() { return now; }
 }
 const timers = [];
-let posts = 0;
+let posts = 0, lastPost;
 const cache = new Map();
 function load(file) {
   file = path.resolve(file);
@@ -26,6 +26,7 @@ function load(file) {
     } };
     if (spec === './state-dir') return { statePath: name => name };
     if (spec === './og/challengeCard') return { renderChallengeCardPng: async () => Buffer.from('fake PNG') };
+    if (spec.startsWith('@/')) return load(`src/${spec.slice(2)}.ts`);
     if (!spec.startsWith('.')) throw new Error(`Unexpected dependency: ${spec}`);
     return load(path.resolve(path.dirname(file), `${spec}.ts`));
   };
@@ -35,7 +36,7 @@ function load(file) {
     exports, require, Date: Clock, Intl, Buffer, Uint8Array, Blob, FormData, AbortController,
     process: { env: { DISCORD_WEEKLY_WEBHOOK_URL: 'https://invalid.test/not-a-webhook' } },
     console: { log() {}, warn() {} },
-    fetch: async () => { posts++; return { ok: true }; },
+    fetch: async (url, init) => { posts++; lastPost = init; return { ok: true }; },
     setTimeout: (callback, delay) => {
       const timer = { callback, delay, unref() {} };
       timers.push(timer);
@@ -91,6 +92,19 @@ console.log('PASS: monthly calendar, DST, leap year, historical IDs/seeds, Octob
 
 const announcer = load('src/lib/discord-weekly-announcer.ts');
 assert.equal(announcer.nextFireTime(16, now), Date.parse('2026-11-01T17:00:00Z'));
+// December's post: every mutation, Open Acts with its starter characters, item stats, the link.
+const december = announcer.formatMessage(18, registry.getWeekName(18), registry.getActiveMutations(18));
+for (const text of ['**Challenge 18 — Krampusnacht**', 'fewer stat points per level, but monsters drop more items',
+  'Krampus Is Coming — ', 'Cold Snap — ', 'Open Acts — Acts II and III start open and the quest items are shuffled.',
+  'Install starter characters', 'Random Item Stats — The stats on uniques', '<https://d2rrandomizer.com/challenge>']) {
+  assert.ok(december.includes(text), text);
+}
+assert.ok(december.length < 2000, 'Discord message limit');
+// A challenge without special rules lists only its mutations and the link.
+const plain = announcer.formatMessage(17, registry.getWeekName(17), registry.getActiveMutations(17));
+assert.ok(!/Open Acts|Item Stats/.test(plain));
+assert.equal(plain.split('\n').length, 2 + 3 + 2);
+if (process.argv.includes('--print')) console.log(december);
 announcer.startWeeklyAnnouncer();
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 await flush();
@@ -113,4 +127,5 @@ while (posts === 0) {
 }
 assert.equal(now, Date.parse('2026-11-01T17:00:00Z'));
 assert.equal(posts, 1);
+assert.match(JSON.parse(lastPost.body.get('payload_json')).content, /^\*\*Challenge 17 — Shield Wall\*\*/);
 console.log('PASS: mocked monthly announcer wakes safely and posts once at 9 a.m. Pacific');
