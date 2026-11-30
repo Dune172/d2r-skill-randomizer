@@ -205,32 +205,36 @@ test('every skill line names a real skill, procs cast something', async () => {
   }
 });
 
-test('kept skill lines on set items and runewords follow their skill through the shuffle', async () => {
+test('kept charges and procs follow their skill through the shuffle', async () => {
   const vanillaSkills = source('skills.txt');
   let checked = 0;
   for (const seed of [5, 6, 7, 8]) {
     const mod = await build(seed, { itemRando: 1 });
     const skills = mod.table('skills.txt');
-    for (const name of ['setitems.txt', 'sets.txt', 'runes.txt']) {
+    const passive = skills.headers.indexOf('passive');
+    for (const name of ['uniqueitems.txt', 'setitems.txt', 'sets.txt', 'runes.txt']) {
       const src = source(name);
       const out = mod.table(name);
-      const cols = lines(src, SLOTS[name]);
       for (let i = 0; i < src.rows.length; i++) {
-        for (const [c, p, mi, ma] of cols) {
+        for (const [c, p, mi, ma] of lines(src, SLOTS[name])) {
           const code = src.rows[i][c];
-          if (!['oskill', 'skill'].includes(code) || !/^\d+$/.test(src.rows[i][p])) continue;
-          if (name === 'setitems.txt' && code === 'skill') continue; // class pieces position-remap
+          if (!['charged', 'hit-skill', 'gethit-skill', 'att-skill'].includes(code) || !/^[0-9]+$/.test(src.rows[i][p])) continue;
           // Kept in place (same code and values): the remapped row names the same skill.
           if (out.rows[i][c] !== code || out.rows[i][mi] !== src.rows[i][mi] || out.rows[i][ma] !== src.rows[i][ma]) continue;
-          const before = vanillaSkills.rows[Number(src.rows[i][p])][0];
-          const after = skills.rows[Number(out.rows[i][p])]?.[0];
-          assert.equal(after, before, `seed ${seed} ${name} ${src.rows[i][0]}: ${code} ${src.rows[i][p]}`);
+          const before = vanillaSkills.rows[Number(src.rows[i][p])];
+          const after = skills.rows[Number(out.rows[i][p])];
+          if (after[0] !== before[0]) {
+            // Re-rolled only when the skill's row now holds an aura or passive (a substitute).
+            const now = skills.rows.find(r => r[0] === before[0]);
+            assert.ok(now[passive] === '1' || now[skills.headers.indexOf('aurastate')],
+              `seed ${seed} ${name} ${src.rows[i][0]}: ${code} ${before[0]} became ${after[0]}`);
+          }
           checked++;
         }
       }
     }
   }
-  assert.ok(checked > 5, `only ${checked} kept numeric skill lines checked`);
+  assert.ok(checked > 40, `only ${checked} kept lines checked`);
 });
 
 test('partly random keeps about half the lines', async () => {
@@ -268,8 +272,99 @@ test('base-game mods reroll the base tables', async () => {
   assert.ok(mod.itemRandoReport.rerolled > 1000);
 });
 
-test('refused with challenges, Forgotten Arts and Archipelago', async () => {
-  await assert.rejects(build(1, { itemRando: 2, weeklyEnabled: true, weekNumber: 18 }), /Item randomization/);
+test('class items keep their class, with skills of the class\'s shuffled trees', async () => {
+  const TABS = ['ama', 'sor', 'nec', 'pal', 'bar', 'dru', 'ass', 'war'];
+  const itemtypes = source('itemtypes.txt');
+  const it = n => itemtypes.headers.indexOf(n);
+  // Base type -> class, written out independently of the randomizer.
+  const CLASS_TYPES = {
+    orb: 'sor', staf: 'sor', wand: 'nec', head: 'nec', scep: 'pal', ashd: 'pal', phlm: 'bar', pelt: 'dru',
+    abow: 'ama', aspe: 'ama', ajav: 'ama', h2h: 'ass', h2h2: 'ass', grim: 'war',
+  };
+  for (const ty of Object.keys(CLASS_TYPES)) assert.ok(itemtypes.rows.some(r => r[it('Code')] === ty), ty);
+  const baseType = new Map();
+  for (const f of ['weapons.txt', 'armor.txt', 'misc.txt']) {
+    const t = source(f);
+    for (const r of t.rows) baseType.set(r[t.headers.indexOf('code')], r[t.headers.indexOf('type')]);
+  }
+  const SETS = { "Tal Rasha's Wrappings": 'sor', 'Immortal King': 'bar', "Trang-Oul's Avatar": 'nec', "Natalya's Odium": 'ass',
+    "M'avina's Battle Hymn": 'ama', "Griswold's Legacy": 'pal', "Aldur's Watchtower": 'dru' };
+  const RUNEWORDS = { Leaf: 'sor', Memory: 'sor', White: 'nec', Enlightenment: 'sor', Peace: 'ama', Principle: 'pal', Rain: 'dru' };
+  const counts = { class: 0, tab: 0, skill: 0, passive: 0 };
+  for (const seed of [1, 42, 24066]) for (const level of [1, 2]) {
+    const mod = await build(seed, { itemRando: level });
+    const skills = mod.table('skills.txt');
+    const sSkill = skills.headers.indexOf('skill'), sClass = skills.headers.indexOf('charclass'), sPassive = skills.headers.indexOf('passive');
+    const check = (label, row, srcRow, cols, cls) => {
+      const seenSkills = new Set();
+      for (const [c, p, mi, ma] of cols) {
+        const code = row[c], par = row[p];
+        if (TABS.includes(code)) { assert.equal(code, cls, `${label}: ${code} skills`); counts.class++; }
+        if (code === 'skilltab') { assert.equal(TABS[Math.floor(par / 3)], cls, `${label}: skilltab ${par}`); counts.tab++; }
+        if (code === 'skill') {
+          const s = skills.rows.find(r => r[sSkill] === par);
+          assert.ok(s, `${label}: skill ${par}`);
+          assert.equal(s[sClass], cls, `${label}: +${par} belongs to ${s[sClass]}`);
+          assert.ok(!seenSkills.has(par), `${label}: +${par} twice`);
+          seenSkills.add(par);
+          counts.skill++;
+          if (s[sPassive] === '1') counts.passive++;
+        }
+        // The vanilla class bonuses are all still class bonuses, at their vanilla values.
+        const was = srcRow[c];
+        if (TABS.includes(was) || was === 'skilltab' || was === 'skill') {
+          assert.ok(TABS.includes(was) ? code === cls : code === was, `${label}: ${was} became ${code}`);
+          assert.equal(row[mi], srcRow[mi], `${label}: ${was} min`);
+          assert.equal(row[ma], srcRow[ma], `${label}: ${was} max`);
+        }
+      }
+    };
+    for (const [file, codeName, label] of [['uniqueitems.txt', 'code', 'index'], ['setitems.txt', 'item', 'index']]) {
+      const src = source(file), out = mod.table(file);
+      for (const [i, r] of src.rows.entries()) {
+        if (r[src.headers.indexOf('disabled')] === '1') continue;
+        const cls = CLASS_TYPES[baseType.get(r[src.headers.indexOf(codeName)])]
+          ?? SETS[file === 'setitems.txt' ? r[src.headers.indexOf('set')] : ''];
+        // A set item's own lines and its green lines are separate groups.
+        const all = file === 'uniqueitems.txt' ? [SLOTS[file]] : [ir.SETITEM_PROP_NAMES, ir.SETITEM_APROP_NAMES];
+        if (cls) for (const names of all) check(`seed ${seed} L${level} ${file} ${r[src.headers.indexOf(label)]}`, out.rows[i], r, lines(src, names), cls);
+      }
+    }
+    for (const [file, named] of [['sets.txt', SETS], ['runes.txt', RUNEWORDS]]) {
+      const src = source(file), out = mod.table(file);
+      const name = file === 'sets.txt' ? 0 : 1;
+      for (const [n, cls] of Object.entries(named)) {
+        const i = src.rows.findIndex(r => r[name] === n);
+        assert.ok(i !== -1, n);
+        check(`seed ${seed} L${level} ${n}`, out.rows[i], src.rows[i], lines(src, SLOTS[file]), cls);
+      }
+    }
+  }
+  assert.ok(counts.class > 200 && counts.tab > 200 && counts.skill > 400 && counts.passive > 20, JSON.stringify(counts));
+});
+
+test('Krampusnacht plays fully random item stats; other challenges refuse them', async () => {
+  const { challengeItemRando } = load('src/lib/challenge/rules.ts');
+  assert.equal(challengeItemRando(18), 2);
+  for (const n of [1, 15, 16, 17, 19]) assert.equal(challengeItemRando(n), 0);
+  const { getMutationIds } = load('src/lib/mutations/registry.ts');
+  const { challengeOpenActs } = load('src/lib/challenge/rules.ts');
+  const dec = { itemRando: 2, weeklyEnabled: true, weekNumber: 18, enemyShuffle: true, openActs: challengeOpenActs(18),
+    mutationIds: getMutationIds(18), startingTeleportStaff: true, teleportStaffLevel: 18 };
+  const mod = await build(24066, dec);
+  assert.ok(mod.itemRandoReport.rerolled > 1000);
+  // Krampus's present and the Teleport Staff are not rerolled.
+  const u = mod.table('uniqueitems.txt');
+  const staff = u.rows.find(r => r[0] === 'Astral Wayfarer');
+  assert.equal(staff[u.headers.indexOf('prop1')], 'charged');
+  const present = u.rows.find(r => r[0] === 'Wrapped Present');
+  assert.equal(present[u.headers.indexOf('prop1')], 'mag%');
+  assert.equal(present[u.headers.indexOf('prop3')], '');
+  await assert.rejects(build(24066, { ...dec, itemRando: 1 }), /challenge/);
+});
+
+test('refused with other challenges, Forgotten Arts and Archipelago', async () => {
+  await assert.rejects(build(1, { itemRando: 2, weeklyEnabled: true, weekNumber: 17 }), /Item randomization/);
   await assert.rejects(build(1, { itemRando: 2, forgottenArts: true }), /Item randomization/);
   await assert.rejects(build(1, { itemRando: 2, ap: { savepath: 'x' } }), /Item randomization/);
 });

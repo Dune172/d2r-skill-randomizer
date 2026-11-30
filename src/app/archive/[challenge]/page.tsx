@@ -7,7 +7,7 @@ import { ChallengeGenerator } from '@/app/challenge/ChallengeGenerator';
 import { getActiveMutations, getWeekName } from '@/lib/mutations/registry';
 import { MUTATION_TIPS } from '@/lib/mutations/tips';
 import { formatWeekDate, getWeekEnd, getWeekSeed, getWeekStart } from '@/lib/challenge/week';
-import { challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { challengeItemRando, challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
 import { openActsLabel } from '@/lib/randomizer/open-acts/options';
 import { challengeEndDate, challengePath, challengeSlug, isPastChallenge, parseChallengeSlug } from '@/lib/challenge/pages';
 import { CHALLENGE_RECAPS } from '@/lib/challenge/recaps';
@@ -295,6 +295,12 @@ export default async function ChallengeArchivePage({ params }: Params) {
           <li>
             Open Acts: {openActsLabel(openActs.acts)} were open from the start through the starter characters in the
             download, with Deckard Cain already rescued{openActs.shuffle ? ', and the quest items were shuffled across Acts I–III' : ''}.
+          </li>
+        )}
+        {challengeItemRando(n) > 0 && (
+          <li>
+            Random item stats: {challengeItemRando(n) === 1 ? 'about half the stats' : 'the stats'} on unique items, set items, set
+            bonuses and runewords were rerolled. Class items kept their class, with skills from its shuffled trees.
           </li>
         )}
         <li>{monsters ? 'Monster shuffle is on: ordinary monster families trade places between acts, with stats and rewards rebalanced for their new areas.' : 'No monster shuffle: every area has its usual monsters.'}</li>

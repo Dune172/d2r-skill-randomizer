@@ -28,7 +28,7 @@ import { writeSkillDescRows } from '@/lib/randomizer/skilldesc-writer';
 import { assignPrerequisites } from '@/lib/randomizer/prereq-assigner';
 import { buildAllTreeSprites } from '@/lib/sprites/tree-stitcher';
 import { buildAllIconSprites, buildHireableSprite } from '@/lib/sprites/icon-assembler';
-import { challengeMonsterSelection } from '@/lib/challenge/rules';
+import { challengeItemRando, challengeMonsterSelection } from '@/lib/challenge/rules';
 import { buildZip } from '@/lib/zip-builder';
 import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
@@ -38,7 +38,7 @@ import { applyTeleportStaffUnique, applyBloodRavenQuestDrop, applyHoradricCube }
 import { writeHirelingRows } from '@/lib/randomizer/hireling-writer';
 import { remapClassItemSkills, remapUniqueItemSkills, remapSetAndRunewordSkills } from '@/lib/randomizer/item-skills-writer';
 import {
-  randomizeItemProperties, type ItemRandoLevel, type ItemRandoReport,
+  applyClassSkills, randomizeItemProperties, type ItemRandoLevel, type ItemRandoReport,
   SETITEM_PROP_NAMES, SETITEM_APROP_NAMES, SET_PARTIAL_NAMES, SET_FULL_NAMES, RUNEWORD_PROP_NAMES,
 } from '@/lib/randomizer/item-randomizer';
 import { activeClassDefs } from '@/lib/randomizer/config';
@@ -109,7 +109,8 @@ export interface GenerateModOptions {
   baseGame?: boolean;
   /**
    * Reroll unique, set and runeword properties (src/lib/randomizer/item-randomizer.ts).
-   * Absent or 0 is vanilla items, byte for byte. Challenges, Forgotten Arts and AP never set it.
+   * Absent or 0 is vanilla items, byte for byte. A challenge plays its own setting
+   * (challengeItemRando); Forgotten Arts and AP never set it.
    */
   itemRando?: ItemRandoLevel;
   /** Open Acts settings; DEFAULT_OPEN_ACTS when off. */
@@ -170,10 +171,10 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     ap,
   } = opts;
 
-  // Forgotten Arts rewrites uniqueitems.txt around its spell items, challenges have fixed
-  // rules, and AP mode was tested on vanilla items. The routes never ask for these.
-  if (itemRando && (ap || weeklyEnabled || forgottenArts)) {
-    throw new Error('Item randomization cannot be combined with challenges, Forgotten Arts or Archipelago');
+  // Forgotten Arts rewrites uniqueitems.txt around its spell items, AP mode was tested on
+  // vanilla items, and a challenge has fixed rules. The routes never ask for these.
+  if (itemRando && (ap || forgottenArts || (weeklyEnabled && itemRando !== challengeItemRando(weekNumber)))) {
+    throw new Error('Item randomization cannot be combined with Forgotten Arts, Archipelago or a challenge that does not use it');
   }
 
   // Base-game mods are the plain randomizer: challenges, mutations, Open Acts and
@@ -658,7 +659,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
         itemRandoReport = randomizeItemProperties({
           uniqueitems: ui, ...setTables,
           armor: txt('armor.txt'), weapons: txt('weapons.txt'), misc: txt('misc.txt'), itemtypes: txt('itemtypes.txt'),
-        }, itemRando, createRNG(seed ^ 0x4954454d)); // 'ITEM'
+        }, itemRando, createRNG(seed ^ 0x4954454d), { vanilla: skills, placements }); // 'ITEM'
       }
       ui.rows = remapUniqueItemSkills(ui.headers, ui.rows, placements, idMapping, procRerollRng);
       if (startingTeleportStaff) {
@@ -674,6 +675,13 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
         sets: pairs([...SET_PARTIAL_NAMES, ...SET_FULL_NAMES]),
         runes: pairs(RUNEWORD_PROP_NAMES),
       }, placements, idMapping, createRNG(seed ^ 0x53455452)); // 'SETR'
+    }
+
+    // Class items' skills were picked from this seed's trees, so the remaps above must not
+    // move them (Astral Wayfarer is appended at the end, so the row numbers still hold).
+    if (itemRandoReport && ui && setTables) {
+      applyClassSkills({ uniqueitems: ui, ...setTables }, itemRandoReport.classSkills);
+      uniqueitemsTxt = serializeTxtFile(ui.headers, ui.rows);
     }
 
     if (startingHoradricCube) {

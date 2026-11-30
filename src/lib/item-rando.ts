@@ -4,7 +4,8 @@
  * src/lib/randomizer/item-randomizer.ts.
  *
  * Off (0) adds nothing to any request, share link or cache key, so every existing mod
- * stays byte-for-byte the same. Challenges and Forgotten Arts never use it.
+ * stays byte-for-byte the same. A challenge plays its own setting (challengeItemRando in
+ * src/lib/challenge/rules.ts); Forgotten Arts never uses it.
  *
  * Browser-safe: the forms and routes share these.
  */

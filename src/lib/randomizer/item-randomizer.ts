@@ -15,11 +15,20 @@
  * for vanilla items. That is the part d2modgen cannot do: its skill lines point at whatever
  * skill a seed moved into the row.
  *
+ * Class items stay class items. An item belongs to a class through its base (orbs, pelts,
+ * staves, ...), its own vanilla class bonuses (the Enlightenment runeword) or its set (Tal
+ * Rasha's). Its vanilla class bonuses are never rerolled away, and every class bonus on it,
+ * kept or drawn, is for that class: "+N to <class> Skill Levels", one of the class's three
+ * trees, or a skill this seed put in the class's trees. Chance to cast, charges, auras and
+ * oskills work for any class and are left alone.
+ *
  * Uses its own RNG stream, so a seed's skill trees and every other pick are the same
  * whether or not items are randomized.
  */
 import type { SeededRNG } from './seed';
+import { ROW_TO_LEVEL } from './skill-placer';
 import type { ItemRandoLevel } from '@/lib/item-rando';
+import type { ClassCode, SkillEntry, SkillPlacement } from './types';
 
 export type { ItemRandoLevel };
 
@@ -43,6 +52,25 @@ export interface ItemRandoReport {
   rerolled: number;
   /** Property lines left in place on purpose (see FIXED_PROPS) or kept by the Partly setting. */
   kept: number;
+  /**
+   * "+N to <skill>" lines of class items, with the skill (skills.txt name) this seed put in
+   * the class's trees. Already written to the tables; the skill remap that follows must not
+   * move them again, so applyClassSkills writes them back afterwards.
+   */
+  classSkills: ClassSkillLine[];
+}
+
+export interface ClassSkillLine {
+  table: 'uniqueitems' | 'setitems' | 'sets' | 'runes';
+  row: number;
+  parCol: number;
+  skill: string;
+}
+
+/** Vanilla skills (who owns a skill in vanilla) and where this seed placed each one. */
+export interface ItemRandoSkills {
+  vanilla: Iterable<SkillEntry>;
+  placements: readonly SkillPlacement[];
 }
 
 /** The kind of item a line sits on; lines only move between items of the same kind. */
@@ -106,6 +134,40 @@ export const SET_PARTIAL_NAMES = range(4, 2).flatMap(i => (['a', 'b'] as const).
 export const SET_FULL_NAMES = range(8).map(i => [`FCode${i}`, `FParam${i}`, `FMin${i}`, `FMax${i}`] as [string, string, string, string]);
 export const RUNEWORD_PROP_NAMES = range(7).map(i => [`T1Code${i}`, `T1Param${i}`, `T1Min${i}`, `T1Max${i}`] as [string, string, string, string]);
 
+/** skilltab params are grouped by three in this order (properties.txt: Class Skill Tab ID). */
+const TAB_CLASSES: readonly ClassCode[] = ['ama', 'sor', 'nec', 'pal', 'bar', 'dru', 'ass', 'war'];
+const CLASS_CODES: ReadonlySet<string> = new Set(TAB_CLASSES);
+
+/** "+N to <class> Skill Levels", "+N to <tree> Skills" or "+N to <skill> (<class> Only)". */
+const isClassLine = (code: string): boolean => CLASS_CODES.has(code) || code === 'skilltab' || code === 'skill';
+
+/**
+ * Item types any class can equip whose vanilla skill bonuses (itemtypes.txt StaffMods) make
+ * them one class's item. Knives are left out: their Warlock StaffMods are new in 3.x, and
+ * daggers were never a class item.
+ */
+const STAFFMOD_TYPES: ReadonlySet<string> = new Set(['staf', 'wand', 'scep']);
+
+/** The one class in the list, or undefined if there are none or several. */
+function onlyClass(classes: Iterable<ClassCode | undefined>): ClassCode | undefined {
+  const set = new Set<ClassCode>();
+  for (const c of classes) if (c !== undefined) set.add(c);
+  return set.size === 1 ? [...set][0] : undefined;
+}
+
+/** A type closure -> the class its base belongs to (Sorceress for orbs and staves). */
+function buildBaseClassResolver(t: ItemRandoTables): (types: Set<string>) => ClassCode | undefined {
+  const code = col(t.itemtypes, 'Code');
+  const cls = col(t.itemtypes, 'Class');
+  const staff = col(t.itemtypes, 'StaffMods');
+  const byType = new Map<string, ClassCode>();
+  for (const r of t.itemtypes.rows) {
+    const owner = r[cls] || (STAFFMOD_TYPES.has(r[code]) ? r[staff] : '');
+    if (r[code] && CLASS_CODES.has(owner)) byType.set(r[code], owner as ClassCode);
+  }
+  return types => onlyClass([...types].map(ty => byType.get(ty)));
+}
+
 /** Item code -> its type codes plus every type they are equivalent to (itemtypes.txt). */
 function buildTypeResolver(t: ItemRandoTables): (itemCode: string) => Set<string> {
   const equiv = new Map<string, string[]>();
@@ -166,6 +228,10 @@ interface Target {
   slot: Slot;
   band: number;
   bow: boolean;
+  /** The class the item belongs to, if any. */
+  cls: ClassCode | undefined;
+  table: ClassSkillLine['table'];
+  rowIndex: number;
 }
 
 function readLine(row: string[], c: PropCols): PropLine {
@@ -179,7 +245,8 @@ function writeLine(row: string[], c: PropCols, line: PropLine): void {
   row[c.max] = line.max;
 }
 
-const lineKey = (l: PropLine) => `${l.code}\u0000${l.par}`;
+// A class-skills line ignores its param (some vanilla rows hold a stray 0 or note there).
+const lineKey = (l: PropLine) => `${l.code}\u0000${CLASS_CODES.has(l.code) ? '' : l.par}`;
 
 /**
  * Collect every rerollable item from the four tables, then reroll each one in table
@@ -189,12 +256,38 @@ export function randomizeItemProperties(
   tables: ItemRandoTables,
   level: ItemRandoLevel,
   rng: SeededRNG,
+  skills: ItemRandoSkills,
 ): ItemRandoReport {
-  const report: ItemRandoReport = { items: 0, rerolled: 0, kept: 0 };
+  const report: ItemRandoReport = { items: 0, rerolled: 0, kept: 0, classSkills: [] };
   if (level === 0) return report;
 
   const typesOf = buildTypeResolver(tables);
+  const baseClassOf = buildBaseClassResolver(tables);
   const targets: Target[] = [];
+
+  // Vanilla skills by row index and by name, since lines name them either way.
+  const vanillaSkill = new Map<string, SkillEntry>();
+  for (const s of skills.vanilla) {
+    vanillaSkill.set(String(s.id), s);
+    vanillaSkill.set(s.skill.toLowerCase(), s);
+  }
+  const skillOf = (par: string) => vanillaSkill.get(par.trim().toLowerCase());
+  const classSkills = new Map<ClassCode, SkillPlacement[]>();
+  for (const p of skills.placements) {
+    (classSkills.get(p.targetClass) ?? classSkills.set(p.targetClass, []).get(p.targetClass)!).push(p);
+  }
+
+  /** The class a vanilla class bonus is for. */
+  const lineClass = (l: PropLine): ClassCode | undefined => {
+    if (CLASS_CODES.has(l.code)) return l.code as ClassCode;
+    if (l.code === 'skilltab') return TAB_CLASSES[Math.floor(Number(l.par) / 3)];
+    if (l.code !== 'skill') return undefined;
+    const cls = skillOf(l.par)?.charclass;
+    return cls && CLASS_CODES.has(cls) ? cls as ClassCode : undefined;
+  };
+  const rowClasses = (row: string[], cols: PropCols[]) => cols.map(c => lineClass(readLine(row, c)));
+  /** A class the seed shuffles (a base-game mod has no Warlock). */
+  const playable = (cls: ClassCode | undefined) => (cls && classSkills.has(cls) ? cls : undefined);
 
   const enabled = (t: Table, r: string[]) => {
     const disabled = col(t, 'disabled');
@@ -207,18 +300,43 @@ export function randomizeItemProperties(
     const code = col(t, 'code');
     const lvl = col(t, 'lvl');
     const cols = propCols(t, UNIQUE_PROP_NAMES);
-    for (const r of t.rows) {
+    for (const [rowIndex, r] of t.rows.entries()) {
       if (!r[code] || !enabled(t, r)) continue;
       const types = typesOf(r[code]);
       const slot = slotOf(types);
       if (!slot) continue;
-      targets.push({ row: r, cols, slot, band: bandOf(Number(r[lvl]) || 0), bow: types.has('miss') && !types.has('thro') });
+      targets.push({
+        row: r, cols, slot, band: bandOf(Number(r[lvl]) || 0), bow: types.has('miss') && !types.has('thro'),
+        cls: playable(baseClassOf(types) ?? onlyClass(rowClasses(r, cols))), table: 'uniqueitems', rowIndex,
+      });
     }
   }
 
   // Set items: their own (blue) lines and their partial set (green) lines both draw from
   // the item's slot. A set's level is its highest piece's level.
   const setLevels = new Map<string, number>();
+  // The class a set is for: the one class named by its bonuses, its pieces' bonuses and its
+  // class-only pieces.
+  const setClasses = new Map<string, (ClassCode | undefined)[]>();
+  const addSetClasses = (set: string, classes: (ClassCode | undefined)[]) =>
+    (setClasses.get(set) ?? setClasses.set(set, []).get(set)!).push(...classes);
+  {
+    const t = tables.sets;
+    const index = col(t, 'index');
+    const cols = [...propCols(t, SET_PARTIAL_NAMES), ...propCols(t, SET_FULL_NAMES)];
+    for (const r of t.rows) if (r[index]) addSetClasses(r[index], rowClasses(r, cols));
+  }
+  {
+    const t = tables.setitems;
+    const item = col(t, 'item');
+    const set = col(t, 'set');
+    const cols = [...propCols(t, SETITEM_PROP_NAMES), ...propCols(t, SETITEM_APROP_NAMES)];
+    for (const r of t.rows) {
+      if (!r[item] || !r[set] || !enabled(t, r)) continue;
+      addSetClasses(r[set], [baseClassOf(typesOf(r[item])), ...rowClasses(r, cols)]);
+    }
+  }
+  const setClass = (set: string) => onlyClass(setClasses.get(set) ?? []);
   {
     const t = tables.setitems;
     const item = col(t, 'item');
@@ -226,7 +344,7 @@ export function randomizeItemProperties(
     const lvl = col(t, 'lvl');
     const own = propCols(t, SETITEM_PROP_NAMES);
     const green = propCols(t, SETITEM_APROP_NAMES);
-    for (const r of t.rows) {
+    for (const [rowIndex, r] of t.rows.entries()) {
       if (!r[item] || !enabled(t, r)) continue;
       const level = Number(r[lvl]) || 0;
       if (r[set]) setLevels.set(r[set], Math.max(setLevels.get(r[set]) ?? 0, level));
@@ -234,8 +352,9 @@ export function randomizeItemProperties(
       const slot = slotOf(types);
       if (!slot) continue;
       const bow = types.has('miss') && !types.has('thro');
-      targets.push({ row: r, cols: own, slot, band: bandOf(level), bow });
-      targets.push({ row: r, cols: green, slot, band: bandOf(level), bow });
+      const cls = playable(baseClassOf(types) ?? onlyClass(rowClasses(r, [...own, ...green])) ?? setClass(r[set]));
+      targets.push({ row: r, cols: own, slot, band: bandOf(level), bow, cls, table: 'setitems', rowIndex });
+      targets.push({ row: r, cols: green, slot, band: bandOf(level), bow, cls, table: 'setitems', rowIndex });
     }
   }
 
@@ -245,9 +364,12 @@ export function randomizeItemProperties(
     const t = tables.sets;
     const index = col(t, 'index');
     const cols = [...propCols(t, SET_PARTIAL_NAMES), ...propCols(t, SET_FULL_NAMES)];
-    for (const r of t.rows) {
+    for (const [rowIndex, r] of t.rows.entries()) {
       if (!r[index] || !setLevels.has(r[index])) continue;
-      targets.push({ row: r, cols, slot: 'setbonus', band: bandOf(setLevels.get(r[index])!), bow: false });
+      targets.push({
+        row: r, cols, slot: 'setbonus', band: bandOf(setLevels.get(r[index])!), bow: false,
+        cls: playable(setClass(r[index])), table: 'sets', rowIndex,
+      });
     }
   }
 
@@ -257,18 +379,25 @@ export function randomizeItemProperties(
     const t = tables.runes;
     const complete = col(t, 'complete');
     const itype1 = col(t, 'itype1');
+    const itypes = range(6).map(i => col(t, `itype${i}`)).filter(c => c !== -1);
     const runeCols = range(6).map(i => col(t, `Rune${i}`)).filter(c => c !== -1);
     const miscCode = col(tables.misc, 'code');
     const miscLevel = col(tables.misc, 'level');
     const runeLevel = new Map(tables.misc.rows.map(r => [r[miscCode], Number(r[miscLevel]) || 0]));
     const cols = propCols(t, RUNEWORD_PROP_NAMES);
-    for (const r of t.rows) {
+    for (const [rowIndex, r] of t.rows.entries()) {
       if (r[complete] !== '1' || !r[itype1]) continue;
       const types = typesOf(r[itype1]);
       const slot = slotOf(types);
       if (!slot) continue;
       const level = Math.max(0, ...runeCols.map(c => runeLevel.get(r[c]) ?? 0));
-      targets.push({ row: r, cols, slot, band: bandOf(level), bow: types.has('miss') && !types.has('thro') });
+      // A class's runeword only if every base it goes in is that class's (Leaf, not Heart of the Oak).
+      const bases = itypes.map(c => r[c]).filter(Boolean).map(ty => baseClassOf(typesOf(ty)));
+      const baseClass = bases.includes(undefined) ? undefined : onlyClass(bases);
+      targets.push({
+        row: r, cols, slot, band: bandOf(level), bow: types.has('miss') && !types.has('thro'),
+        cls: playable(baseClass ?? onlyClass(rowClasses(r, cols))), table: 'runes', rowIndex,
+      });
     }
   }
 
@@ -302,6 +431,30 @@ export function randomizeItemProperties(
 
   const keepChance = level === 1 ? 0.5 : 0;
 
+  /** A random entry of a list, or undefined if it is empty. */
+  const pickOne = <T>(list: T[]): T | undefined => (list.length ? list[rng.randInt(0, list.length - 1)] : undefined);
+  /**
+   * Turn a class bonus into one for `cls`, with the same value range: the class's skills, one
+   * of its trees, or a skill of its shuffled trees (from the row the vanilla skill unlocks in,
+   * while that row has one left). Undefined if the item already has them all.
+   */
+  const forClass = (l: PropLine, cls: ClassCode, taken: Set<string>): PropLine | undefined => {
+    const free = (line: PropLine) => !taken.has(lineKey(line));
+    if (CLASS_CODES.has(l.code)) {
+      const own = { ...l, code: cls, par: '' };
+      return free(own) ? own : undefined;
+    }
+    if (l.code === 'skilltab') {
+      const first = TAB_CLASSES.indexOf(cls) * 3;
+      return pickOne([0, 1, 2].map(i => ({ ...l, par: String(first + i) })).filter(free));
+    }
+    const all = (classSkills.get(cls) ?? []).map(p => ({ level: ROW_TO_LEVEL[p.row], line: { ...l, par: p.skill.skill } }))
+      .filter(s => free(s.line));
+    const reqlevel = skillOf(l.par)?.reqlevel;
+    const sameRow = all.filter(s => s.level === reqlevel);
+    return pickOne(sameRow.length ? sameRow : all)?.line;
+  };
+
   for (const tg of targets) {
     const lines = tg.cols.map(c => readLine(tg.row, c));
     const rerollable = lines.map(l => !!l.code && !isFixed(l.code));
@@ -311,15 +464,36 @@ export function randomizeItemProperties(
     const pool = poolFor(tg.slot, tg.band).filter(e => tg.bow || !e.bowOnly);
     // Decide which lines go first, so the lines an item keeps are known before any draw
     // and a draw never duplicates one of them.
-    const replace = lines.map((l, i) => rerollable[i] && rng.next() >= keepChance);
+    const { cls } = tg;
+    const classLine = lines.map((l, i) => !!cls && rerollable[i] && isClassLine(l.code));
+    const replace = lines.map((l, i) => rerollable[i] && rng.next() >= keepChance && !classLine[i]);
     const taken = new Set<string>();
     const takenCodes = new Set<string>();
     lines.forEach((l, i) => {
-      if (l.code && !replace[i]) {
+      if (l.code && !replace[i] && !classLine[i]) {
         taken.add(lineKey(l));
         takenCodes.add(l.code);
         if (rerollable[i]) report.kept++;
       }
+    });
+
+    const write = (i: number, line: PropLine) => {
+      writeLine(tg.row, tg.cols[i], line);
+      taken.add(lineKey(line));
+      takenCodes.add(line.code);
+      if (cls && line.code === 'skill') {
+        report.classSkills.push({ table: tg.table, row: tg.rowIndex, parCol: tg.cols[i].par, skill: line.par });
+      }
+    };
+
+    // A class item's own class bonuses stay, for its class and the seed's trees.
+    lines.forEach((l, i) => {
+      if (!classLine[i]) return;
+      // A set can name its class twice (a partial and a full bonus): both stay.
+      const own = forClass(l, cls!, taken) ?? (CLASS_CODES.has(l.code) ? { ...l, code: cls!, par: '' } : l);
+      write(i, own);
+      if (own.code === l.code && own.par === l.par) report.kept++;
+      else report.rerolled++;
     });
 
     lines.forEach((_, i) => {
@@ -327,12 +501,11 @@ export function randomizeItemProperties(
       // A few attempts at a line the item does not already have; otherwise leave the
       // vanilla line, which is always valid on this item.
       for (let attempt = 0; attempt < 8 && pool.length; attempt++) {
-        const pick = pool[rng.randInt(0, pool.length - 1)];
-        if (taken.has(lineKey(pick))) continue;
+        const drawn = pool[rng.randInt(0, pool.length - 1)];
+        const pick = cls && isClassLine(drawn.code) ? forClass(drawn, cls, taken) : drawn;
+        if (!pick || taken.has(lineKey(pick))) continue;
         if (ONE_PER_ITEM.has(pick.code) && takenCodes.has(pick.code)) continue;
-        writeLine(tg.row, tg.cols[i], pick);
-        taken.add(lineKey(pick));
-        takenCodes.add(pick.code);
+        write(i, pick);
         report.rerolled++;
         return;
       }
@@ -343,4 +516,16 @@ export function randomizeItemProperties(
   }
 
   return report;
+}
+
+/**
+ * Write the class items' skills back after the skill remap (item-skills-writer.ts), which
+ * position-remaps `skill` lines of class-only bases. The lines name skills, which the game
+ * resolves wherever the shuffle put their row.
+ */
+export function applyClassSkills(
+  tables: Pick<ItemRandoTables, 'uniqueitems' | 'setitems' | 'sets' | 'runes'>,
+  lines: readonly ClassSkillLine[],
+): void {
+  for (const l of lines) tables[l.table].rows[l.row][l.parCol] = l.skill;
 }

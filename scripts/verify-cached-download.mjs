@@ -191,6 +191,14 @@ test('item randomization has its own download key, and challenges ignore it', as
   assert.equal((await plain.GET(new Request('http://localhost/api/download?seed=42&items=0'))).status, 200);
 });
 
+test('challenge 18 plays item stats level 2 whatever the link says', async () => {
+  const route = downloadRoute(key => { assert.ok(key.includes(':items2-v1'), key); return build(42, false); });
+  for (const items of ['', '&items=1', '&items=0']) {
+    const response = await route.GET(new Request(`http://localhost/api/download?seed=42&weekly=1&week=18&weekOverride=18${items}`));
+    assert.equal(response.status, 200);
+  }
+});
+
 test('generation and download agree on the item randomization key', async () => {
   for (const level of [0, 1, 2, 9]) {
     let generatedKey, downloadKey;
