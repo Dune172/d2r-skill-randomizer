@@ -157,7 +157,7 @@ class TestUniversalTrackerRebuildsTheSlot(D2RRTestBase):
 
 
 class TestFillerIsGold(D2RRTestBase):
-    options = {"goal_boss": "baal", "skill_points": 60}
+    options = {"goal_boss": "baal"}
 
     def test_no_training_fragments_and_gold_fills_the_rest(self) -> None:
         names = [item.name for item in self.multiworld.itempool if item.player == self.player]
