@@ -15,6 +15,8 @@ export interface MutationDef {
   emoji: string;
   /** Tooltip text shown on hover */
   description: string;
+  /** One line for the Discord launch post; absent uses the description's first sentence. */
+  announcement?: string;
 }
 
 export const MUTATIONS: Record<number, MutationDef> = {
@@ -110,6 +112,7 @@ export const MUTATIONS: Record<number, MutationDef> = {
     emoji: '🌑',
     description:
       'You gain fewer stat points per level. Monsters drop items more often and at higher quality.',
+    announcement: 'You gain fewer stat points per level, but monsters drop more items, at higher quality.',
   },
   14: {
     id: 'entropy',

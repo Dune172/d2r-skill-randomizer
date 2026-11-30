@@ -2,7 +2,8 @@
  * Mutation challenge Discord announcement — fires at 09:00 LA on each challenge's
  * start date (monthly from October 2026) into
  * the DISCORD_WEEKLY_WEBHOOK_URL channel. Posts the challenge's theme name, the
- * active mutations with one-line descriptions, plus the gold OG card PNG attached.
+ * active mutations with one-line descriptions, any special rules (Open Acts, random
+ * item stats) and the challenge link, plus the gold OG card PNG attached.
  *
  * Persists `lastAnnouncedWeek` to a JSON file next to counter.json so we don't
  * double-post on restart and so a server reboot across the challenge boundary
@@ -17,6 +18,8 @@ import {
   getChallengeAnnouncementTime,
 } from './challenge/week';
 import { getActiveMutations, getWeekName, type MutationDef } from './mutations/registry';
+import { challengeItemRando, challengeOpenActs } from './challenge/rules';
+import { openActsLabel } from './randomizer/open-acts/options';
 import { renderChallengeCardPng } from './og/challengeCard';
 
 const MAX_TIMER_DELAY = 24 * 60 * 60 * 1000;
@@ -55,11 +58,36 @@ function firstSentence(description: string): string {
   return description.slice(0, idx + 1).trim();
 }
 
-function formatMessage(weekNumber: number, weekName: string, mutations: MutationDef[]): string {
+/** The challenge's rules beyond its mutations, one line each. */
+function specialRules(weekNumber: number): string[] {
+  const lines: string[] = [];
+  const openActs = challengeOpenActs(weekNumber);
+  if (openActs.acts.length > 0) {
+    lines.push(
+      `Open Acts — ${openActsLabel(openActs.acts)} start open${openActs.shuffle ? ' and the quest items are shuffled' : ''}. `
+      + 'Play one of the starter characters that come with the mod: double-click “Install starter characters” in its folder.',
+    );
+  }
+  const items = challengeItemRando(weekNumber);
+  if (items > 0) {
+    lines.push(
+      `Random Item Stats — ${items === 1 ? 'About half the stats' : 'The stats'} on uniques, set items, set bonuses and runewords are random. `
+      + 'Class items keep their class, with skills from its shuffled trees.',
+    );
+  }
+  return lines;
+}
+
+/** The launch post's text. The link is in <> so Discord doesn't embed a second card. */
+export function formatMessage(weekNumber: number, weekName: string, mutations: MutationDef[]): string {
+  const rules = specialRules(weekNumber);
   return [
     `**Challenge ${weekNumber} — ${weekName}**`,
     '',
-    ...mutations.map((m) => `${m.name} — ${firstSentence(m.description)}`),
+    ...mutations.map((m) => `${m.name} — ${m.announcement ?? firstSentence(m.description)}`),
+    ...(rules.length > 0 ? ['', ...rules] : []),
+    '',
+    'Play it: <https://d2rrandomizer.com/challenge>',
   ].join('\n');
 }
 
