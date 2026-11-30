@@ -18,6 +18,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.350',
+    date: 'November 2026',
+    tagline: 'Archipelago points match your goal',
+    notes: [
+      'Archipelago: the stat points in the multiworld now match the level your goal is sized for: 175 for Normal Baal (level 36), 310 for Nightmare Baal (level 63) and 490 for Hell Baal (level 99), up from 145, 270 and 370',
+      'Skill points match the same levels by default, with the quest rewards: 39, 70 and 110. Before, every goal had 110. You can still set your own number',
+      'Pooled stat points are now in logic, like skill points: each later act expects a share of them, so enough to get there can always be found first',
+      'Logic expects more points before each later act: by the goal it is 40% of them on Relaxed, 50% on Standard and 60% on Strict (25%, 40% and 55% before)',
+      'Area checks are now off by default, so most checks hold a skill or stat point instead of Gold. Turn them on under More options',
+      'This needs the new apworld (0.8.0) and a new player file. Rooms already running do not change',
+    ],
+  },
+  {
     version: 'v0.349',
     date: 'December 2026',
     // Hidden until the challenge starts, so merging it early does not reveal the lineup.

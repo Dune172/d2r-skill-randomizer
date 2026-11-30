@@ -26,7 +26,7 @@ D2R Randomizer:
   character_class: paladin
   goal_difficulty: normal
   goal_boss: baal
-  skill_points: 110
+  skill_points: match_goal
   starting_skill_points: 1
   xp_multiplier: 3
 ```
@@ -115,7 +115,9 @@ cannot tell, and you type `/difficulty` again each time you change difficulty.
 ### Stat points
 
 By default levelling gives no attribute points either. They arrive like skill points,
-as unspent points to put where you like, five per Stat Points item. Set `stat_points`
+as unspent points to put where you like, five per Stat Points item. The multiworld holds enough for level 36 on a Normal Baal goal,
+63 on Nightmare and 99 on Hell, and fewer for earlier bosses. The logic expects some of
+them before each later act, as with skill points. Set `stat_points`
 to `vanilla` to get five per level as usual instead.
 
 ### Experimental items

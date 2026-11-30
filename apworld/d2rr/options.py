@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from Options import Choice, DeathLink, OptionGroup, PerGameCommonOptions, Range, Toggle
+from Options import Choice, DeathLink, NamedRange, OptionGroup, PerGameCommonOptions, Range, Toggle
 
 
 class CharacterClass(Choice):
@@ -79,21 +79,24 @@ class GoalCheckPercentage(Range):
     default = 60
 
 
-class SkillPoints(Range):
+class SkillPoints(NamedRange):
     """How many skill points Archipelago hands out over the run.
 
     Each one is an unspent point YOU choose where to put. The game builds the skill when
     you spend it, so it works like any skill learned normally. Levelling up and quest
     rewards grant no skill points of their own.
 
-    A character can absorb 30 skills x 20 points = 600. Around 110 matches a normal
-    playthrough; more makes a far stronger character. Includes starting points.
-    Lowered automatically if the chosen goal and checks cannot hold the request.
+    match_goal gives what an unmodded character has by the goal, level-ups and quest
+    rewards together: 39 for Normal Baal (level 36), 70 for Nightmare Baal (level 63), 110
+    for Hell Baal (level 99), and fewer for earlier bosses. A number above that makes a
+    stronger character; one can absorb 30 skills x 20 points = 600. Includes starting
+    points. Lowered automatically if the chosen goal and checks cannot hold the request.
     """
     display_name = "Skill Points"
     range_start = 20
     range_end = 600
-    default = 110
+    special_range_names = {"match_goal": 0}
+    default = 0
 
 
 class StartingSkillPoints(Range):
@@ -108,7 +111,8 @@ class StartingSkillPoints(Range):
 
 
 class LogicDifficulty(Choice):
-    """How many skill points the logic expects you to hold before moving on.
+    """How many skill points, and pooled stat points, the logic expects you to hold before
+    moving on.
 
     Relaxed opens later acts and difficulties with fewer points, strict with more. This
     only changes what generation considers reachable; it does not change the game.
@@ -129,11 +133,12 @@ class IncludeWaypoints(Toggle):
 class IncludeAreas(Toggle):
     """Entering an area for the first time is a check.
 
-    This is the largest group of checks by far. Turning it off makes for a much smaller,
-    quest-driven slot.
+    This is the largest group of checks by far: 126 per difficulty. Off, the other checks
+    are about as many as the skill and stat points to find. On, most of what the extra
+    checks hold is Gold, unless you raise Skill Points.
     """
     display_name = "Area Checks"
-    default = 1
+    default = 0
 
 
 class IncludeLevelMilestones(Toggle):
@@ -174,8 +179,9 @@ class StatPoints(Choice):
     """Where attribute points come from.
 
     pooled: level-ups and quests grant none. Stat Points items, each worth five, are
-    placed in the multiworld instead, one for every level the goal expects you to reach,
-    as far as the locations have room.
+    placed in the multiworld instead: 35 for Normal Baal (level 36), 62 for Nightmare Baal
+    (level 63), 98 for Hell Baal (level 99), and fewer for earlier bosses, as far as the
+    locations have room.
     vanilla: five per level-up, as in the unmodded game.
 
     Pooled points arrive automatically while the companion app is running, as unspent
@@ -276,18 +282,15 @@ OPTION_PRESETS = {
     "Quick Sync (Normal Andariel)": {
         "goal_difficulty": "normal",
         "goal_boss": "andariel",
-        "skill_points": 40,
         "starting_skill_points": 2,
     },
     "An Evening (Normal Baal)": {
         "goal_difficulty": "normal",
         "goal_boss": "baal",
-        "skill_points": 110,
     },
     "Full Playthrough (Hell Baal)": {
         "goal_difficulty": "hell",
         "goal_boss": "baal",
-        "skill_points": 220,
         "logic_difficulty": "strict",
     },
 }

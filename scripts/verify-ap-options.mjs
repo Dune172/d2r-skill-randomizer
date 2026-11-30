@@ -30,6 +30,8 @@ for node in tree.body:
     for stmt in node.body:
         if isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Constant):
             attrs[stmt.targets[0].id] = stmt.value.value
+        elif isinstance(stmt, ast.Assign) and stmt.targets[0].id == "special_range_names":
+            attrs["special_range_names"] = ast.literal_eval(stmt.value)
     classes[node.name] = {"base": node.bases[0].id if node.bases else "", "attrs": attrs}
     if node.name == "D2RROptions":
         order = [(s.target.id, s.annotation.id) for s in node.body if isinstance(s, ast.AnnAssign)]
@@ -45,8 +47,11 @@ for key, cls in order:
         choices = sorted((v, k[len("option_"):]) for k, v in a.items() if k.startswith("option_"))
         names = [name for _, name in choices]
         out.append({"key": key, "type": "choice", "choices": names, "default": dict(choices)[a["default"]]})
-    elif info["base"] == "Range":
-        out.append({"key": key, "type": "range", "min": a["range_start"], "max": a["range_end"], "default": a["default"]})
+    elif info["base"] in ("Range", "NamedRange"):
+        named = a.get("special_range_names", {})
+        default = next((n for n, v in named.items() if v == a["default"]), a["default"])
+        out.append({"key": key, "type": "range", "min": a["range_start"], "max": a["range_end"],
+                    "named": list(named), "default": default})
     else:  # Toggle, DeathLink
         out.append({"key": key, "type": "toggle", "default": bool(a.get("default", 0))})
 print(json.dumps({"options": out, "presets": presets}))
@@ -86,6 +91,9 @@ for (const py of fromPython) {
   }
   if (py.type === 'range' && (mine.min !== py.min || mine.max !== py.max)) {
     problems.push(`${py.key}: range ${py.min}-${py.max} vs ${mine.min}-${mine.max}`);
+  }
+  if (py.type === 'range' && py.named.join() !== (mine.named?.value ?? '')) {
+    problems.push(`${py.key}: named values [${py.named}] vs [${mine.named?.value ?? ''}]`);
   }
   if (mine.default !== py.default) problems.push(`${py.key}: default ${py.default} vs ${mine.default}`);
 }

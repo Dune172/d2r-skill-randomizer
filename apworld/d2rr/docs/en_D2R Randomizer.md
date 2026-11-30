@@ -26,6 +26,9 @@ items, found by you and by everyone else.
   skill per level past its requirement, so a point that arrives early waits until you
   are old enough for the skill you want.
 - **Stat Points**: five attribute points, replacing the five you would get per level.
+  There is one for each level-up to the level the goal is sized for: 36 for Normal Baal,
+  63 for Nightmare Baal, 99 for Hell Baal. Skill points match the same levels, plus the
+  quest rewards, unless you set `skill_points` yourself.
   On by default; with the `stat_points` option set to `vanilla`, levelling grants them
   as usual and these items are not placed.
 - **Gold**: filler, scaled to your level.
@@ -44,7 +47,7 @@ traps are untested. Everything arrives by itself while the companion app is runn
 
 - Completing a quest.
 - Activating a waypoint (not a town's).
-- Entering an area for the first time (not a town).
+- Optionally, entering an area for the first time (not a town). Off by default.
 - Reaching a character level, up to about the level you would have at the goal.
 - Optionally (experimental), killing a named super-unique such as Bishibosh or Pindleskin.
 

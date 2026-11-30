@@ -152,6 +152,23 @@ without leaving town).
   reserved, and the client still counts them for older rooms. The tree for AP seed N is the tree the public spoiler shows for seed N.
 - **Stat points are pooled by default** (since 2026-11-02, apworld 0.5.1). Before, they
   were an experimental option, off by default.
+- **The point pools match the levels a player has** (since apworld 0.8.0). A tester had 20
+  stat points halfway through a run. Both pools now follow `ids.POINT_LEVELS`, the last
+  level at which each act is the best place for experience: 36, 63 and 99 for Baal. Stat
+  Points: one bundle a level-up (35, 62, 98). Skill points, by default (`match_goal`):
+  level-ups plus four quest points a difficulty (39, 70, 110; 110 for every goal before).
+  Level CHECKS keep their own table, `LEVEL_CAPS`: nobody should have to reach 99.
+- **Stat points are in logic** (since apworld 0.8.0), by the same share per act as skill
+  points. Both pools together are about 80% of the default checks, over the 70%
+  progression limit, so bundles past the limit are placed as useful and logic does not
+  count them (`logic_stat_bundles`). `create_item` makes every bundle progression, so a
+  tracker and `start_inventory` count the ones a player holds. `stat_points_in_logic` in
+  slot_data tells a tracker to use this logic; a room made before 0.8.0 lacks it and keeps
+  its own (`OLD_GOAL_SHARE`, no stat gates).
+- **Logic shares are 40%, 50% and 60%** (since apworld 0.8.0; 25%, 40% and 55% before):
+  relaxed, standard and strict, for skill and stat points alike (`GOAL_SHARE`).
+- **Area checks are off by default** (since apworld 0.8.0). With them, most checks held
+  Gold. Without, Baal goals have 90, 176 and 257 checks for 73, 131 and 207 point items.
 - **The one-point-per-level skill cap stays** (2026-11-02). The game allows a hard point
   only while character level >= `reqlevel` + the points already in the skill, so unlocking
   and the cap come from one check. No table column changes it. The check is in D2R.exe,

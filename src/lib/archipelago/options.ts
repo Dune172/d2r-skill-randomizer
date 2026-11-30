@@ -10,7 +10,7 @@
 export const AP_GAME_NAME = 'D2R Randomizer';
 
 /** Versions the page states. Kept beside the options so one check covers both. */
-export const AP_WORLD_VERSION = '0.7.0';
+export const AP_WORLD_VERSION = '0.8.0';
 export const AP_MINIMUM_ARCHIPELAGO = '0.6.7';
 
 interface BaseOption {
@@ -30,7 +30,9 @@ export interface RangeOption extends BaseOption {
   type: 'range';
   min: number;
   max: number;
-  default: number;
+  /** A named value outside the range, and the number offered when it is turned off. */
+  named?: { value: string; label: string; otherwise: number };
+  default: number | string;
 }
 
 export interface ToggleOption extends BaseOption {
@@ -76,8 +78,9 @@ export const AP_OPTIONS: ApOption[] = [
     help: 'With "Find a share of your checks": how many of your own checks finish the slot. Checks still stop at the goal boss.',
   },
   {
-    key: 'skill_points', label: 'Skill points', group: 'Skill Points', type: 'range', min: 20, max: 600, default: 110,
-    help: 'How many skill points the multiworld holds for you. Lowered automatically if your checks cannot hold them.',
+    key: 'skill_points', label: 'Skill points', group: 'Skill Points', type: 'range', min: 20, max: 600,
+    named: { value: 'match_goal', label: 'Match the goal', otherwise: 110 }, default: 'match_goal',
+    help: 'How many skill points the multiworld holds for you. Matching the goal gives what an unmodded character would have: 39 for Normal Baal, 70 for Nightmare, 110 for Hell. Lowered automatically if your checks cannot hold them.',
   },
   {
     key: 'starting_skill_points', label: 'Starting skill points', group: 'Skill Points', type: 'range', min: 0, max: 5, default: 1,
@@ -86,20 +89,20 @@ export const AP_OPTIONS: ApOption[] = [
   {
     key: 'logic_difficulty', label: 'Logic difficulty', group: 'Skill Points', type: 'choice',
     choices: choice(['relaxed', 'standard', 'strict']), default: 'standard',
-    help: 'How many points the logic expects you to hold before each later act.',
+    help: 'How many skill points, and pooled stat points, the logic expects you to hold before each later act.',
   },
   {
     key: 'stat_points', label: 'Stat points', group: 'Skill Points', type: 'choice',
     choices: choice(['vanilla', 'pooled']), default: 'pooled',
-    help: 'Pooled: level-ups grant no attribute points; they are items in the multiworld instead, and arrive automatically while the app is running. Vanilla: five per level, as usual.',
+    help: 'Pooled: level-ups grant no attribute points; they are items in the multiworld instead (175 points for Normal Baal, 310 for Nightmare, 490 for Hell), and arrive automatically while the app is running. Vanilla: five per level, as usual.',
   },
   {
     key: 'include_waypoints', label: 'Waypoint checks', group: 'Checks', type: 'toggle', default: true,
     help: 'Activating a waypoint is a check.',
   },
   {
-    key: 'include_areas', label: 'Area checks', group: 'Checks', type: 'toggle', default: true,
-    help: 'Entering an area for the first time is a check. The largest group by far.',
+    key: 'include_areas', label: 'Area checks', group: 'Checks', type: 'toggle', default: false,
+    help: 'Entering an area for the first time is a check. The largest group by far, and most of what it adds is Gold.',
   },
   {
     key: 'include_level_milestones', label: 'Level checks', group: 'Checks', type: 'toggle', default: true,
@@ -179,15 +182,15 @@ export function yamlValue(option: ApOption, value: string | number | boolean): s
 export const AP_PRESETS: { name: string; values: ApOptionValues }[] = [
   {
     name: 'Quick Sync (Normal Andariel)',
-    values: { goal_difficulty: 'normal', goal_boss: 'andariel', skill_points: 40, starting_skill_points: 2 },
+    values: { goal_difficulty: 'normal', goal_boss: 'andariel', starting_skill_points: 2 },
   },
   {
     name: 'An Evening (Normal Baal)',
-    values: { goal_difficulty: 'normal', goal_boss: 'baal', skill_points: 110 },
+    values: { goal_difficulty: 'normal', goal_boss: 'baal' },
   },
   {
     name: 'Full Playthrough (Hell Baal)',
-    values: { goal_difficulty: 'hell', goal_boss: 'baal', skill_points: 220, logic_difficulty: 'strict' },
+    values: { goal_difficulty: 'hell', goal_boss: 'baal', logic_difficulty: 'strict' },
   },
 ];
 

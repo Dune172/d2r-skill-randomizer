@@ -1,8 +1,8 @@
 """Access rules.
 
-Two things gate progress. Skill points: logic expects a growing share of the pool before
-each later act, because a character with no skills cannot be expected to clear it. And,
-when the slot uses them, Horadric Keys: the game itself refuses to open
+Two things gate progress. Skill and stat points: logic expects a growing share of each
+pool before each later act, because a character without them cannot be expected to clear
+it. And, when the slot uses them, Horadric Keys: the game itself refuses to open
 Duriel's and Mephisto's lairs until the Cube will assemble the staff and the flail.
 
 Training Fragments are filler: logic never counts their bonus points.
@@ -18,24 +18,45 @@ if TYPE_CHECKING:
     from . import D2RRWorld
 
 
-# The share of the skill point pool logic expects a character to hold on reaching the
+# The share of each point pool logic expects a character to hold on reaching the
 # goal boss. Requirements rise evenly, act by act, from nothing in Act I to this.
 #
 # Kept well under the whole pool, so the acts before a gate always hold more points than
 # the gate asks for and the fill is never squeezed.
 GOAL_SHARE = {
-    0: 0.25,   # relaxed
-    1: 0.40,   # standard
-    2: 0.55,   # strict
+    0: 0.40,   # relaxed
+    1: 0.50,   # standard
+    2: 0.60,   # strict
 }
+
+# What rooms made before 0.8.0 used, so a tracker can rebuild their logic.
+OLD_GOAL_SHARE = {0: 0.25, 1: 0.40, 2: 0.55}
 
 
 def skill_points_needed(world: "D2RRWorld", difficulty: int, act: int) -> int:
-    """Points logic expects before entering this act of this difficulty."""
+    """Skill points logic expects before entering this act of this difficulty."""
+    return _share_by(world, difficulty, act, world.pool["skill_points"])
+
+
+def stat_bundles_needed(world: "D2RRWorld", difficulty: int, act: int) -> int:
+    """Stat Points items logic expects before entering this act of this difficulty.
+
+    A share of the whole pool, unless the density limit left fewer than 70% of the bundles
+    as progression. Then the pool counts as that much smaller, so every gate still asks for
+    well under what logic can see.
+    """
+    if not world.stat_logic:
+        return 0
+    pool = min(world.pool["stat_bundles"], world.pool["logic_stat_bundles"] * 10 // 7)
+    return _share_by(world, difficulty, act, pool)
+
+
+def _share_by(world: "D2RRWorld", difficulty: int, act: int, pool: int) -> int:
     stage = difficulty * ids.ACTS + act
     stages = world.goal_difficulty * ids.ACTS + world.goal_act + 1
-    share = GOAL_SHARE[world.options.logic_difficulty.value]
-    return int(share * world.pool["skill_points"] * stage / stages)
+    shares = GOAL_SHARE if world.stat_logic else OLD_GOAL_SHARE
+    share = shares[world.options.logic_difficulty.value]
+    return int(share * pool * stage / stages)
 
 
 def boss_event_name(act: int, difficulty: int) -> str:
@@ -51,14 +72,16 @@ def boss_event_name(act: int, difficulty: int) -> str:
 
 def can_enter_act(world: "D2RRWorld", difficulty: int, act: int) -> Callable[[CollectionState], bool]:
     """Rule on the entrance into an act."""
-    need = skill_points_needed(world, difficulty, act)
+    skills = skill_points_needed(world, difficulty, act)
+    stats = stat_bundles_needed(world, difficulty, act)
     previous_baal = boss_event_name(ids.BAAL_ACT, difficulty - 1) if difficulty > 0 and act == 0 else None
     player = world.player
 
     def rule(state: CollectionState) -> bool:
         if previous_baal is not None and not state.has(previous_baal, player):
             return False
-        return state.has(ids.SKILL_POINT_ITEM, player, need)
+        return (state.has(ids.SKILL_POINT_ITEM, player, skills)
+                and state.has(ids.STAT_POINTS_ITEM, player, stats))
 
     return rule
 

@@ -145,6 +145,33 @@ def level_cap(goal_difficulty: int, goal_act: int = BAAL_ACT) -> int:
     return LEVEL_CAPS[goal_difficulty][goal_act]
 
 
+# The character level the point pools are sized for, on finishing each act: the last level
+# at which that act is the best place to gain experience. Separate from LEVEL_CAPS, which
+# decides the level CHECKS: a Hell goal pays out points for level 99, and asks nobody to
+# reach it.
+POINT_LEVELS: list[list[int]] = [
+    [11, 18, 23, 31, 36],
+    [43, 48, 52, 62, 63],
+    [73, 80, 83, 94, 99],
+]
+
+# Skill points the quests of a difficulty grant by the end of each act, in the unmodded
+# game: Den of Evil 1, Radament 1, Izual 2.
+QUEST_SKILL_POINTS: list[int] = [1, 2, 2, 4, 4]
+
+
+def goal_skill_points(goal_difficulty: int, goal_act: int = BAAL_ACT) -> int:
+    """Skill points an unmodded character has at the goal's level: one for each level-up,
+    and the quest rewards of the acts it finished."""
+    quests = goal_difficulty * QUEST_SKILL_POINTS[-1] + QUEST_SKILL_POINTS[goal_act]
+    return POINT_LEVELS[goal_difficulty][goal_act] - 1 + quests
+
+
+def goal_stat_bundles(goal_difficulty: int, goal_act: int = BAAL_ACT) -> int:
+    """Stat Points items for a goal: one for each level-up to the goal's level."""
+    return POINT_LEVELS[goal_difficulty][goal_act] - 1
+
+
 def acts_in(difficulty: int, goal_difficulty: int, goal_act: int = BAAL_ACT) -> int:
     """How many acts of a difficulty carry checks: all five below the goal's difficulty,
     up to and including the goal's act on it, none above."""
@@ -481,7 +508,8 @@ def resolve_pool(locations: int, *, skill_points: int, starting_skill_points: in
       keys           whatever the goal needs; never trimmed
       skill points   as requested, capped by what a character can spend and by the
                      progression density limit, never below one
-      stat points    as many bundles as still fit
+      stat points    as many bundles as still fit; of those, as many as the density limit
+                     allows are progression (logic_stat_bundles), the rest useful
       filler         everything left over: a share of traps, and the rest Gold
 
     Starting skill points are part of the skill point total but are handed out at the
@@ -495,6 +523,7 @@ def resolve_pool(locations: int, *, skill_points: int, starting_skill_points: in
 
     free = locations - keys - placed
     stats = min(stat_bundles, free)
+    logic_stats = min(stats, max(0, int(locations * PROGRESSION_DENSITY_CAP) - keys - placed))
     filler = free - stats
     traps = filler * trap_percentage // 100
     rest = filler - traps
@@ -505,6 +534,7 @@ def resolve_pool(locations: int, *, skill_points: int, starting_skill_points: in
         "starting_skill_points": starting,
         "placed_skill_points": placed,
         "stat_bundles": stats,
+        "logic_stat_bundles": logic_stats,
         "traps": traps,
         "gold": gold,
         "fragments": 0,  # reserved, never placed (see TRAINING_FRAGMENT_ITEM)

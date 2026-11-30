@@ -50,6 +50,7 @@ function Control({ option, value, onChange }: {
 }) {
   const id = `ap-${option.key}`;
   const random = value === AP_RANDOM && canRandomize(option);
+  const isNamed = option.type === 'range' && option.named?.value === value;
   if (option.type === 'toggle') {
     return (
       <label htmlFor={id} className="flex items-start gap-3 cursor-pointer">
@@ -77,8 +78,20 @@ function Control({ option, value, onChange }: {
         <div className="flex items-center gap-3">
           {random ? (
             <div className={`${field} text-[#a89060]`}>Random, {option.min}–{option.max}</div>
+          ) : isNamed ? (
+            <div className={`${field} text-[#a89060]`}>{option.named?.label}</div>
           ) : (
             <RangeInput id={id} min={option.min} max={option.max} value={Number(value)} onChange={onChange} />
+          )}
+          {option.named && (
+            <label className="flex shrink-0 items-center gap-1.5 text-xs text-[#a89060] cursor-pointer">
+              <input
+                type="checkbox" checked={isNamed} aria-label={`${option.named.label}: ${option.label.toLowerCase()}`}
+                onChange={e => option.named && onChange(e.target.checked ? option.named.value : option.named.otherwise)}
+                className="h-3.5 w-3.5 accent-[#c8942a]"
+              />
+              {option.named.label}
+            </label>
           )}
           <label className="flex shrink-0 items-center gap-1.5 text-xs text-[#a89060] cursor-pointer">
             <input
@@ -163,7 +176,7 @@ export default function PlayerFile() {
             {AP_PRESETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
           </select>
           <p className="mt-1 text-xs text-[#a89060]">
-            Sets the goal and the skill points for a game of that length. You can change anything afterwards.
+            Sets the goal for a game of that length; the points follow the goal. You can change anything afterwards.
           </p>
         </div>
         <div className="sm:col-span-2">

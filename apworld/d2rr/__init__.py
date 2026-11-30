@@ -27,7 +27,7 @@ SLOT_CONTRACT_VERSION = 6
 
 # Many identical progression items: keep them off priority locations and out of
 # progression balancing, where one more copy of a point does nothing useful.
-SKILL_POINT_CLASSIFICATION = getattr(
+POINT_CLASSIFICATION = getattr(
     ItemClassification, "progression_deprioritized_skip_balancing",
     ItemClassification.progression_skip_balancing,
 )
@@ -117,7 +117,8 @@ class D2RRWorld(World):
         self.goal_difficulty = 0
         self.goal_act = ids.BAAL_ACT
         # Counts for every kind of item, fitted to the locations that exist.
-        self.pool: dict[str, int] = {"skill_points": 110}
+        self.pool: dict[str, int] = {"skill_points": 110, "stat_bundles": 0, "logic_stat_bundles": 0}
+        self.stat_logic = True
 
     def generate_early(self) -> None:
         tracked = getattr(self.multiworld, "re_gen_passthrough", {}).get(self.game)
@@ -136,17 +137,20 @@ class D2RRWorld(World):
         # multiworld, and the client asks d2rrandomizer.com for exactly this mod.
         self.d2rr_seed = tracked["d2rr_seed"] if tracked else self.random.randint(1, 2_000_000_000)
 
+        # 0 is match_goal: what an unmodded character has at the goal's level.
+        # A room made before 0.8.0 had smaller shares and no stat points in its logic, and a
+        # tracker must rebuild it that way.
+        self.stat_logic = bool(tracked.get("stat_points_in_logic", False)) if tracked else True
+        asked = self.options.skill_points.value or ids.goal_skill_points(self.goal_difficulty, self.goal_act)
         pooled_stats = self.options.stat_points.value == self.options.stat_points.option_pooled
         self.pool = ids.resolve_pool(
             len(self._active_location_names()),
-            skill_points=self.options.skill_points.value,
+            skill_points=asked,
             starting_skill_points=self.options.starting_skill_points.value,
             keys=ids.keys_in_pool(bool(self.options.key_items), self.goal_difficulty, self.goal_act),
-            # One bundle for each level-up the goal expects.
-            stat_bundles=ids.level_cap(self.goal_difficulty, self.goal_act) - 1 if pooled_stats else 0,
+            stat_bundles=ids.goal_stat_bundles(self.goal_difficulty, self.goal_act) if pooled_stats else 0,
             trap_percentage=self.options.trap_percentage.value,
         )
-        asked = self.options.skill_points.value
         if self.pool["skill_points"] < asked and not tracked:
             logging.warning(
                 "D2R Randomizer: %s asked for %d skill points, but only %d fit in this slot's "
@@ -296,14 +300,12 @@ class D2RRWorld(World):
     # -------------------------------------------------------------------- items
 
     def create_item(self, name: str) -> D2RRItem:
-        if name == ids.SKILL_POINT_ITEM:
-            classification = SKILL_POINT_CLASSIFICATION
+        if name in (ids.SKILL_POINT_ITEM, ids.STAT_POINTS_ITEM):
+            classification = POINT_CLASSIFICATION
         elif name == ids.HORADRIC_KEY_ITEM:
             classification = ItemClassification.progression
         elif name in ids.TRAP_ITEMS:
             classification = ItemClassification.trap
-        elif name == ids.STAT_POINTS_ITEM:
-            classification = ItemClassification.useful
         else:
             # Gold, and the reserved names (Training Fragments, runes), which are never placed.
             classification = ItemClassification.filler
@@ -325,7 +327,12 @@ class D2RRWorld(World):
             + [ids.GOLD_ITEM] * pool["gold"]
             + [ids.TRAINING_FRAGMENT_ITEM] * pool["fragments"]
         )
-        self.multiworld.itempool += [self.create_item(name) for name in names]
+        items = [self.create_item(name) for name in names]
+        # Bundles beyond what the progression density limit allows do not count in logic.
+        spare = pool["stat_bundles"] - pool["logic_stat_bundles"]
+        for item in [item for item in items if item.name == ids.STAT_POINTS_ITEM][:spare]:
+            item.classification = ItemClassification.useful
+        self.multiworld.itempool += items
 
     def set_rules(self) -> None:
         rules.set_completion(self)
@@ -355,6 +362,8 @@ class D2RRWorld(World):
             "starting_skill_points": self.pool["starting_skill_points"],
             "fragments_per_point": ids.FRAGMENTS_PER_POINT,
             "stat_points_pooled": self.pool["stat_bundles"] > 0,
+            # For Universal Tracker, like logic_difficulty.
+            "stat_points_in_logic": self.stat_logic,
             "stat_points_per_item": ids.STAT_POINTS_PER_ITEM,
             "horadric_keys": self.pool["keys"],
             "death_link": bool(self.options.death_link),

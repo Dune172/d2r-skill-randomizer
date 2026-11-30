@@ -42,8 +42,8 @@ const title = s => s[0].toUpperCase() + s.slice(1);
 
 const DEFAULTS = {
   character_class: 'paladin', goal_difficulty: 'normal', goal_boss: 'baal', goal_type: 'boss', goal_check_percentage: 60,
-  skill_points: 110, starting_skill_points: 1, logic_difficulty: 'standard',
-  include_waypoints: true, include_areas: true, include_level_milestones: true,
+  skill_points: 'match_goal', starting_skill_points: 1, logic_difficulty: 'standard',
+  include_waypoints: true, include_areas: false, include_level_milestones: true,
   key_items: false, stat_points: 'pooled', trap_percentage: 0,
   xp_multiplier: 3, monster_shuffle: true, death_link: false, include_super_uniques: false,
 };
@@ -68,6 +68,7 @@ function cases() {
       out.push({ name: `goal-${difficulty}-${boss}-all`, goal_difficulty: difficulty, goal_boss: boss, ...EVERYTHING });
     }
   }
+  for (const difficulty of DIFFICULTIES) out.push({ name: `pools-${difficulty}`, goal_difficulty: difficulty });
   for (const boss of BOSSES) {
     for (const points of [20, 600]) {
       out.push({ name: `quests-${boss}-${points}`, goal_boss: boss, skill_points: points, logic_difficulty: 'strict', ...QUESTS_ONLY });
@@ -95,6 +96,10 @@ function cases() {
   out.push({ name: 'kills-normal-andariel', include_super_uniques: true, goal_boss: 'andariel' });
   out.push({ name: 'kills-hell-all', include_super_uniques: true, goal_difficulty: 'hell', skill_points: 600, ...EVERYTHING });
   out.push({ name: 'kills-quests-only', include_super_uniques: true, goal_boss: 'diablo', ...QUESTS_ONLY });
+  // The defaults before 0.8.0, which players' older files still ask for.
+  for (const difficulty of DIFFICULTIES) {
+    out.push({ name: `areas-110-${difficulty}`, goal_difficulty: difficulty, include_areas: true, skill_points: 110 });
+  }
   out.push({ name: 'keys-only', key_items: true });
   out.push({ name: 'stats-vanilla', stat_points: 'vanilla' });
   out.push({ name: 'traps-100', trap_percentage: 100 });
@@ -221,11 +226,29 @@ function audit(c, slot, spoiler, multi) {
     if (before < needKeys) problems.push(`the playthrough reaches the goal holding ${before} of ${needKeys} keys`);
   }
   const has = pattern => forMe.some(p => pattern.test(p.item));
+  // A default slot holds the whole of both pools (a Baal goal: levels 36, 63 and 99).
+  if (c.name?.startsWith('pools-')) {
+    const level = [36, 63, 99][goalDifficulty];
+    const points = level - 1 + 4 * (goalDifficulty + 1) - c.starting_skill_points;
+    if (count('Progressive Skill Point') !== points) problems.push(`${count('Progressive Skill Point')} skill points placed, expected ${points}`);
+    // Act V's gate on standard logic is in the playthrough (rules.stat_bundles_needed).
+    const stages = 5 * (goalDifficulty + 1);
+    const checks = mine.filter(p => !/ Defeated /.test(p.location)).length;
+    const inLogic = Math.min(level - 1, Math.floor(checks * 0.7) - points);
+    const pool = Math.min(level - 1, Math.floor(inLogic * 10 / 7));
+    const gate = Math.floor(0.5 * pool * (stages - 1) / stages);
+    const held = order.filter(p => p.item === 'Stat Points').length;
+    if (held < gate) problems.push(`the playthrough holds ${held} Stat Points items, logic expects ${gate}`);
+    if (count('Stat Points') !== level - 1) problems.push(`${count('Stat Points')} Stat Points items, expected ${level - 1}`);
+  }
   // On the smallest slots there may be no room left for optional items at all.
   const roomy = mine.length >= 60;
   if (roomy && (c.stat_points === 'pooled') !== has(/^Stat Points$/)) problems.push('stat point items do not match the option');
   if (has(/ Rune$/)) problems.push('a rune was placed (rune ids are reserved, never placed)');
-  if (roomy && (c.trap_percentage > 0) !== has(/ Trap$/)) problems.push('trap items do not match the option');
+  // Traps are a share of the filler, rounded down, so a slot with little filler may hold none.
+  const traps = forMe.filter(p => / Trap$/.test(p.item)).length;
+  const wantTraps = Math.floor((traps + count('Gold')) * c.trap_percentage / 100);
+  if (traps !== wantTraps) problems.push(`${traps} traps placed, expected ${wantTraps}`);
   if (!has(/^Progressive Skill Point$/) && c.starting_skill_points === 0) problems.push('no skill point is placed');
 
   return { problems, locations: mine.length, spheres: spheres.length };
