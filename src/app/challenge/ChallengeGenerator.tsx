@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import ProgressIndicator from '@/components/ProgressIndicator';
 import { generateMod } from '@/lib/generate-mod';
-import { challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { challengeItemRando, challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
 import { openActsLabel } from '@/lib/randomizer/open-acts/options';
 import { getActiveMutations } from '@/lib/mutations/registry';
 
@@ -106,6 +106,12 @@ export function ChallengeGenerator({
       {challengeRandomizesMonsters(challengeWeek) && (
         <p className="text-center text-xs text-[#c8a870]">
           Monster randomization is enabled for this challenge, with stats balanced for each area.
+        </p>
+      )}
+      {challengeItemRando(challengeWeek) > 0 && (
+        <p className="text-center text-xs text-[#c8a870]">
+          Stats on unique items, set items, set bonuses and runewords are random. Class items keep their class, with skills from
+          its shuffled trees.
         </p>
       )}
       {openActs.acts.length > 0 && (

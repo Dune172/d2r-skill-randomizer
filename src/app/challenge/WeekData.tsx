@@ -6,7 +6,8 @@ import { getActiveMutations, getWeekName, type MutationDef } from '@/lib/mutatio
 import { InstallInstructions } from '@/app/components/InstallInstructions';
 import { getCurrentWeekNumber, getWeekStart, getWeekEnd, getWeekSeed, formatWeekDate } from '@/lib/challenge/week';
 import { ChallengeGenerator } from './ChallengeGenerator';
-import { challengeOpenActs } from '@/lib/challenge/rules';
+import { challengeItemRando, challengeOpenActs } from '@/lib/challenge/rules';
+import { ITEM_RANDO_LABELS } from '@/lib/item-rando';
 import { openActsLabel } from '@/lib/randomizer/open-acts/options';
 import { Leaderboard } from '@/app/components/Leaderboard';
 import { SubmitRunForm } from '@/app/components/SubmitRunForm';
@@ -177,6 +178,9 @@ export function WeekCard({ weekNumber: forcedWeek }: { weekNumber?: number } = {
           <SettingItem label="Starting Items" value={forgottenArts ? 'Fire Bolt scroll + Cube' : 'Lvl 18 Teleport Staff · Corpsefire'} />
           <SettingItem label="Merc Auras" value="Enabled" />
           <SettingItem label="Skills" value={forgottenArts ? 'Scrolls, books and equipment' : 'Standard prerequisites'} />
+          {challengeItemRando(weekNumber) > 0 && (
+            <SettingItem label="Item Stats" value={`${ITEM_RANDO_LABELS[challengeItemRando(weekNumber)]} · uniques, sets, runewords`} />
+          )}
           {openActs.acts.length > 0 && (
             <SettingItem
               label="Open Acts"

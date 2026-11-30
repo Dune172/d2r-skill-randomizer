@@ -5,7 +5,7 @@ import { BuildRequestError, resolveClassBuild } from '@/lib/builder/class-build-
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
 import { getActiveMutations } from '@/lib/mutations/registry';
 import { getCurrentWeekNumber } from '@/lib/challenge/week';
-import { challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { challengeItemRando, challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
 import { DEFAULT_OPEN_ACTS, openActsCacheSegment, openActsFromParams } from '@/lib/randomizer/open-acts/options';
 import { mutationCacheSegment, parseMutationParam } from '@/lib/mutations/custom';
 import { parseSkillPoints, skillPointsCacheSegment } from '@/lib/skill-points';
@@ -100,8 +100,8 @@ export async function GET(request: NextRequest) {
     const extras = weeklyParam || forgottenArts ? DEFAULT_MOD_EXTRAS : modExtrasFromParams(name => searchParams.get(name));
     // Same guard as /api/randomize: challenges are always Reign of the Warlock.
     const baseGame = weeklyParam || forgottenArts ? false : baseGameFromParams(name => searchParams.get(name));
-    // Same guard as /api/randomize: challenges keep vanilla items.
-    const itemRando = weeklyParam || forgottenArts ? 0 : parseItemRando(searchParams.get('items'));
+    // Same guard as /api/randomize: a challenge plays its own item stats setting.
+    const itemRando = weeklyParam ? challengeItemRando(weeklyKey) : forgottenArts ? 0 : parseItemRando(searchParams.get('items'));
     const cacheKey = withBuildSegment(
       makeCacheKey(seed, playersCount, teleportStaffLevel, playersActs, hirelingAura, dropSourceParam, disableChat, horadricCube, enablePrereqs, xpMultiplier, xpActs, xpDifficulties, weeklyKey, teleportStaffSpeed, false, raceMode, enemyShuffle, forgottenArts)
         + openActsCacheSegment(openActs) + mutationCacheSegment(customMutations) + skillPointsCacheSegment(skillPoints)

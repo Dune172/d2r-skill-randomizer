@@ -77,4 +77,7 @@
 // vo.json with the NPC subtitles that named vanilla spots pointing at the shuffled acts and
 // Cain's Act I-III gossip naming the items you need in each act (hints on); the Den of
 // Evil quest-log line, which carried that summary, is vanilla again.
-export const PIPELINE_VERSION = 73;
+// v74: item randomization keeps class items (class bases, class sets and runewords, staves,
+// wands, scepters) on their class, with skills from the seed's trees; challenge 18 plays
+// with item randomization at level 2. Mods with vanilla items are unchanged.
+export const PIPELINE_VERSION = 74;

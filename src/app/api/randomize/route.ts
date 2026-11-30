@@ -6,7 +6,7 @@ import { generateMod } from '@/lib/randomizer/generate-mod';
 import { BuildRequestError, buildUsesWarlock, resolveClassBuild } from '@/lib/builder/class-build-server';
 import { baseGameCacheSegment, baseGameConflict, baseGameFeatureKeys, baseGameModName, normalizeBaseGame } from '@/lib/base-game';
 import { getCurrentWeekNumber } from '@/lib/challenge/week';
-import { challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
+import { challengeItemRando, challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
 import { getZipCacheStats, hasCached, setCached, makeCacheKey, withBuildSegment } from '@/lib/zip-cache';
 import { incrementCount } from '@/lib/counter';
 import { enqueueGeneration, getQueueDepth } from '@/lib/generation-queue';
@@ -100,9 +100,9 @@ export async function POST(request: NextRequest) {
     // Partial shuffle is a Generate page option: challenges keep the full shuffle, and a
     // Class Builder build randomizes the other seven classes fully. Mirrored in /api/download.
     const shuffleAmount = classBuild || weeklyEnabled || forgottenArts ? 100 : normalizeShuffleAmount(body.shuffleAmount);
-    // Item randomization: Generate page and Class Builder only, so every challenge run keeps
-    // vanilla items. Mirrored in /api/download so the cache keys agree.
-    const itemRando = weeklyEnabled || forgottenArts ? 0 : normalizeItemRando(body.itemRando);
+    // Item randomization: a challenge plays its own setting (challengeItemRando), whatever is
+    // sent. Mirrored in /api/download so the cache keys agree.
+    const itemRando = weeklyEnabled ? challengeItemRando(weekNumber) : forgottenArts ? 0 : normalizeItemRando(body.itemRando);
     // Seasonal decorations and open class items: Generate page and Class Builder only, so
     // every challenge zip stays the same for every player. Mirrored in /api/download.
     const extras = weeklyEnabled || forgottenArts ? DEFAULT_MOD_EXTRAS : normalizeModExtras(body);
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
       ...(shuffleAmount < 100 ? [`shuffle:${shuffleAmount}`] : []),
       ...modExtrasFeatureKeys(extras),
       ...baseGameFeatureKeys(baseGame),
-      ...itemRandoFeatureKeys(itemRando),
+      ...(weeklyEnabled ? [] : itemRandoFeatureKeys(itemRando)), // counts players' picks
     ];
     if (!classBuild && !seedInput && seedInput !== 0) {
       return NextResponse.json({ error: 'Seed is required' }, { status: 400 });

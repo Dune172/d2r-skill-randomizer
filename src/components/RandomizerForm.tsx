@@ -648,7 +648,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
             <div className="mt-3 flex items-center gap-2.5">
               <label htmlFor="itemRando" className="text-sm text-[#c8a870] whitespace-nowrap flex items-center">
                 Item stats
-                <Tip text="Rerolls the stats on unique items, set items, set bonuses and runewords. New stats come from vanilla items of the same kind and level, so a level-20 ring gets level-20 ring stats. Partly random rerolls about half of each item's stats. Sockets, ethereal and similar traits stay. Skill bonuses follow your shuffled skills." />
+                <Tip text="Rerolls the stats on unique items, set items, set bonuses and runewords. New stats come from vanilla items of the same kind and level, so a level-20 ring gets level-20 ring stats. Partly random rerolls about half of each item's stats. Sockets, ethereal and similar traits stay. Class items (orbs, staves, pelts, class sets and so on) keep their class: their skill bonuses are for that class and its shuffled trees." />
               </label>
               <div className="relative">
                 <select

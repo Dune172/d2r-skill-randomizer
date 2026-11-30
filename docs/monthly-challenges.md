@@ -29,6 +29,9 @@ December 1–31, 2026 is **Challenge 18: Krampusnacht**, seed **24066**
   Enchanted (frost nova on death); every monster's cold damage pierces 10 cold
   resistance. See [krampus.md](krampus.md).
 
+It is also played with Open Acts (`challengeOpenActs`) and fully random item stats
+(`challengeItemRando` in `src/lib/challenge/rules.ts`).
+
 Like October's override, December's doesn't replace the rotation slot it would have
 used (slot 17, The Long Rot); January carries on with slot 18.
 

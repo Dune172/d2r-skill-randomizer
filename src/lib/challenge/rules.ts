@@ -1,5 +1,6 @@
 // This file reaches the client bundle via ChallengeGenerator: keep its imports pure.
 import type { MonsterSelection } from '@/lib/randomizer/enemy-randomizer';
+import type { ItemRandoLevel } from '@/lib/item-rando';
 import { DEFAULT_OPEN_ACTS, normalizeOpenActs, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
 
 /**
@@ -15,6 +16,19 @@ const CHALLENGE_OPEN_ACTS: Record<number, OpenActsSettings> = {
 /** The Open Acts settings a challenge is played with (DEFAULT_OPEN_ACTS = off). */
 export function challengeOpenActs(weekNumber: number): OpenActsSettings {
   return CHALLENGE_OPEN_ACTS[weekNumber] ?? DEFAULT_OPEN_ACTS;
+}
+
+/**
+ * Challenges played with random item stats: Krampusnacht (18) rerolls every stat on uniques,
+ * set items, set bonuses and runewords. Every other challenge keeps vanilla items.
+ */
+const CHALLENGE_ITEM_RANDO: Record<number, ItemRandoLevel> = {
+  18: 2,
+};
+
+/** The item stats setting a challenge is played with (0 = vanilla items). */
+export function challengeItemRando(weekNumber: number): ItemRandoLevel {
+  return CHALLENGE_ITEM_RANDO[weekNumber] ?? 0;
 }
 
 // Fixed rollout boundary: never derive this from today's date or rotation slot.
