@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ApLocation, ApNames, activeLocations } from '@/lib/archipelago/checks';
-import { AP_OPTIONS, AP_RANDOM, ApOptionValues, WHOLE_DIFFICULTY_GOALS } from '@/lib/archipelago/options';
+import { AP_OPTIONS, AP_RANDOM, ApOptionValue, ApOptionValues, WHOLE_DIFFICULTY_GOALS } from '@/lib/archipelago/options';
 
 const ACT_NAMES = ['Act I', 'Act II', 'Act III', 'Act IV', 'Act V'];
 const KIND_NAMES: Record<ApLocation[2], string> = {
@@ -10,7 +10,7 @@ const KIND_NAMES: Record<ApLocation[2], string> = {
 };
 
 /** The index of a choice option's value, or -1 when it is left to chance. */
-function choiceIndex(key: string, value: string | number | boolean | undefined): number {
+function choiceIndex(key: string, value: ApOptionValue | undefined): number {
   const option = AP_OPTIONS.find(o => o.key === key);
   if (!option || option.type !== 'choice' || value === AP_RANDOM) return -1;
   return option.choices.findIndex(c => c.value === value);

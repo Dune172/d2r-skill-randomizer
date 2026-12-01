@@ -220,7 +220,7 @@ write; record which happens so the docs can say so.
    `-base-url` points the mod download at the dev server. `-launch` installs the room's
    mod and starts D2R.
 3. Load the character the app made (Open Acts, the default) and play to the goal. Do one
-   run with `open_acts: false` as well, on a new character of the room's class. Watch
+   run with `open_acts: none` as well, on a new character of the room's class. Watch
    that:
    - points arrive and match the client's log, and skills bought with them work;
    - points sent after you spend your last one arrive too;

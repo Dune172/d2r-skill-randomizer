@@ -308,7 +308,7 @@ func (a *app) placeStarterSave(root string, m *manifest.Manifest) {
 		logf("could not put your character in place: %v", err)
 		return
 	}
-	logf("made your character %s: load it in Offline mode (Acts II and III are open)",
+	logf("made your character %s: load it in Offline mode (it starts with acts open)",
 		strings.TrimSuffix(filepath.Base(src), ".d2s"))
 }
 

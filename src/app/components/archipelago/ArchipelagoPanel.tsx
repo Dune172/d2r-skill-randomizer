@@ -137,7 +137,7 @@ export default function ArchipelagoPanel() {
             <MiniStep n={3}>
               The app downloads your game&apos;s mod, installs it, makes your character and starts Diablo II.
               Choose <span className="text-[#c8942a]">Offline</span> and load the character it made, with Acts II
-              and III already open. (With Open Acts off, create a <span className="text-[#c8942a]">new
+              and III already open by default. (With no acts open, create a <span className="text-[#c8942a]">new
               character</span> of your class instead.)
             </MiniStep>
             <MiniStep n={4}>

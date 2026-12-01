@@ -10,7 +10,13 @@ It is an offline, single-player mod. It cannot be used on Battle.net.
 
 With Open Acts (on by default), Acts II and III are open from the start: the companion app
 makes your character with Lut Gholein's and Kurast Docks' waypoints active. Duriel and
-Mephisto still need their quests, and Acts IV and V open as in the base game.
+Mephisto still need their quests, and Acts IV and V open as in the base game. The
+`open_acts` option can also open Act II alone, Acts II to IV, or none. Hell's Forge waits
+for Mephisto even with Act IV open.
+
+The other settings are those of the site's Generate page: mercenary auras, item stats, the
+Teleport Staff, shuffle amount and so on. Reign of the Warlock is required. Mutations, Race
+Mode, skill points per level and the quest-item shuffle are not available in a multiworld.
 
 ## What does randomization do in a multiworld?
 

@@ -7,8 +7,9 @@
  * - anyClassItems: every class can equip class-only items (see openClassItems below).
  *
  * The defaults (seasonal on, class items off) add nothing to any request, share link or
- * cache key, so every existing mod stays byte-for-byte the same. Challenges and
- * Archipelago mods always use the defaults.
+ * cache key, so every existing mod stays byte-for-byte the same. Challenges always use
+ * the defaults; an Archipelago room sets its own, and its decorations are off unless it
+ * asks (src/lib/archipelago/mod-options.ts).
  *
  * Browser-safe: the forms and routes share these.
  */

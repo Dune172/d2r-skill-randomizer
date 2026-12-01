@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.351',
+    date: 'November 2026',
+    tagline: 'Archipelago gets the Generate page’s settings',
+    notes: [
+      'Archipelago: the player file now has the settings of the Random Seed page. Mercenary auras (always on until now) can be turned off, and you can set item stats, the Teleport Staff, the starting Horadric Cube, class items for any class, no skill prerequisites, disable chat, shuffle amount and seasonal decorations',
+      'XP boost has the same steps as on the Random Seed page (1×, 1.5×, 2×, 2.5×, 3×) and can be limited to some acts and difficulties',
+      'Open Acts can now open Act II, Acts II and III (the default) or Acts II to IV, and the character the app makes can be hardcore or have a name you choose',
+      'Skill points per level, Race Mode, mutations and the quest-item shuffle stay out of Archipelago, and it still needs Reign of the Warlock',
+      'The defaults are the same as before. The new settings need the new apworld (0.9.0); older player files still work, and rooms already running do not change',
+    ],
+  },
+  {
     version: 'v0.350',
     date: 'November 2026',
     tagline: 'Archipelago points match your goal',

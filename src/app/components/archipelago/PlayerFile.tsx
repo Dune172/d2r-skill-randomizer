@@ -2,14 +2,15 @@
 
 import { useMemo, useRef, useState } from 'react';
 import {
-  AP_OPTIONS, AP_PRESETS, AP_RANDOM, ApOption, ApOptionValues, applyPreset, buildApYaml, canRandomize,
+  AP_OPTIONS, AP_PRESETS, AP_RANDOM, ApOption, ApOptionValue, ApOptionValues, applyPreset, buildApYaml, canRandomize,
   cleanSlotName, defaultApOptions, optionApplies,
 } from '@/lib/archipelago/options';
+import { isValidCharacterName } from '@/lib/randomizer/open-acts/options';
 import RoomContents from './RoomContents';
 
 /** Shown up front: who you are and what finishes your game. The rest waits in "More options". */
 const ESSENTIAL_GROUP = 'Goal';
-const MORE_GROUPS = ['Skill Points', 'Checks', 'The Mod', 'Experimental'] as const;
+const MORE_GROUPS = ['Skill Points', 'Checks', 'Gameplay', 'Items', 'Open Acts', 'Mercenaries', 'Experimental'] as const;
 
 const field = 'w-full rounded border border-[#5a3a14] bg-[#140a04] px-3 py-2 text-sm text-[#e8d5a0] ' +
   'focus:outline-none focus-visible:border-[#c8942a] focus-visible:ring-1 focus-visible:ring-[#c8942a]';
@@ -45,8 +46,8 @@ function RangeInput({ id, min, max, value, onChange }: {
 
 function Control({ option, value, onChange }: {
   option: ApOption;
-  value: string | number | boolean;
-  onChange: (value: string | number | boolean) => void;
+  value: ApOptionValue;
+  onChange: (value: ApOptionValue) => void;
 }) {
   const id = `ap-${option.key}`;
   const random = value === AP_RANDOM && canRandomize(option);
@@ -64,6 +65,52 @@ function Control({ option, value, onChange }: {
           <span className="block text-xs text-[#a89060] leading-relaxed">{option.help}</span>
         </span>
       </label>
+    );
+  }
+  if (option.type === 'set') {
+    const picked = Array.isArray(value) ? value : option.default;
+    return (
+      <div role="group" aria-labelledby={id}>
+        <span id={id} className="block text-sm text-[#e8d5a0] mb-1">{option.label}</span>
+        <div className="flex flex-wrap gap-1.5">
+          {option.choices.map(c => {
+            const on = picked.includes(c.value);
+            return (
+              <button
+                key={c.value} type="button" aria-pressed={on} aria-label={c.value}
+                onClick={() => onChange(on ? picked.filter(p => p !== c.value) : [...picked, c.value])}
+                className={`rounded border px-2.5 py-1 font-cinzel text-xs tracking-wide transition-colors
+                  focus:outline-none focus-visible:ring-1 focus-visible:ring-[#c8942a] ${on
+                  ? 'border-[#8b2820] bg-[#3a0808] text-[#f0c040]'
+                  : 'border-[#5a3a14] bg-[#140a04] text-[#a89060] hover:border-[#c8942a]'}`}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-1 text-xs text-[#a89060] leading-relaxed">{option.help}</p>
+      </div>
+    );
+  }
+  if (option.type === 'text') {
+    const text = String(value);
+    const invalid = text.trim() !== '' && !isValidCharacterName(text.trim());
+    return (
+      <div>
+        <label htmlFor={id} className="block text-sm text-[#e8d5a0] mb-1">{option.label}</label>
+        <input
+          id={id} type="text" value={text} maxLength={option.maxLength} placeholder={option.placeholder}
+          autoComplete="off" spellCheck={false} aria-invalid={invalid}
+          onChange={e => onChange(e.target.value)}
+          className={`${field} ${invalid ? 'border-[#c84040]' : ''}`}
+        />
+        <p className={`mt-1 text-xs leading-relaxed ${invalid ? 'text-[#e06060]' : 'text-[#a89060]'}`}>
+          {invalid
+            ? 'Use 2–15 letters, with at most one - or _ (not at the start or end). Until then the class name is used.'
+            : option.help}
+        </p>
+      </div>
     );
   }
   return (
@@ -127,7 +174,7 @@ export default function PlayerFile() {
   const fileName = `${slot || 'Player'}.yaml`;
 
   const changed = () => { setCreated(null); setCopied(false); };
-  const set = (key: string, value: string | number | boolean) => {
+  const set = (key: string, value: ApOptionValue) => {
     setValues(current => ({ ...current, [key]: value }));
     setPreset('');
     changed();
@@ -222,7 +269,7 @@ export default function PlayerFile() {
                 </p>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
-                {AP_OPTIONS.filter(o => o.group === group).map(option => (
+                {AP_OPTIONS.filter(o => o.group === group && optionApplies(o.key, values)).map(option => (
                   <Control
                     key={option.key} option={option}
                     value={values[option.key] ?? option.default}

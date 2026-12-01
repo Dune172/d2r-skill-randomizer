@@ -1,8 +1,10 @@
 """Player options for D2R Randomizer."""
 
 from dataclasses import dataclass
+from typing import Any
 
-from Options import Choice, DeathLink, NamedRange, OptionGroup, PerGameCommonOptions, Range, Toggle
+from Options import (Choice, DeathLink, FreeText, NamedRange, OptionGroup, OptionSet, PerGameCommonOptions, Range,
+                     Toggle)
 
 
 class CharacterClass(Choice):
@@ -209,26 +211,183 @@ class TrapPercentage(Range):
     default = 0
 
 
-class XPMultiplier(Range):
+class XPMultiplier(Choice):
     """Multiplies experience from monsters, as on the D2R Randomizer site.
 
     3x by default, so your levels keep up with the skill points the multiworld sends
     (skills still need their usual character level). Lower it for a slower game.
     """
     display_name = "Experience Multiplier"
-    range_start = 1
-    range_end = 3
+    option_1x = 100
+    option_1_5x = 150
+    option_2x = 200
+    option_2_5x = 250
+    option_3x = 300
+    default = 300
+
+    @classmethod
+    def get_option_name(cls, value: int) -> str:
+        return f"{value / 100:g}x"
+
+    @classmethod
+    def from_any(cls, data: Any) -> "XPMultiplier":
+        # Player files made before 0.9.0 hold a whole number from 1 to 3.
+        if type(data) is int and 1 <= data <= 3:
+            return cls(data * 100)
+        return super().from_any(data)
+
+    @classmethod
+    def from_text(cls, text: str) -> "XPMultiplier":
+        # ... or a range left to chance ("random-range-1-3").
+        if text in ("1", "2", "3"):
+            return cls(int(text) * 100)
+        return super().from_text("random" if text.lower().startswith("random") else text)
+
+
+class XPActs(OptionSet):
+    """The acts where the experience multiplier applies."""
+    display_name = "Experience Multiplier Acts"
+    valid_keys = ["Act I", "Act II", "Act III", "Act IV", "Act V"]
+    default = frozenset(["Act I", "Act II", "Act III", "Act IV", "Act V"])
+
+
+class XPDifficulties(OptionSet):
+    """The difficulties where the experience multiplier applies."""
+    display_name = "Experience Multiplier Difficulties"
+    valid_keys = ["Normal", "Nightmare", "Hell"]
+    default = frozenset(["Normal", "Nightmare", "Hell"])
+
+
+class OpenActs(Choice):
+    """The acts that are open from the start, as with Open Acts on the D2R Randomizer site.
+    The app makes your character with those towns' waypoints active, so you load it instead
+    of creating one. Duriel and Mephisto still need their quests (and Horadric Keys, when
+    those are on); the other acts open as in the base game.
+
+    None: the acts open in order, and you create your character yourself.
+
+    Act V cannot start open: opening it marks Terror's End as done, which is a check."""
+    display_name = "Open Acts"
+    option_none = 0
+    option_act_2 = 2
+    option_acts_2_to_3 = 3
+    option_acts_2_to_4 = 4
+    # The option was on or off before 0.9.0.
+    alias_false = 0
+    alias_off = 0
+    alias_no = 0
+    alias_true = 3
+    alias_on = 3
+    alias_yes = 3
     default = 3
 
 
-class OpenActs(Toggle):
-    """Acts II and III are open from the start, as with Open Acts on the D2R Randomizer
-    site. The app makes your character with Lut Gholein's and Kurast Docks' waypoints
-    active, so you load it instead of creating one. Duriel and Mephisto still need their
-    quests (and Horadric Keys, when those are on); Acts IV and V open as in the base game.
+class HardcoreStarter(Toggle):
+    """With Open Acts: the character the app makes is hardcore, so one death ends it.
 
-    Off: the acts open in order, and you create your character yourself."""
-    display_name = "Open Acts"
+    To start over, close the game and the app, delete the character's file from the room's
+    save folder and start the app: it makes the character again and your points come back.
+    Checks you have found stay found. Take care with DeathLink."""
+    display_name = "Hardcore Starter"
+    default = 0
+
+
+class StarterName(FreeText):
+    """With Open Acts: the name of the character the app makes. 2 to 15 letters, with at
+    most one - or _, not at either end. Empty, or any other text, gives the class name."""
+    display_name = "Starter Name"
+    default = ""
+
+
+class NoPrerequisites(Toggle):
+    """Skills need no earlier skill in the tree: put points in any you are old enough for."""
+    display_name = "No Skill Prerequisites"
+    default = 0
+
+
+class ShuffleAmount(Choice):
+    """How much of each class's skill tree is shuffled, in percent. At 50 or 25, every class
+    keeps its own tree pages and the rest of its skills stay in their normal spots."""
+    display_name = "Shuffle Amount"
+    option_25 = 25
+    option_50 = 50
+    option_100 = 100
+    default = 100
+
+
+class DisableChat(Toggle):
+    """Removes the in-game chat box, so /players cannot be used. The room's messages still
+    appear: they have a box of their own."""
+    display_name = "Disable Chat"
+    default = 0
+
+
+class SeasonalDecorations(Toggle):
+    """Adds the seasonal town decorations, when there are any in the month the mod is made.
+    The download gets about 50 MB larger. Looks only: the game plays the same."""
+    display_name = "Seasonal Decorations"
+    default = 0
+
+
+class TeleportStaff(Toggle):
+    """A boss drops a staff with Teleport charges, every time it is killed."""
+    display_name = "Teleport Staff"
+    default = 0
+
+
+class TeleportStaffSource(Choice):
+    """With the Teleport Staff: the boss that drops it."""
+    display_name = "Teleport Staff Dropped By"
+    option_corpsefire = 0
+    option_griswold = 1
+    option_coldworm = 2
+    default = 0
+
+
+class TeleportStaffLevel(Choice):
+    """With the Teleport Staff: the character level it needs."""
+    display_name = "Teleport Staff Required Level"
+    option_1 = 1
+    option_6 = 6
+    option_12 = 12
+    option_18 = 18
+    option_24 = 24
+    default = 1
+
+
+class TeleportStaffSpeed(Toggle):
+    """With the Teleport Staff: it also has +15% Faster Run/Walk."""
+    display_name = "Teleport Staff Speed"
+    default = 1
+
+
+class StartingCube(Toggle):
+    """Your character starts with a Horadric Cube. Off, it is in the Halls of the Dead, as
+    in the base game."""
+    display_name = "Start with Horadric Cube"
+    default = 1
+
+
+class AnyClassItems(Toggle):
+    """Every class can equip class-only items, except Assassin claws. Their skill bonuses
+    still only count for the class they name."""
+    display_name = "Any Class Can Use Class Items"
+    default = 0
+
+
+class ItemStats(Choice):
+    """Rerolls the stats on unique items, set items, set bonuses and runewords, from vanilla
+    items of the same kind and level. Partly random rerolls about half of each item's stats."""
+    display_name = "Item Stats"
+    option_vanilla = 0
+    option_partly_random = 1
+    option_fully_random = 2
+    default = 0
+
+
+class MercenaryAuras(Toggle):
+    """Every mercenary has a random Paladin aura, which helps you too."""
+    display_name = "Mercenary Auras"
     default = 1
 
 
@@ -268,13 +427,34 @@ class D2RROptions(PerGameCommonOptions):
     open_acts: OpenActs
     death_link: D2RRDeathLink
     include_super_uniques: IncludeSuperUniques
+    xp_acts: XPActs
+    xp_difficulties: XPDifficulties
+    hardcore_starter: HardcoreStarter
+    starter_name: StarterName
+    no_prerequisites: NoPrerequisites
+    shuffle_amount: ShuffleAmount
+    disable_chat: DisableChat
+    seasonal_decorations: SeasonalDecorations
+    teleport_staff: TeleportStaff
+    teleport_staff_source: TeleportStaffSource
+    teleport_staff_level: TeleportStaffLevel
+    teleport_staff_speed: TeleportStaffSpeed
+    starting_cube: StartingCube
+    any_class_items: AnyClassItems
+    item_stats: ItemStats
+    mercenary_auras: MercenaryAuras
 
 
 OPTION_GROUPS = [
     OptionGroup("Goal", [CharacterClass, GoalDifficulty, GoalBoss, GoalType, GoalCheckPercentage]),
     OptionGroup("Skill Points", [SkillPoints, StartingSkillPoints, LogicDifficulty, StatPoints]),
     OptionGroup("Checks", [IncludeWaypoints, IncludeAreas, IncludeLevelMilestones]),
-    OptionGroup("The Mod", [OpenActs, XPMultiplier, MonsterShuffle]),
+    OptionGroup("Gameplay", [MonsterShuffle, XPMultiplier, XPActs, XPDifficulties, ShuffleAmount, NoPrerequisites,
+                             DisableChat, SeasonalDecorations]),
+    OptionGroup("Items", [ItemStats, StartingCube, AnyClassItems, TeleportStaff, TeleportStaffSource,
+                          TeleportStaffLevel, TeleportStaffSpeed]),
+    OptionGroup("Open Acts", [OpenActs, HardcoreStarter, StarterName]),
+    OptionGroup("Mercenaries", [MercenaryAuras]),
     OptionGroup("Experimental", [KeyItems, TrapPercentage, D2RRDeathLink, IncludeSuperUniques]),
 ]
 
