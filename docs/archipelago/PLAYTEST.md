@@ -237,14 +237,15 @@ write; record which happens so the docs can say so.
    answers "the app can now tell the difficulty by itself" (the memory field calibrated)
    or keeps the choice. Then go back to a Normal game: area checks should file under
    Normal with no typing if it calibrated. Add which happened to `DESIGN_NOTES.md`.
-5. **The Search for Cain after leaving Act I** (Open Acts). On a new character, take the
-   waypoint to Lut Gholein before freeing Cain, then Save and Exit there. The app should
-   say that The Search for Cain is closed until your next game. Load the character, take
+5. **Tristram after leaving Act I** (Open Acts). On a new character, take the
+   waypoint to Lut Gholein before freeing Cain, then Save and Exit there. In a room from
+   before apworld 0.10.0 the app should say that The Search for Cain is closed until your
+   next game (later rooms have no such check). Load the character, take
    the waypoint to the Rogue Encampment, Save and Exit there, and load it again. Then do
    the quest without leaving Act I: Akara gives it, the Tree of Inifuss gives the scroll,
-   the Cairn Stones open Tristram, Cain's cage opens, and speaking to Akara sends the
-   check. If any step is refused, record which one: the check would have to leave the
-   pool for Open Acts rooms.
+   the Cairn Stones open Tristram, Cain's cage opens, and speaking to Akara ends it (and, in
+   an older room, sends the check). If any step is refused, record which one: Tristram's
+   area and kill checks and the Cow King goal would be out of reach too.
 
 ## Recording results
 

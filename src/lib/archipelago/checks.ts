@@ -26,6 +26,8 @@ export interface CheckOptions {
   areas: boolean;
   levels: boolean;
   superUniques: boolean;
+  /** Acts start open (any Open Acts choice but none), so The Search for Cain is not a check. */
+  openActs: boolean;
 }
 
 /** How many acts of a difficulty carry checks: all five below the goal's difficulty. */
@@ -39,6 +41,9 @@ export function activeLocations(names: ApNames, o: CheckOptions): ApLocation[] {
   return names.locations.filter(([, name, kind, difficulty, act, town]) => {
     if (town) return false;
     switch (kind) {
+      case 'quest':
+        if (o.openActs && name.endsWith(': The Search for Cain')) return false;
+        break;
       case 'level': {
         const clvl = Number(name.slice('Level '.length));
         return o.levels && clvl <= cap;

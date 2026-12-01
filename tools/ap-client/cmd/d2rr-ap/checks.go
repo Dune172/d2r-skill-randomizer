@@ -348,7 +348,7 @@ func (a *app) liveQuestChecks(st *save.State, difficulty int) []int64 {
 			continue // the save already has it; pollSave will send it, or already did
 		}
 		id, valid := ids.QuestLocationID(difficulty, q.Act, q.Index)
-		if !valid {
+		if !valid || !a.conn.KnownLocation(id) { // not in this room: The Search for Cain with acts open, say
 			continue
 		}
 		key := fmt.Sprintf("q:%d:%d:%d", difficulty, q.Act, q.Index)

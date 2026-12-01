@@ -51,7 +51,8 @@ traps are untested. Everything arrives by itself while the companion app is runn
 
 ## What are the locations?
 
-- Completing a quest.
+- Completing a quest. The Search for Cain is left out when acts start open (the default),
+  because leaving Act I before freeing Cain closes it.
 - Activating a waypoint (not a town's).
 - Optionally, entering an area for the first time (not a town). Off by default.
 - Reaching a character level, up to about the level you would have at the goal.

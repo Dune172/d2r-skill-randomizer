@@ -34,6 +34,11 @@ is refused when the app connects, with a message saying so.
 4. Keep the app open while you play. Points arrive by themselves, and what you receive
    and send appears in the game beside the chat.
 
+**0.10.0:** The Search for Cain is no longer a check in rooms generated with acts open from
+the start (the default). Leaving Act I before freeing Cain closes that quest, and with it an
+item another player may need. With Open Acts set to none it is still a check. Rooms already
+running keep it, and the app says how to try to reopen it.
+
 The Generate page's settings are now options here too: mercenary auras (always on before),
 item stats, the Teleport Staff, the starting Cube, class items, XP boost by act and
 difficulty in half steps, shuffle amount, no prerequisites, disable chat and seasonal

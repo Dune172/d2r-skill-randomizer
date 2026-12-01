@@ -247,9 +247,13 @@ without leaving town).
   his lair either way. Act V is not offered: its access needs word 26, Terror's End, which
   the client reads as a finished check and, with Diablo as the goal, a win. A full save from the start also means checks never
   wait for the game's first save.
-- **The Search for Cain stays a check with Open Acts.** Leaving Act I before Cain is free
-  closes the quest, but on the evidence only for that game, so its item is not stranded
-  and no location was dropped:
+- **The Search for Cain is not a check when acts start open** (apworld 0.10.0, any Open Acts
+  choice but none, every difficulty). Leaving Act I before Cain is free closes the quest, and
+  with Open Acts that is the normal way to play. Andrew's choice, 2026-12-01, rather than
+  wait for the in-game test of reopening it. With no acts open it is still a check. The ids
+  stay reserved. The room's slot_data says which (`search_for_cain`, missing before 0.10.0 and
+  then true), so a tracker rebuilds an older room with the check. No contract bump:
+  the room decides which locations exist. What is known about the closing:
   - The closed quest's word reads 0x4000: bit 14, "closed in this game", and never bit 0,
     so the client sends nothing. Measured in D2R 3.3 saves: Nmtest in Nightmare, after a
     waypoint trip to Lut Gholein and Kurast Docks, and the Open Acts test Barbarian in
@@ -261,16 +265,20 @@ without leaving town).
     clears bits 13 and 14 on load; and ACT1Q4_Callback13_PlayerStartedGame does not close
     the quest again.
   - So Save and Exit in the Rogue Encampment should reopen it, until the next trip out of
-    Act I. **Not yet seen in game**: that Cain can then be freed (PLAYTEST G5 step 5). The
-    2026-11-29 report, that leaving Act I makes it impossible to free him, does not say
-    whether a new game was tried.
+    Act I. **Not yet seen in game** (PLAYTEST G5 step 5). The 2026-11-29 report, that
+    leaving Act I makes it impossible to free him, does not say whether a new game was tried.
   - The app logs how to reopen it, once per difficulty per run, when a save shows the
-    closed mark and the room still wants that check (`adviseOnCain`). It is client-only, so
-    rooms already running get it, and no check, id, logic rule or mod file changed.
+    closed mark and the room still wants that check (`adviseOnCain`): rooms generated before
+    0.10.0, and rooms with no acts open.
+  - **Still open: Tristram.** In D2MOO's classic code a closed quest (state 6 or more) also
+    refuses the Tree of Inifuss and the Cairn Stones, so Tristram cannot be opened in that
+    game. The Tristram area check and Griswold's kill check (both off by default), the Cow
+    King goal (Wirt's Leg) and a Teleport Staff from Griswold all need it. They are unchanged,
+    and depend on the same reload. The site's own Open Acts starters avoid this with Cain
+    already rescued (`rescueCain`); Archipelago starters could too, but only in new rooms,
+    since a running room would read it as a free check.
   - Not done: sending the check when the game closes the quest. One waypoint click would
-    pay it out. Dropping the location when acts start open is the fallback if G5 step 5
-    fails; the apworld and the page's `checks.ts` would have to agree, and only rooms
-    generated afterwards would gain.
+    pay it out.
 - **Towns are never checks**, on any difficulty: neither the town nor its waypoint
   (`ids.TOWNS`). A character begins each act standing in its town with the waypoint
   active, so they paid out points for nothing; a new character had two before it could
