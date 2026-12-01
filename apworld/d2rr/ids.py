@@ -130,6 +130,9 @@ GOAL_QUEST_INDEX: list[int] = [5, 5, 5, 1, 5]
 BAAL_ACT = 4
 # (act, quest index). Its soulstone comes from Mephisto, in the act before.
 HELLS_FORGE = (3, 2)
+# (act, quest index). Not a check in a slot whose acts start open: leaving Act I before
+# Cain is free closes the quest (active_location_names).
+SEARCH_FOR_CAIN = (0, 3)
 
 # Roughly the character level on leaving each act, per difficulty. A level milestone
 # beyond the goal's figure is not a location: it is somebody else's item stranded behind
@@ -465,18 +468,21 @@ def town_checks() -> set[str]:
 
 def active_location_names(goal_difficulty: int, include_waypoints: bool = True,
                           include_areas: bool = True, include_levels: bool = True,
-                          goal_act: int = BAAL_ACT, include_super_uniques: bool = False) -> list[str]:
+                          goal_act: int = BAAL_ACT, include_super_uniques: bool = False,
+                          include_search_for_cain: bool = True) -> list[str]:
     """Location names for a slot with this goal.
 
     Anything past the goal is excluded: it would be unreachable, and Archipelago treats
-    an unreachable location as a generation failure.
+    an unreachable location as a generation failure. The Search for Cain is excluded when
+    acts start open; like the towns, it keeps its ids.
     """
     out: list[str] = []
     for d in range(goal_difficulty + 1):
         acts = acts_in(d, goal_difficulty, goal_act)
         for act in range(acts):
             for i in range(QUESTS_PER_ACT[act]):
-                out.append(quest_location_name(d, act, i))
+                if include_search_for_cain or (act, i) != SEARCH_FOR_CAIN:
+                    out.append(quest_location_name(d, act, i))
             if include_waypoints:
                 for i in waypoints_for_act(act):
                     out.append(waypoint_location_name(d, i))

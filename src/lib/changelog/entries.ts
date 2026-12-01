@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.354',
+    date: 'December 2026',
+    tagline: 'Archipelago: The Search for Cain is no longer a check with Open Acts',
+    notes: [
+      'Archipelago: The Search for Cain is no longer a check in rooms generated with acts open from the start (the default), because leaving Act I before freeing Cain closes the quest. With Open Acts set to none it is still a check',
+      'This needs the new apworld (0.10.0). Rooms already running do not change',
+    ],
+  },
+  {
     version: 'v0.353',
     date: 'December 2026',
     tagline: 'Krampus gets his own color',

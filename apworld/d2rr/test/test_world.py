@@ -153,6 +153,61 @@ class TestActFourOpen(D2RRTestBase):
         self.assertEqual(slot_data["mod_options"]["openActsThrough"], 4)
 
 
+class TestNoCainCheckWithOpenActs(D2RRTestBase):
+    """Leaving Act I before freeing Cain closes his quest, so no item may be placed on it."""
+    options = {"goal_difficulty": "hell", "goal_boss": "andariel"}
+
+    def test_not_a_check_on_any_difficulty(self) -> None:
+        names = {location.name for location in self.multiworld.get_locations(self.player)}
+        for d in range(ids.DIFFICULTIES):
+            self.assertNotIn(ids.quest_location_name(d, *ids.SEARCH_FOR_CAIN), names)
+            self.assertIn(ids.quest_location_name(d, 0, 4), names)  # The Forgotten Tower
+        self.assertFalse(self.world.fill_slot_data()["search_for_cain"])
+
+    def test_its_names_and_ids_stay_in_the_tables(self) -> None:
+        for d in range(ids.DIFFICULTIES):
+            self.assertIn(ids.quest_location_name(d, *ids.SEARCH_FOR_CAIN), self.world.location_name_to_id)
+
+
+class TestNoCainCheckWithOneActOpen(D2RRTestBase):
+    options = {"open_acts": "act_2"}
+
+    def test_not_a_check(self) -> None:
+        self.assertNotIn(ids.quest_location_name(0, *ids.SEARCH_FOR_CAIN), self.world._active_location_names())
+
+
+class TestCainCheckWithClosedActs(D2RRTestBase):
+    options = {"open_acts": "none", "goal_difficulty": "nightmare", "goal_boss": "andariel"}
+
+    def test_a_check_on_every_difficulty(self) -> None:
+        names = {location.name for location in self.multiworld.get_locations(self.player)}
+        for d in range(2):
+            self.assertIn(ids.quest_location_name(d, *ids.SEARCH_FOR_CAIN), names)
+        self.assertTrue(self.world.fill_slot_data()["search_for_cain"])
+
+
+class TestUniversalTrackerKeepsTheCainCheck(D2RRTestBase):
+    """Whether Cain is a check comes from the room, not from its open acts."""
+    options = {"goal_boss": "andariel"}
+
+    def rebuild(self, slot_data: dict) -> bool:
+        self.multiworld.re_gen_passthrough = {self.world.game: slot_data}
+        try:
+            self.world.generate_early()
+        finally:
+            del self.multiworld.re_gen_passthrough
+        return ids.quest_location_name(0, *ids.SEARCH_FOR_CAIN) in self.world._active_location_names()
+
+    def test_a_room_without_it(self) -> None:
+        self.assertFalse(self.rebuild(self.world.fill_slot_data()))
+
+    def test_a_room_from_before_0_10_0_has_it(self) -> None:
+        slot_data = self.world.fill_slot_data()
+        del slot_data["search_for_cain"]
+        self.assertTrue(slot_data["open_acts"])
+        self.assertTrue(self.rebuild(slot_data))
+
+
 class TestOnlyActTwoOpen(D2RRTestBase):
     """With only Act II open, Act III waits for the staff as in the base game."""
     options = {"key_items": True, "goal_boss": "baal", "open_acts": "act_2"}

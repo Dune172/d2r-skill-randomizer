@@ -129,6 +129,7 @@ class D2RRWorld(World):
         # Counts for every kind of item, fitted to the locations that exist.
         self.pool: dict[str, int] = {"skill_points": 110, "stat_bundles": 0, "logic_stat_bundles": 0}
         self.stat_logic = True
+        self.cain_check = True
 
     def generate_early(self) -> None:
         tracked = getattr(self.multiworld, "re_gen_passthrough", {}).get(self.game)
@@ -146,6 +147,12 @@ class D2RRWorld(World):
         # The seed is chosen HERE, not by the player: it must be reproducible from the
         # multiworld, and the client asks d2rrandomizer.com for exactly this mod.
         self.d2rr_seed = tracked["d2rr_seed"] if tracked else self.random.randint(1, 2_000_000_000)
+
+        # With acts open from the start, leaving Act I is normal, and doing it before Cain is
+        # free closes his quest. A room made before 0.10.0 has the check whatever its acts, and
+        # a tracker must rebuild it that way.
+        self.cain_check = (bool(tracked.get("search_for_cain", True)) if tracked
+                           else not self.options.open_acts)
 
         # 0 is match_goal: what an unmodded character has at the goal's level.
         # A room made before 0.8.0 had smaller shares and no stat points in its logic, and a
@@ -211,6 +218,7 @@ class D2RRWorld(World):
             bool(self.options.include_level_milestones),
             self.goal_act,
             bool(self.options.include_super_uniques),
+            self.cain_check,
         )
 
     # ------------------------------------------------------------------ regions
@@ -390,6 +398,8 @@ class D2RRWorld(World):
             "include_areas": bool(self.options.include_areas),
             "include_level_milestones": bool(self.options.include_level_milestones),
             "include_super_uniques": bool(self.options.include_super_uniques),
+            # For Universal Tracker: whether The Search for Cain is a check.
+            "search_for_cain": self.cain_check,
             "skill_points": self.pool["skill_points"],
             "starting_skill_points": self.pool["starting_skill_points"],
             "fragments_per_point": ids.FRAGMENTS_PER_POINT,

@@ -45,9 +45,10 @@ export default function RoomContents({ values }: { values: ApOptionValues }) {
       areas: values.include_areas === true,
       levels: values.include_level_milestones === true,
       superUniques: values.include_super_uniques === true,
+      openActs: values.open_acts !== 'none',
     });
   }, [names, random, goalDifficulty, goalAct, values.include_waypoints, values.include_areas,
-    values.include_level_milestones, values.include_super_uniques]);
+    values.include_level_milestones, values.include_super_uniques, values.open_acts]);
 
   // Grouped as players meet them: difficulty, then act, then the kind of check.
   const groups = useMemo(() => {
@@ -130,6 +131,9 @@ export default function RoomContents({ values }: { values: ApOptionValues }) {
                 ))}
                 <p className="text-xs text-[#a89060]">
                   Town areas and town waypoints are never checks. Nothing past your goal is a check either.
+                  {values.open_acts !== 'none' && (
+                    <> With acts open from the start, The Search for Cain is not a check: leaving Act I before freeing Cain closes it.</>
+                  )}
                 </p>
               </div>
             )}

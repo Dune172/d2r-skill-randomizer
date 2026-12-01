@@ -23,10 +23,10 @@ GOALS = [(d, act) for d in range(ids.DIFFICULTIES) for act in range(ids.ACTS)]
 CHECK_GROUPS = list(itertools.product([False, True], repeat=3))
 
 
-def locations(goal, groups=(True, True, True)):
+def locations(goal, groups=(True, True, True), cain=True):
     d, act = goal
     wp, areas, levels = groups
-    return ids.active_location_names(d, wp, areas, levels, act)
+    return ids.active_location_names(d, wp, areas, levels, act, include_search_for_cain=cain)
 
 
 class TestIdsAreFrozen(unittest.TestCase):
@@ -79,6 +79,25 @@ class TestSuperUniqueKills(unittest.TestCase):
         self.assertEqual(len(kills), sum(1 for _, act in ids.SUPER_UNIQUES if act <= 1))
         self.assertIn("Normal Kill: Bishibosh", kills)
         self.assertNotIn("Normal Kill: Sszark the Burning", kills)
+
+
+class TestSearchForCain(unittest.TestCase):
+    """Not a check when acts start open: the game closes it once you leave Act I."""
+
+    def test_only_that_quest_is_left_out_and_on_every_difficulty(self):
+        self.assertEqual(ids.QUEST_NAMES[ids.SEARCH_FOR_CAIN[0]][ids.SEARCH_FOR_CAIN[1]], "The Search for Cain")
+        for goal in GOALS:
+            for groups in CHECK_GROUPS:
+                names = locations(goal, groups)
+                cain = [n for n in names if n.endswith(": The Search for Cain")]
+                self.assertEqual(len(cain), goal[0] + 1)
+                self.assertEqual(locations(goal, groups, cain=False), [n for n in names if n not in cain])
+
+    def test_its_ids_stay_put(self):
+        base = ids.LOCATION_BASE
+        self.assertEqual([ids.quest_location_id(d, *ids.SEARCH_FOR_CAIN) for d in range(ids.DIFFICULTIES)],
+                         [base + 3, base + 30, base + 57])
+        self.assertEqual(ids.all_location_names()["Hell A1: The Search for Cain"], base + 57)
 
 
 class TestWaypointsAndAreas(unittest.TestCase):
@@ -202,7 +221,8 @@ class TestGoals(unittest.TestCase):
 
     def test_a_default_slot_holds_both_pools_with_little_left_over(self):
         for d in range(ids.DIFFICULTIES):
-            count = len(ids.active_location_names(d, True, False, True, ids.BAAL_ACT))
+            # Open Acts, the default, so without The Search for Cain.
+            count = len(locations((d, ids.BAAL_ACT), (True, False, True), cain=False))
             pool = ids.resolve_pool(count, skill_points=ids.goal_skill_points(d), starting_skill_points=1,
                                     stat_bundles=ids.goal_stat_bundles(d))
             self.assertEqual(pool["skill_points"], ids.goal_skill_points(d))
@@ -264,7 +284,8 @@ class TestPoolSizing(unittest.TestCase):
     ]
 
     def sizes(self):
-        return sorted({len(locations(goal, groups)) for goal in GOALS for groups in CHECK_GROUPS} | {1, 2, 3})
+        return sorted({len(locations(goal, groups, cain)) for goal in GOALS for groups in CHECK_GROUPS
+                       for cain in (True, False)} | {1, 2, 3})
 
     def test_the_pool_always_fills_the_locations_exactly(self):
         for count in self.sizes():

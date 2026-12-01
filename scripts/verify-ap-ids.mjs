@@ -99,12 +99,13 @@ function main() {
   const checks = loadTs(path.join(repoRoot, 'src', 'lib', 'archipelago', 'checks.ts'));
   const names = JSON.parse(fs.readFileSync(path.join(repoRoot, 'src', 'lib', 'archipelago', 'ap-names.json'), 'utf8'));
   for (const [key, want] of Object.entries(py.activeCounts ?? {})) {
-    const [gd, ga, w, a, lv, su] = key.split(':').map(Number);
+    const [gd, ga, w, a, lv, su, cain] = key.split(':').map(Number);
     const got = checks.activeLocations(names, {
       goalDifficulty: gd, goalAct: ga, waypoints: w === 1, areas: a === 1, levels: lv === 1, superUniques: su === 1,
+      openActs: cain === 0,
     }).length;
     if (got !== want) {
-      problems.push(`page check count for ${key} (difficulty:act:waypoints:areas:levels:super-uniques) is ${got}, the apworld's ${want}`);
+      problems.push(`page check count for ${key} (difficulty:act:waypoints:areas:levels:super-uniques:cain) is ${got}, the apworld's ${want}`);
     }
   }
   if (!py.activeCounts) problems.push('the Python dump has no activeCounts');

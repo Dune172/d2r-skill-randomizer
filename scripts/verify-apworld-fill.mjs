@@ -17,6 +17,7 @@
  *   - Horadric Keys, when on, are in the pool in the number the goal needs, and the
  *     playthrough collects them before the goal
  *   - the pool holds the kinds of item the options asked for
+ *   - The Search for Cain is a location only when no act starts open
  *
  * Requires Archipelago installed (default C:\ProgramData\Archipelago) and the apworld
  * built and installed:
@@ -230,6 +231,14 @@ function audit(c, slot, spoiler, multi) {
       problems.push(`location past the goal: ${p.location}`);
       break;
     }
+  }
+
+  // Open Acts is on unless the case says otherwise; 'random' can go either way.
+  if (c.open_acts !== 'random') {
+    const closed = c.open_acts === 'none' || c.open_acts === false;
+    const cain = mine.filter(p => p.location.endsWith(': The Search for Cain')).length;
+    const wantCain = closed ? goalDifficulty + 1 : 0;
+    if (cain !== wantCain) problems.push(`${cain} Search for Cain locations, expected ${wantCain}`);
   }
 
   const count = name => forMe.filter(p => p.item === name).length;

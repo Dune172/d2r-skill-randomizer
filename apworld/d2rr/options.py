@@ -262,7 +262,8 @@ class OpenActs(Choice):
     """The acts that are open from the start, as with Open Acts on the D2R Randomizer site.
     The app makes your character with those towns' waypoints active, so you load it instead
     of creating one. Duriel and Mephisto still need their quests (and Horadric Keys, when
-    those are on); the other acts open as in the base game.
+    those are on); the other acts open as in the base game. The Search for Cain is not a
+    check, because leaving Act I before freeing Cain closes it.
 
     None: the acts open in order, and you create your character yourself.
 

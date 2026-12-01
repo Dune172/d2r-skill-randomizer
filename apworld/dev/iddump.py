@@ -41,8 +41,10 @@ def main() -> None:
                 for a in (0, 1):
                     for lv in (0, 1):
                         for su in (0, 1):
-                            names = ids.active_location_names(gd, bool(w), bool(a), bool(lv), ga, bool(su))
-                            active_counts[f"{gd}:{ga}:{w}:{a}:{lv}:{su}"] = len(names)
+                            for cain in (0, 1):
+                                names = ids.active_location_names(
+                                    gd, bool(w), bool(a), bool(lv), ga, bool(su), bool(cain))
+                                active_counts[f"{gd}:{ga}:{w}:{a}:{lv}:{su}:{cain}"] = len(names)
 
     print(json.dumps({
         "itemBase": ids.ITEM_BASE,
