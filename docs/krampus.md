@@ -23,7 +23,8 @@ anything tied to that boss's death still fires when Krampus dies. (Not seen in p
 
 **Where he is stays secret.** The site (mutation description, tips in the mutations
 guide and on the tester page, changelog) says only that he hides somewhere in every
-act. This table is for developers; the repository is public, so it is not a real secret.
+act, and that new characters start with a Wrapped Present to keep or open; his stats,
+attacks, look and drops, and how the present works, are left for players to discover. This table is for developers; the repository is public, so it is not a real secret.
 
 **Scaling.** His Normal level is the replaced monster's (2, 16, 23, 30, 43 for Acts
 I–V), Nightmare and Hell superuniques use the area level, and his life (×4) and damage
@@ -62,7 +63,13 @@ follow from monlvl. His aura and fire bombs climb with act and difficulty:
   masks (Red = the whole body, Green = the lighter patches, Blue unused). His unit points
   at his own copy, `hd/d2rr/krampus/d2rr_krampus_variant.json`, with every level
   desaturated, brightened and tinted icy white-blue (as vanilla's grey clan tints grey);
-  the Helpers keep their clan colour. The values are first guesses, **not seen in game**.
+  the Helpers keep their clan colour. That alone did nothing in play (2026-12-01): a
+  superunique's whole body is recoloured by entry `Utrans` (superuniques.txt) of
+  `hd/global/palette/randtransforms.json`, and he kept the replaced superunique's (11
+  green in Acts I and IV, 13 cyan, 19 blue, 35 out of range). He now uses entry 28, plain
+  in vanilla, which the mod's copy of that table makes frost-white; Nihlathak, its only
+  vanilla user, moves to the equally plain 27. Ordinary uniques roll an entry at random,
+  so now and then one is frost-white. The brightness is a guess, **not seen in game**.
 - **Wrapped Present.** A new unique small charm (`uniqueitems.txt`: lvl 1, spawnable,
   not carry-one since presents drop; +10% magic find only, after resistances and light
   radius were cut) in every class's first free charstats item slot with `itemNquality` 7 (unique).
@@ -114,6 +121,7 @@ carrying a sack of presents on its back through a `UnitAttachmentComponent` on
 - `hd/d2rr/krampus/krampus_sack.json` (the attachment unit)
 - `hd/bvt/models/skin_sphere_lod0.model` ← `data/krampus/assets/sack_lod0.model`, in an
   unused vanilla test slot (the seasons use blend/glass/detail_normal_sphere)
+- `hd/global/palette/randtransforms.json` (the superunique colour table, entry 28 frost-white)
 - `hd/d2rr/krampus/sack_alb.texture` and `sack_orm.texture` (the model's material)
 
 ### The sack — `data/krampus/assets/`, built by `scripts/build-krampus-sack.mjs`

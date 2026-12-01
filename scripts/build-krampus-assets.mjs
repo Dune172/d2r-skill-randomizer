@@ -4,7 +4,8 @@
 //   node scripts/build-krampus-assets.mjs [--src D:/D2RModding/data/data]
 //
 // --src is a CASC extraction holding data/hd/character/enemy/goatman1.json
-// (scripts/extract-casc.ps1 -Files "data:data\hd\character\enemy\goatman1.json").
+// (scripts/extract-casc.ps1 -Files "data:data\hd\character\enemy\goatman1.json"), its
+// goatman1/goatman1_variant.json and hd/global/palette/randtransforms.json.
 // No d2rpp or Python: nothing here touches a model file.
 //
 // - d2rr_krampus.json: goatman1.json (the Moon Clan goat-demon) under a new token,
@@ -45,8 +46,7 @@ export const KRAMPUS_VARIANT = 'data/hd/d2rr/krampus/d2rr_krampus_variant.json';
  * highlights), Blue is unused (the masks are two-channel BC5) and set neutral. Vanilla's grey clan
  * (level4) desaturates Red toward a grey tint; Krampus does the same toward an icy
  * white-blue, brightened, with whiter patches. Every level gets it, so he is white
- * whichever clan his donor was. NOT SEEN IN GAME yet: the brightness (z) and tint
- * weights are first guesses to tune after a look.
+ * whichever clan his donor was. Not enough alone: see FROST_UNIQUE.
  */
 const FROST = {
   Red: { colorAdjustment: { x: 0, y: -1, z: 0.55, w: 1 }, colorTint: { x: 0.84, y: 0.93, z: 1, w: 1 } },
@@ -54,6 +54,28 @@ const FROST = {
   // Unused by the masks; neutral, so no clan colour can leak through.
   Blue: { colorAdjustment: { x: 0, y: 0, z: 0, w: 1 }, colorTint: { x: 0, y: 0, z: 0, w: 0 } },
 };
+
+/**
+ * Superuniques are coloured over their clan colour by entry Utrans of the game's
+ * randtransforms.json (one transform for the whole body), so in play he was the replaced
+ * superunique's green, cyan or blue. Entry KRAMPUS_UTRANS (src/lib/randomizer/mutations/
+ * krampus.ts) is plain in vanilla and frost-white here. Ordinary unique monsters roll an
+ * entry at random, so now and then one is frost-white too. The goat-man's fur and skin
+ * are dark (median luminance 58 of 255), hence the strong brightness (z). NOT SEEN IN GAME yet.
+ */
+export const RANDTRANSFORMS = 'data/hd/global/palette/randtransforms.json';
+export const KRAMPUS_UTRANS = 28;
+const FROST_UNIQUE = { colorAdjustment: { x: 0, y: -1, z: 2, w: 1 }, colorTint: { x: 0.9, y: 0.96, z: 1, w: 1 } };
+
+/** The game's randtransforms.json with the frost-white entry. */
+export function krampusRandTransforms(vanilla) {
+  const table = structuredClone(vanilla);
+  const entry = table.transforms[KRAMPUS_UTRANS];
+  const { x, y, z } = entry?.colorAdjustment ?? {};
+  if (table.transforms.length !== 30 || x || y || z || entry.colorTint.w) throw new Error(`randtransforms.json: entry ${KRAMPUS_UTRANS} is not the plain one expected`);
+  Object.assign(entry, structuredClone(FROST_UNIQUE));
+  return table;
+}
 
 /** goatman1_variant.json -> Krampus's own table, every clan level frost-white. */
 export function krampusVariant(goatmanVariant) {
@@ -163,11 +185,14 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/').replace(/
   const variantPath = `${SRC}/hd/character/enemy/goatman1/goatman1_variant.json`;
   const variantRaw = fs.readFileSync(variantPath);
   fs.writeFileSync(path.join(OUT, 'd2rr_krampus_variant.json'), JSON.stringify(krampusVariant(readJson(variantPath))));
+  const randPath = `${SRC}/hd/global/palette/randtransforms.json`;
+  const randRaw = fs.readFileSync(randPath);
+  fs.writeFileSync(path.join(OUT, 'randtransforms.json'), JSON.stringify(krampusRandTransforms(readJson(randPath))));
   const dataVersionBuild = fs.readFileSync('data/dataversionbuild.txt', 'utf8').trim();
   fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
     dataVersionBuild,
-    sources: { 'data/hd/character/enemy/goatman1.json': sha1(raw), [GOATMAN_VARIANT]: sha1(variantRaw) },
+    sources: { 'data/hd/character/enemy/goatman1.json': sha1(raw), [GOATMAN_VARIANT]: sha1(variantRaw), [RANDTRANSFORMS]: sha1(randRaw) },
     attach: SACK_ATTACH, scale: KRAMPUS_SCALE,
   }, null, 2) + '\n');
-  console.log(`Wrote ${OUT}/${KRAMPUS_TOKEN}.json, krampus_sack.json, d2rr_krampus_variant.json, manifest.json (build ${dataVersionBuild})`);
+  console.log(`Wrote ${OUT}/${KRAMPUS_TOKEN}.json, krampus_sack.json, d2rr_krampus_variant.json, randtransforms.json, manifest.json (build ${dataVersionBuild})`);
 }

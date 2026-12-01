@@ -40,6 +40,8 @@ export function krampusAssetFiles(): Map<string, Buffer> | null {
     ['hd/d2rr/krampus/krampus_sack.json', fs.readFileSync(path.join(dir, 'krampus_sack.json'))],
     // His own colour table: frost-white (scripts/build-krampus-assets.mjs).
     ['hd/d2rr/krampus/d2rr_krampus_variant.json', fs.readFileSync(path.join(dir, 'd2rr_krampus_variant.json'))],
+    // The superunique colour table with his frost-white entry (KRAMPUS_UTRANS).
+    ['hd/global/palette/randtransforms.json', fs.readFileSync(path.join(dir, 'randtransforms.json'))],
     ['hd/bvt/models/skin_sphere_lod0.model', fs.readFileSync(path.join(assets, 'sack_lod0.model'))],
     ['hd/d2rr/krampus/sack_alb.texture', fs.readFileSync(path.join(assets, 'sack_alb.texture'))],
     ['hd/d2rr/krampus/sack_orm.texture', fs.readFileSync(path.join(assets, 'sack_orm.texture'))],
