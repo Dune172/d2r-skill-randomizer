@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/Dune172/d2r-skill-randomizer/tools/ap-client/internal/game"
 	"github.com/Dune172/d2r-skill-randomizer/tools/ap-client/internal/ids"
@@ -81,6 +82,7 @@ func (a *app) pollSave(ctx context.Context) {
 		}
 	}
 	a.maybeReportGoal(ctx, st)
+	a.adviseOnCain(st, maxDifficulty)
 
 	// Kept for the area checks, which need the save to establish which
 	// difficulties the character has actually unlocked.
@@ -88,6 +90,46 @@ func (a *app) pollSave(ctx context.Context) {
 	a.lastState = st
 	a.mu.Unlock()
 	a.sendChecks(ctx, newIDs)
+}
+
+// adviseOnCain says, once per difficulty per run, how to reopen The Search for Cain.
+//
+// Leaving Act I before freeing Cain closes the quest for the rest of that game: the game
+// marks it closed (bit 14), never complete (bit 0), so no check is sent and the quest log
+// gives no way to finish it. The mark is dropped when the save is next loaded. Open Acts
+// makes leaving early the normal thing to do, so without this the check looks lost.
+func (a *app) adviseOnCain(st *save.State, maxDifficulty int) {
+	if st.CainClosed == [save.Difficulties]bool{} {
+		return
+	}
+	_, missing, ok := a.conn.Progress()
+	if !ok {
+		return
+	}
+	for d, advice := range cainAdvice(st, maxDifficulty, missing) {
+		if advice != "" {
+			a.note(fmt.Sprintf("cain %d", d), advice)
+		}
+	}
+}
+
+// cainAdvice is the advice per difficulty, empty where the quest is not closed or the
+// room has no such check left to find.
+func cainAdvice(st *save.State, maxDifficulty int, missing []int64) [save.Difficulties]string {
+	var out [save.Difficulties]string
+	for d, closed := range st.CainClosed {
+		if !closed || d > maxDifficulty {
+			continue
+		}
+		id, ok := ids.QuestLocationID(d, ids.CainAct, ids.CainQuestIndex)
+		if !ok || !slices.Contains(missing, id) {
+			continue
+		}
+		out[d] = fmt.Sprintf("%s: you left Act I before freeing Cain, so the game closed The Search for Cain "+
+			"until your next game. To get its check, Save and Exit in the Rogue Encampment, load the "+
+			"character again and free Cain before you go to another act.", save.DifficultyNames[d])
+	}
+	return out
 }
 
 // sendChecks persists then transmits. Persist BEFORE sending: a crash between the two

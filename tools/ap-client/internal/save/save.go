@@ -95,10 +95,19 @@ type State struct {
 	// "Search for Cain" quest word (bit 10), which is also what keeps the Cow Level shut
 	// for that character afterwards.
 	CowKingKilled [Difficulties]bool
+	// CainClosed is per difficulty: the game closed The Search for Cain because the
+	// character left Act I before freeing Cain. It is not a completion, and it lasts
+	// only until the save is next loaded (docs/archipelago/DESIGN_NOTES.md).
+	CainClosed [Difficulties]bool
 }
 
-// cowKingBit is the Cow King's flag in the Search for Cain quest word.
-const cowKingBit = 1 << 10
+// Bits of the Search for Cain quest word.
+const (
+	questDoneBit    = 1 << 0  // reward granted: the check
+	questPendingBit = 1 << 1  // Cain is free, Akara not yet spoken to
+	cowKingBit      = 1 << 10 // the Cow King's death, kept in this word
+	closedNowBit    = 1 << 14 // closed in this game without the player; cleared on load
+)
 
 // Parse reads a .d2s. It never writes.
 func Parse(data []byte) (*State, error) {
@@ -132,8 +141,10 @@ func Parse(data []byte) (*State, error) {
 			}
 		}
 
-		cain := base + questWordOffsets[0][3]
-		s.CowKingKilled[d] = binary.LittleEndian.Uint16(data[cain:cain+2])&cowKingBit != 0
+		cain := base + questWordOffsets[ids.CainAct][ids.CainQuestIndex]
+		cainWord := binary.LittleEndian.Uint16(data[cain : cain+2])
+		s.CowKingKilled[d] = cainWord&cowKingBit != 0
+		s.CainClosed[d] = cainWord&closedNowBit != 0 && cainWord&(questDoneBit|questPendingBit) == 0
 
 		wpBase := waypointDataStart + d*waypointBlockSize + waypointBitsOffset
 		for i := 0; i < waypointCount; i++ {

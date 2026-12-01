@@ -61,6 +61,12 @@ func WaypointAct(index int) int {
 	return -1
 }
 
+// The Search for Cain, as an act and quest index (QuestNames).
+const (
+	CainAct        = 0
+	CainQuestIndex = 3
+)
+
 // QuestNames is indexed [act][questIndex], in the game's quest order.
 var QuestNames = [][]string{
 	{"Den of Evil", "Sisters' Burial Grounds", "Tools of the Trade", "The Search for Cain", "The Forgotten Tower", "Sisters to the Slaughter"},
