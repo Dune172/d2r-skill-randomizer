@@ -212,6 +212,7 @@ test('December lineup applies cleanly to the real tables', () => {
     assert.equal(cell(su, row, 'Class'), id, spawn.superunique);
     assert.equal(cell(su, row, 'Name'), krampus.KRAMPUS_NAME_KEY);
     assert.deepEqual(['Mod1', 'Mod2', 'Mod3'].map(c => cell(su, row, c)), ['18', '7', '5']);
+    assert.deepEqual(['Utrans', 'Utrans(N)', 'Utrans(H)'].map(c => cell(su, row, c)), Array(3).fill(krampus.KRAMPUS_UTRANS), 'frost-white');
     for (const c of ['TC', 'TC(N)', 'TC(H)']) assert.ok(tcNames.has(cell(su, row, c)), `${spawn.superunique} ${c}`);
     for (const c of ['TC Desecrated', 'TC(N) Desecrated', 'TC(H) Desecrated']) {
       const v = cell(su, row, c);
@@ -227,6 +228,15 @@ test('December lineup applies cleanly to the real tables', () => {
     assert.ok(ctx.monsterGraphics[id], 'HD token for Krampus');
     assert.ok(ctx.monsterGraphics[krampus.krampusMinionId(spawn.act)], 'HD token for his goat-men');
   }
+  // His colour entry is his alone among superuniques, and in the shipped table only that
+  // entry differs from the plain ones around it.
+  assert.equal(su.rows.filter(r => cell(su, r, 'Utrans') === krampus.KRAMPUS_UTRANS).length, krampus.KRAMPUS_SPAWNS.length);
+  assert.equal(cell(su, findRow(su, 'Nihlathak Boss', 'Superunique'), 'Utrans'), '27');
+  const rand = JSON.parse(fs.readFileSync('data/krampus/randtransforms.json', 'utf8')).transforms;
+  assert.equal(rand.length, 30);
+  const colour = t => JSON.stringify({ ...t, name: '' });
+  for (const i of [24, 25, 26, 29]) assert.equal(colour(rand[i]), colour(rand[27]), `entry ${i} plain`);
+  assert.deepEqual([rand[28].colorAdjustment.y, rand[28].colorTint.w], [-1, 1], 'entry 28 frost-white');
   const hc = ms.rows.map(r => cell(ms, r, '*hcIdx')).filter(Boolean); // the Expansion divider is blank
   assert.equal(new Set(hc).size, hc.length, 'unique monstats hcIdx');
 
