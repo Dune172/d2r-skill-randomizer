@@ -18,6 +18,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.353',
+    date: 'December 2026',
+    tagline: 'Krampus gets his own color',
+    notes: [
+      'Krampus now has his own color. Before, he took the color of the monster he replaced. Only his look changes, so a Krampusnacht run you have started is fine as it is; download the challenge again if you want to see it',
+    ],
+  },
+  {
     version: 'v0.352',
     date: 'November 2026',
     tagline: 'Archipelago: reopening The Search for Cain',
@@ -59,12 +67,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     tagline: 'December’s challenge: Krampusnacht',
     notes: [
       'December’s challenge is Krampusnacht: Dead Reckoning, Krampus Is Coming and Cold Snap on seed 24066, from December 1 to December 31',
-      'New mutation, Krampus Is Coming, exclusive to December. Krampus is hiding somewhere in every act, and finding him is up to you: a hulking, frost-white goat-demon with a sack of presents on his back, four times the life, Cold Enchanted, Cursed and Extra Strong, a Holy Freeze aura, and fire bombs he throws from his sack. He grows stronger with every act and difficulty. His escort of goat-men are Krampus’s Helpers. When he dies his sack bursts: that act boss’s haul, twice over',
-      'Every new character in the challenge starts with a Wrapped Present: a unique small charm with +10% magic find. Transmute it alone in the Horadric Cube to unwrap it into a random Nightmare-level unique weapon, armor, ring or amulet',
-      'More Wrapped Presents drop: 1 in 10 from Krampus, 1 in 100 from Nightmare and Hell bosses and superuniques, and 1 in 10,000 from any other monster',
+      'New mutation, Krampus Is Coming, exclusive to December. Krampus is hiding somewhere in every act, and finding him is up to you',
+      'Every new character in the challenge starts with a Wrapped Present: keep it or open it',
       'Early test builds of a challenge get that challenge’s season, so December’s builds have Winter Towns before December 1',
       'New mutation, Cold Snap, exclusive to December. Champion packs, unique monsters and every superunique are Cold Enchanted, so they burst into a frost nova when they die. Every monster’s cold attacks pierce 10 of your cold resistance, even at the 75% cap',
-      'Krampus’s look is HD only; in classic graphics he is a Moon Clan goat-man',
+      'Krampus’s look is HD only',
       'Glass Cannon now takes Thorns out of the skill shuffle, so neither you nor your mercenary can get it. It applies when you pick Glass Cannon on the Generate page and in challenges from now on; past challenges keep their skill trees',
       'Krampusnacht is the first challenge played with Open Acts: Acts II and III are open from the start and the quest items are shuffled. Play one of the starter characters in the download (each carries its Wrapped Present); the README in the starter-saves folder says where they go',
       'Shuffled skills now stay within 6 levels of where they normally unlock, so a level-18 skill can land anywhere from level 12 to 24 but no longer at level 1. Two things pushed skills far from home: the step that keeps werewolf and werebear attacks with their form, and classes dealt too few (or too many) low-level skills. It applies on the Generate page and in challenges from now on; past challenges keep their skill trees',

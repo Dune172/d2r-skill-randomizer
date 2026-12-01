@@ -71,6 +71,16 @@ export const KRAMPUS_NAME_KEY = 'D2RR_Krampus';
 export const KRAMPUS_HELPER_KEY = 'D2RR_KrampusHelper';
 const KRAMPUS_MODS = ['18', '7', '5']; // cold (Cold Enchanted), curse (Cursed), strong (Extra Strong)
 const HP_MULT = 4;
+/**
+ * His colour. A superunique's whole body is coloured by entry Utrans of
+ * hd/global/palette/randtransforms.json, over its clan colour; he used to keep the
+ * replaced superunique's, so he was green, cyan or blue. Entry 28 is plain in vanilla and
+ * frost-white in the copy the mod ships (scripts/build-krampus-assets.mjs). Its only
+ * vanilla user, Nihlathak, moves to 27, which is plain too. NOT SEEN IN GAME yet.
+ */
+export const KRAMPUS_UTRANS = '28';
+const PLAIN_UTRANS = '27';
+const UTRANS_COLS = ['Utrans', 'Utrans(N)', 'Utrans(H)'];
 export const krampusMonprop = (act: number) => `d2rr_krampus${act}`;
 /**
  * Holy Freeze aura level and Fire Blast (chance %, level) by difficulty (Normal,
@@ -139,7 +149,7 @@ export function applyKrampus(ctx: MutationContext): void {
   for (const c of ['Id', '*hcIdx', 'BaseId', 'Level', 'NameStr', 'minion1', 'minion2', ...HP_COLS, ...EXP_COLS]) {
     if (!mh.includes(c)) throw new Error(`Krampus: monstats.txt has no ${c} column`);
   }
-  for (const c of ['Superunique', 'Name', 'Class', 'Mod1', 'Mod2', 'Mod3', ...TC_COLS.flat()]) {
+  for (const c of ['Superunique', 'Name', 'Class', 'Mod1', 'Mod2', 'Mod3', ...UTRANS_COLS, ...TC_COLS.flat()]) {
     if (!sh.includes(c)) throw new Error(`Krampus: superuniques.txt has no ${c} column`);
   }
   const tcNames = new Set(ctx.treasureclass.rows.map(r => r[0]));
@@ -163,6 +173,9 @@ export function applyKrampus(ctx: MutationContext): void {
     mr.push(mh.map(h => m[h] ?? ''));
   };
 
+  for (const row of sr) {
+    for (const c of UTRANS_COLS) if (row[sh.indexOf(c)] === KRAMPUS_UTRANS) row[sh.indexOf(c)] = PLAIN_UTRANS;
+  }
   for (const spawn of KRAMPUS_SPAWNS) {
     const su = sr.find(r => r[sh.indexOf('Superunique')] === spawn.superunique);
     if (!su) throw new Error(`Krampus: superunique ${spawn.superunique} not found`);
@@ -193,6 +206,7 @@ export function applyKrampus(ctx: MutationContext): void {
     su[sh.indexOf('Class')] = krampus.Id;
     su[sh.indexOf('Name')] = KRAMPUS_NAME_KEY;
     ['Mod1', 'Mod2', 'Mod3'].forEach((c, i) => { su[sh.indexOf(c)] = KRAMPUS_MODS[i]; });
+    for (const c of UTRANS_COLS) su[sh.indexOf(c)] = KRAMPUS_UTRANS;
     TC_COLS.forEach(([col, desecrated], d) => {
       const tc = spawn.tc[d];
       if (!tcNames.has(tc)) throw new Error(`Krampus: treasure class ${tc} not found`);

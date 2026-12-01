@@ -80,4 +80,6 @@
 // v74: item randomization keeps class items (class bases, class sets and runewords, staves,
 // wands, scepters) on their class, with skills from the seed's trees; challenge 18 plays
 // with item randomization at level 2. Mods with vanilla items are unchanged.
-export const PIPELINE_VERSION = 74;
+// v75: Krampus is frost-white (superuniques Utrans 28 and a randtransforms.json with that
+// entry; Nihlathak takes the identical plain 27). Look only; challenge 18 only.
+export const PIPELINE_VERSION = 75;

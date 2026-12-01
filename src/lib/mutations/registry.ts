@@ -153,13 +153,8 @@ export const MUTATIONS: Record<number, MutationDef> = {
     name: 'Krampus Is Coming',
     emoji: '😈',
     description:
-      'Krampus is hiding somewhere in every act. Find him: a hulking, frost-white goat-demon ' +
-      'with a sack of presents on his back, four times the life, a curse, a Holy Freeze aura and ' +
-      'fire bombs he throws from his sack, with a pack of his Helpers. He grows stronger with every ' +
-      'act and difficulty. He bursts into a frost nova when he dies and his sack spills an act ' +
-      'boss\'s haul twice over. Everyone starts with a Wrapped Present: keep it for its magic ' +
-      'find, or unwrap it in the Horadric Cube for a random unique. Krampus, bosses and, ' +
-      'very rarely, any monster can drop more.',
+      'Krampus is hiding somewhere in every act. Every new character starts with a Wrapped ' +
+      'Present: keep it or open it.',
   },
   21: {
     id: 'cold-snap',
