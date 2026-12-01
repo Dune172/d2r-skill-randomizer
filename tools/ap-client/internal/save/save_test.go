@@ -316,3 +316,50 @@ func TestCowKingFlagIsReadPerDifficulty(t *testing.T) {
 		t.Fatalf("quests %v", st.CompletedQuests)
 	}
 }
+
+// Leaving Act I before freeing Cain sets bit 14 of his quest word and nothing else
+// (0x4000, measured in D2R saves). It is a closed quest for that game, never a check.
+func TestCainClosedIsReadPerDifficultyAndIsNotACheck(t *testing.T) {
+	for _, c := range []struct {
+		word   uint16
+		closed bool
+		done   bool
+	}{
+		{0x0000, false, false},                   // not started, or the mark was cleared on load
+		{0x4000, true, false},                    // closed by leaving Act I
+		{0x4000 | 1<<2, true, false},             // the same, with Akara's task taken
+		{0x4000 | cowKingBit, true, false},       // the Cow King's death shares the word
+		{0x4000 | questDoneBit, false, true},     // done is done
+		{0x1001, false, true},                    // the site's own Open Acts starters
+		{0x4000 | questPendingBit, false, false}, // Cain is free: Akara still grants it
+		{cowKingBit, false, false},
+	} {
+		data := syntheticSave("Cain")
+		off := questDataStart + 1*questBlockSize + questWordOffsets[0][3] // Nightmare
+		binary.LittleEndian.PutUint16(data[off:], c.word)
+		st, err := Parse(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.CainClosed != [Difficulties]bool{false, c.closed, false} {
+			t.Errorf("%#04x: closed %v, want %v on Nightmare", c.word, st.CainClosed, c.closed)
+		}
+		if got := len(st.CompletedQuests) == 1; got != c.done {
+			t.Errorf("%#04x: completed %v, want done=%v", c.word, st.CompletedQuests, c.done)
+		}
+	}
+}
+
+// A real save: an Open Acts character that went to Lut Gholein without freeing Cain.
+func TestCainClosedInARealSave(t *testing.T) {
+	st, err := ParseFile(filepath.Join("..", "..", "..", "..", "scripts", "open-acts-spike", "saves", "Spiketest.d2s"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.CainClosed != [Difficulties]bool{true, false, false} {
+		t.Errorf("closed %v, want Normal only", st.CainClosed)
+	}
+	if len(st.CompletedQuests) != 0 {
+		t.Errorf("completed %v, want none", st.CompletedQuests)
+	}
+}

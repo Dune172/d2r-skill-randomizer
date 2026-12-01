@@ -24,7 +24,9 @@
  *              (0x1001: reward granted, quest log updated) in every difficulty, except
  *              for Archipelago (its quests are checks), so Cain is
  *              free from the start: once a character has left Act I he could no longer be
- *              rescued (seen in game 2026-11-29). Completed, the Cairn Stones should open Tristram
+ *              rescued (seen in game 2026-11-29). The game marks that with 0x4000, which the
+ *              next load clears, so it seems to last for that game only (see
+ *              docs/archipelago/DESIGN_NOTES.md). Completed, the Cairn Stones should open Tristram
  *              without the Scroll of Inifuss, as they do for Tristram runs (not yet seen in game).
  *   'WS' at 701: 8-byte header, then 3 × 24 bytes: 02 01, then the waypoint bitfield
  *              bit 9 = Lut Gholein, 18 = Kurast Docks, 27 = Pandemonium Fortress,

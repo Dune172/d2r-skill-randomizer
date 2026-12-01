@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -245,5 +246,38 @@ func TestSlotDataSetsTheGoalType(t *testing.T) {
 	a.applySlotData(map[string]any{"goal_difficulty": float64(0), "goal_act": float64(4)})
 	if a.goalType != goalBoss {
 		t.Fatal("a room without goal_type is not a boss goal")
+	}
+}
+
+// The advice names how to reopen Cain's quest, only where the room still wants its check.
+func TestCainAdvice(t *testing.T) {
+	cain := func(d int) int64 {
+		id, ok := ids.QuestLocationID(d, ids.CainAct, ids.CainQuestIndex)
+		if !ok {
+			t.Fatalf("no Cain check on difficulty %d", d)
+		}
+		return id
+	}
+	if got := ids.QuestNames[ids.CainAct][ids.CainQuestIndex]; got != "The Search for Cain" {
+		t.Fatalf("Cain's quest is %q", got)
+	}
+	closed := &save.State{CainClosed: [save.Difficulties]bool{true, true, false}}
+	all := []int64{cain(0), cain(1), cain(2)}
+
+	got := cainAdvice(closed, 2, all)
+	if got[0] == "" || got[1] == "" || got[2] != "" {
+		t.Fatalf("advice %q", got)
+	}
+	if !strings.Contains(got[1], "nightmare") || !strings.Contains(got[1], "Save and Exit") {
+		t.Errorf("advice %q", got[1])
+	}
+	if got := cainAdvice(closed, 0, all); got[0] == "" || got[1] != "" {
+		t.Errorf("past the highest difficulty in play: %q", got)
+	}
+	if got := cainAdvice(closed, 2, []int64{cain(1)}); got[0] != "" || got[1] == "" {
+		t.Errorf("Normal's check is already found: %q", got)
+	}
+	if got := cainAdvice(&save.State{}, 2, all); got != [save.Difficulties]string{} {
+		t.Errorf("nothing is closed: %q", got)
 	}
 }

@@ -68,6 +68,9 @@ The app also runs from a command prompt:
 
 ## Playing
 
+- Free Cain before you go to another act. Leaving Act I first closes The Search for Cain
+  for the rest of that game. To reopen it, Save and Exit in the Rogue Encampment and load
+  the character again.
 - Skill points arrive as unspent points while the app is running, a second or two after
   the room sends them. Open the skill tree and spend them on any skill your level allows
   (skills keep their usual level requirements). Levelling up gives none. There is nothing to

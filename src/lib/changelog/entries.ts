@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.352',
+    date: 'November 2026',
+    tagline: 'Archipelago: reopening The Search for Cain',
+    notes: [
+      'Archipelago: leaving Act I before freeing Cain closes The Search for Cain for that game. The companion app now says when that has happened and how to reopen the quest for its check: Save and Exit in the Rogue Encampment, load the character again and free Cain before going to another act',
+      'The checks themselves are the same. Download the app again to get this in a room that is already running',
+    ],
+  },
+  {
     version: 'v0.351',
     date: 'November 2026',
     tagline: 'Archipelago gets the Generate page’s settings',
