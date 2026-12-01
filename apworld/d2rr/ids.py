@@ -128,6 +128,8 @@ def all_item_names() -> dict[str, int]:
 GOAL_BOSSES: list[str] = ["Andariel", "Duriel", "Mephisto", "Diablo", "Baal"]
 GOAL_QUEST_INDEX: list[int] = [5, 5, 5, 1, 5]
 BAAL_ACT = 4
+# (act, quest index). Its soulstone comes from Mephisto, in the act before.
+HELLS_FORGE = (3, 2)
 
 # Roughly the character level on leaving each act, per difficulty. A level milestone
 # beyond the goal's figure is not a location: it is somebody else's item stranded behind

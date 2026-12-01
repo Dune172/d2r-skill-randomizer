@@ -19,8 +19,10 @@
  *   contract 6 tables      stats.keys, keyGates (only with keyItems), baseAttributes and
  *                          messageBox, starterSave, and nothing else
  *   Open Acts              with openActs, one ready-made character for the class with
- *                          Acts II and III open, no skill points, no quest done; without,
- *                          no character and starterSave null
+ *                          the room's acts open (II-III unless it says), no skill points,
+ *                          no quest done; without, no character and starterSave null
+ *   mod settings           the Generate page's settings do what they say, and at their
+ *                          defaults the mod keeps its mercenary auras and starting Cube
  *   key stat               ap_keys exists at the manifest's id, is saved and survives at
  *                          zero; it is the only stat the mod adds
  *   no potions             no class starts with the old Sigils, Draught, Receipt or Tonic,
@@ -58,7 +60,7 @@ const REMOVED_ITEMS = ['hrt', 'sol', 'elx', 'hrb', 'mpf'];
 /** Required level by tree row, as skills-writer.ts sets it for every mod. */
 const ROW_REQLEVEL = [1, 6, 12, 18, 24, 30];
 
-const VANILLA = Object.fromEntries(['itemstatcost', 'cubemain', 'misc'].map(name =>
+const VANILLA = Object.fromEntries(['itemstatcost', 'cubemain', 'misc', 'monstats', 'setitems', 'itemtypes'].map(name =>
   [name, parseTsv(readFileSync(new URL(`../data/txt/${name}.txt`, import.meta.url), 'utf8'))]));
 
 const CASES = [
@@ -75,6 +77,15 @@ const CASES = [
   { seed: 1234, characterClass: 'pal', savepath: 'ap_test_pal_pooled', options: { keyItems: true, pooledStats: true } },
   { seed: 1234, characterClass: 'pal', savepath: 'ap_test_pal_open', options: { openActs: true } },
   { seed: 7,    characterClass: 'ama', savepath: 'ap_test_ama_open', options: { openActs: true, keyItems: true } },
+  { seed: 1234, characterClass: 'pal', savepath: 'ap_test_pal_through4', options: {
+    openActs: true, openActsThrough: 4, hardcoreStarter: true, starterName: 'Swan-ny', mercenaryAuras: false,
+    startingCube: false, noPrerequisites: true, xpMultiplier: 1.5, xpActs: [1], xpDifficulties: [1] } },
+  { seed: 1234, characterClass: 'sor', savepath: 'ap_test_sor_all', options: {
+    keyItems: true, pooledStats: true, monsterShuffle: true, shuffleAmount: 50, disableChat: true, teleportStaff: true,
+    teleportStaffSource: 'Griswold', teleportStaffLevel: 18, teleportStaffSpeed: false, anyClassItems: true,
+    itemStats: 2 } },
+  { seed: 31337, characterClass: 'dru', savepath: 'ap_test_dru_seasonal', options: {
+    openActs: true, openActsThrough: 2, seasonal: true } },
 ];
 
 function parseTsv(text) {
@@ -195,7 +206,8 @@ async function verifyCase(c) {
     // A prerequisite must be a skill of the same class, or the tree could never open.
     if (reqs.some(name => classOf.get(name) !== row[cClass])) badReq++;
   });
-  check(failures, withReq >= 10, `only ${withReq} of the class's skills have a prerequisite; the tree's chains are missing`);
+  if (c.options?.noPrerequisites) check(failures, withReq === 0, `${withReq} skills have a prerequisite with noPrerequisites`);
+  else check(failures, withReq >= 10, `only ${withReq} of the class's skills have a prerequisite; the tree's chains are missing`);
   check(failures, badReq === 0, `${badReq} class rows name a prerequisite outside their class`);
 
   // --- manifest <-> skills.txt agreement ----------------------------------
@@ -252,7 +264,9 @@ async function verifyCase(c) {
       // as checks) must all be untouched, or a new character would report quests done.
       const questWords = [[1, 6], [9, 14], [17, 22], [25, 27], [33, 38]].flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i));
       for (let d = 0; d < 3; d++) {
-        check(failures, word(d, 7) !== 0 && word(d, 15) !== 0, `difficulty ${d}: Acts II and III are not open`);
+        const through = c.options.openActsThrough ?? 3;
+        [[2, 7], [3, 15], [4, 23]].forEach(([act, w]) => check(failures, (word(d, w) !== 0) === (act <= through),
+          `difficulty ${d}: Act ${act} is ${word(d, w) !== 0 ? 'open' : 'closed'} with acts open through ${through}`));
         check(failures, questWords.every(w => word(d, w) === 0), `difficulty ${d}: the starter save has a quest marked done`);
       }
       // The skill section ("if") follows the stats ("gf"), which follow the waypoints.
@@ -260,6 +274,11 @@ async function verifyCase(c) {
       check(failures, skills > 0 && save.subarray(skills + 2, skills + 32).every(b => b === 0),
         "the starter save has a skill point spent: every point must be Archipelago's");
       check(failures, save[21] === 0, 'the starter save has progressed past Normal');
+      check(failures, ((save[20] & 4) !== 0) === (c.options.hardcoreStarter === true), 'the starter save has the wrong hardcore flag');
+      if (c.options.starterName) {
+        check(failures, tables.starterSave === `starter-saves/${c.options.starterName}.d2s`
+          && save.toString('latin1', 299, 315).replace(/\0+$/, '') === c.options.starterName, 'the starter save does not carry the room\'s name');
+      }
     }
   } else {
     check(failures, starters.length === 0 && tables.starterSave === null, 'a mod without Open Acts ships a character');
@@ -298,7 +317,7 @@ async function verifyCase(c) {
       const items = Array.from({ length: 10 }, (_, i) => row[cs.headers.indexOf(`item${i + 1}`)]);
       const removed = items.filter(code => REMOVED_ITEMS.includes(code));
       check(failures, removed.length === 0, `${row[0]} still starts with ${removed.join(', ')}`);
-      check(failures, items.includes('box'), `${row[0]} does not start with the Horadric Cube`);
+      check(failures, items.includes('box') === (c.options?.startingCube !== false), `${row[0]} has the wrong starting Horadric Cube`);
     }
   }
   // misc.txt ships only when another feature edits it; if it does, these rows are vanilla.
@@ -414,7 +433,37 @@ async function verifyCase(c) {
     }
   }
 
-  // --- no seasonal overlay ------------------------------------------------
+  // --- the Generate page's settings ---------------------------------------
+  const o = c.options ?? {};
+  check(failures, (read('global/excel/hireling.txt') !== null) === (o.mercenaryAuras !== false), 'mercenary auras: hireling.txt is wrong');
+  check(failures, (read('layouts/chatpanel.json') !== null) === (o.disableChat === true), 'disable chat: chatpanel.json is wrong');
+  const uniques = parseTsv(read('global/excel/uniqueitems.txt') ?? '');
+  const staffRow = uniques.rows.find(r => r[0] === 'Astral Wayfarer');
+  check(failures, (staffRow !== undefined) === (o.teleportStaff === true), 'the Teleport Staff is wrong');
+  if (o.teleportStaff && staffRow) {
+    check(failures, staffRow[col(uniques.headers, 'lvl req')] === String(o.teleportStaffLevel), 'Teleport Staff: wrong required level');
+    check(failures, (staffRow[col(uniques.headers, 'prop2')] === 'move1') === (o.teleportStaffSpeed !== false), 'Teleport Staff: wrong speed');
+    const su = parseTsv(read('global/excel/superuniques.txt') ?? '');
+    const dropper = su.rows.find(r => r[col(su.headers, 'Superunique')] === o.teleportStaffSource);
+    check(failures, dropper?.[col(su.headers, 'TC')] === 'TC_AstralWayfarer', `Teleport Staff: ${o.teleportStaffSource} does not drop it`);
+  }
+  const types = parseTsv(read('global/excel/itemtypes.txt') ?? '');
+  const orb = types.rows.find(r => r[col(types.headers, 'Code')] === 'orb');
+  check(failures, (orb?.[col(types.headers, 'Class')] === '') === (o.anyClassItems === true), 'class items: the orb has the wrong class lock');
+  const sets = parseTsv(read('global/excel/setitems.txt') ?? '');
+  const rerolled = sets.rows.filter((r, i) => r[col(sets.headers, 'prop1')] !== VANILLA.setitems.rows[i][col(VANILLA.setitems.headers, 'prop1')]).length;
+  check(failures, o.itemStats ? rerolled > 20 : rerolled < 20, `item stats: ${rerolled} set items have a new first line`);
+  if (Array.isArray(o.xpActs) && !o.monsterShuffle) {
+    const mon = parseTsv(read('global/excel/monstats.txt') ?? '');
+    const exp = (table, header) => Number(table.rows.find(r => r[0] === 'zombie1')[col(table.headers, header)]);
+    const want = Math.round(exp(VANILLA.monstats, 'Exp') * o.xpMultiplier);
+    check(failures, Math.abs(exp(mon, 'Exp') - want) <= 1 && exp(mon, 'Exp(N)') === exp(VANILLA.monstats, 'Exp(N)'),
+      `XP: zombie1 gives ${exp(mon, 'Exp')} / ${exp(mon, 'Exp(N)')}, expected ${want} / vanilla`);
+  }
+
+  // --- no seasonal overlay unless the room asks -----------------------------
+  const month = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'numeric' }).format(new Date()));
+  const seasonNow = [10, 11].includes(month) ? 'autumn' : [12, 1].includes(month) ? 'winter' : null;
   for (const season of ['autumn', 'winter']) {
     const overlayPath = new URL(`../data/${season}/overlay.zip`, import.meta.url);
     if (!existsSync(overlayPath)) continue;
@@ -423,14 +472,15 @@ async function verifyCase(c) {
       .map(e => e.entryName);
     const shipped = new Set(entries.map(e => e.entryName.split(String.fromCharCode(92)).join('/')));
     const leaked = overlayFiles.filter(f => shipped.has(`${manifest.modName}/${manifest.modName}.mpq/data/${f}`));
-    check(failures, leaked.length === 0, `${leaked.length} ${season} overlay files shipped, e.g. ${leaked[0]}`);
+    if (o.seasonal && season === seasonNow) check(failures, leaked.length > 0, `no ${season} overlay files shipped although asked for`);
+    else if (!o.seasonal) check(failures, leaked.length === 0, `${leaked.length} ${season} overlay files shipped, e.g. ${leaked[0]}`);
   }
 
   // --- same tree as the public seed ---------------------------------------
   const preview = await fetch(`${BASE}/api/preview`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ seed: c.seed }),
+    body: JSON.stringify({ seed: c.seed, ...(o.shuffleAmount ? { shuffleAmount: o.shuffleAmount } : {}) }),
   }).then(r => r.json());
   const previewClass = (preview.classes ?? []).find(x => x.code === c.characterClass);
   check(failures, previewClass !== undefined, 'spoiler has no entry for this class');

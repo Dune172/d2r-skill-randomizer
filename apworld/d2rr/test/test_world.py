@@ -1,4 +1,7 @@
+import unittest
+
 from .. import ids, rules
+from ..options import OpenActs, XPMultiplier
 from . import D2RRTestBase
 
 EVERYTHING = {"key_items": True, "stat_points": "pooled", "trap_percentage": 15}
@@ -129,6 +132,88 @@ class TestClosedActs(D2RRTestBase):
         self.assertTrue(self.can_reach_location(travincal))
 
 
+class TestActFourOpen(D2RRTestBase):
+    """Act IV is entered from Act I too, but Hell's Forge needs Mephisto's soulstone."""
+    options = {"key_items": True, "goal_boss": "diablo", "open_acts": "acts_2_to_4"}
+
+    def test_act_four_does_not_wait_for_mephisto(self) -> None:
+        izual = ids.quest_location_name(0, 3, 0)
+        diablo = ids.quest_location_name(0, 3, 1)
+        forge = ids.quest_location_name(0, *ids.HELLS_FORGE)
+        self.collect(self.get_items_by_name([ids.SKILL_POINT_ITEM, ids.STAT_POINTS_ITEM]))
+        self.assertTrue(self.can_reach_location(izual))
+        self.assertTrue(self.can_reach_location(diablo))
+        self.assertFalse(self.can_reach_location(forge))
+        self.collect(self.get_items_by_name(ids.HORADRIC_KEY_ITEM))
+        self.assertTrue(self.can_reach_location(forge))
+
+    def test_the_mod_is_told(self) -> None:
+        slot_data = self.world.fill_slot_data()
+        self.assertEqual(slot_data["open_acts_through"], 4)
+        self.assertEqual(slot_data["mod_options"]["openActsThrough"], 4)
+
+
+class TestOnlyActTwoOpen(D2RRTestBase):
+    """With only Act II open, Act III waits for the staff as in the base game."""
+    options = {"key_items": True, "goal_boss": "baal", "open_acts": "act_2"}
+
+    def test_act_three_waits_for_the_staff(self) -> None:
+        travincal = ids.quest_location_name(0, 2, 4)
+        self.collect(self.get_items_by_name([ids.SKILL_POINT_ITEM, ids.STAT_POINTS_ITEM]))
+        self.assertFalse(self.can_reach_location(travincal))
+        self.collect(self.get_items_by_name(ids.HORADRIC_KEY_ITEM)[:ids.KEYS_FOR_HORADRIC_STAFF])
+        self.assertTrue(self.can_reach_location(travincal))
+
+
+class TestModSettingsAreTheSitesDefaults(D2RRTestBase):
+    """With no settings in the YAML, the mod is the one rooms made before 0.9.0 got."""
+
+    def test_defaults(self) -> None:
+        self.assertEqual(self.world.fill_slot_data()["mod_options"], {
+            "keyItems": False, "pooledStats": True, "xpMultiplier": 3.0, "xpActs": [1, 2, 3, 4, 5],
+            "xpDifficulties": [1, 2, 3], "monsterShuffle": True, "openActs": True, "openActsThrough": 3,
+            "hardcoreStarter": False, "starterName": "", "noPrerequisites": False, "shuffleAmount": 100,
+            "disableChat": False, "seasonal": False, "teleportStaff": False,
+            "teleportStaffSource": "Corpsefire", "teleportStaffLevel": 1, "teleportStaffSpeed": True,
+            "startingCube": True, "anyClassItems": False, "itemStats": 0, "mercenaryAuras": True,
+        })
+
+
+class TestModSettingsReachTheMod(D2RRTestBase):
+    options = {
+        "xp_multiplier": "1_5x", "xp_acts": ["Act II", "Act I"], "xp_difficulties": ["Normal"],
+        "hardcore_starter": True, "starter_name": " Swan-ny ", "no_prerequisites": True, "shuffle_amount": 50,
+        "disable_chat": True, "seasonal_decorations": True, "teleport_staff": True,
+        "teleport_staff_source": "coldworm", "teleport_staff_level": 18, "teleport_staff_speed": False,
+        "starting_cube": False, "any_class_items": True, "item_stats": "fully_random", "mercenary_auras": False,
+        "monster_shuffle": False, "open_acts": "act_2",
+    }
+
+    def test_every_setting(self) -> None:
+        self.assertEqual(self.world.fill_slot_data()["mod_options"], {
+            "keyItems": False, "pooledStats": True, "xpMultiplier": 1.5, "xpActs": [1, 2],
+            "xpDifficulties": [1], "monsterShuffle": False, "openActs": True, "openActsThrough": 2,
+            "hardcoreStarter": True, "starterName": "Swan-ny", "noPrerequisites": True, "shuffleAmount": 50,
+            "disableChat": True, "seasonal": True, "teleportStaff": True,
+            "teleportStaffSource": "Coldworm the Burrower", "teleportStaffLevel": 18, "teleportStaffSpeed": False,
+            "startingCube": False, "anyClassItems": True, "itemStats": 2, "mercenaryAuras": False,
+        })
+
+
+class TestOlderPlayerFilesStillWork(unittest.TestCase):
+    """xp_multiplier was a range from 1 to 3 and open_acts a toggle before 0.9.0."""
+
+    def test_xp_multiplier(self) -> None:
+        for old, new in ((1, 100), (2, 200), (3, 300), ("2", 200), ("2_5x", 250)):
+            self.assertEqual(XPMultiplier.from_any(old).value, new)
+        self.assertIn(XPMultiplier.from_any("random-range-1-3").value, XPMultiplier.name_lookup)
+        self.assertEqual(XPMultiplier.get_option_name(250), "2.5x")
+
+    def test_open_acts(self) -> None:
+        for old, new in ((True, 3), (False, 0), ("true", 3), ("off", 0), ("none", 0), ("acts_2_to_4", 4)):
+            self.assertEqual(OpenActs.from_any(old).value, new)
+
+
 class TestUniversalTrackerRebuildsTheSlot(D2RRTestBase):
     options = {"goal_difficulty": "nightmare", "goal_boss": "mephisto", "include_areas": False,
                "logic_difficulty": "strict", "open_acts": False, **EVERYTHING}
@@ -152,6 +237,10 @@ class TestUniversalTrackerRebuildsTheSlot(D2RRTestBase):
         self.assertEqual(world._active_location_names(), locations)
         self.assertEqual(world.options.logic_difficulty.value, 2)
         self.assertFalse(world.options.open_acts.value)
+        # A room made before 0.9.0 says only that Open Acts was on: Acts II and III.
+        world.use_tracker_slot_data({k: v for k, v in slot_data.items() if k != "open_acts_through"}
+                                    | {"open_acts": True})
+        self.assertEqual(world.options.open_acts.value, 3)
         self.assertTrue(world.options.key_items.value)
         self.assertEqual(world.options.stat_points.value, world.options.stat_points.option_pooled)
 

@@ -13,6 +13,7 @@ scripts/verify-ap-ids.mjs diffs the two implementations.
 
 import hashlib
 import logging
+import re
 
 from typing import Any
 
@@ -20,10 +21,13 @@ from BaseClasses import Item, ItemClassification, Location, Region, Tutorial
 from worlds.AutoWorld import WebWorld, World
 
 from . import ids, rules
-from .options import OPTION_GROUPS, OPTION_PRESETS, D2RROptions
+from .options import OPTION_GROUPS, OPTION_PRESETS, D2RROptions, XPActs, XPDifficulties
 
 # Bumped when slot_data changes in a way the client must understand.
 SLOT_CONTRACT_VERSION = 6
+
+# The site's names for the bosses of TeleportStaffSource, in its order.
+TELEPORT_STAFF_SOURCES = ["Corpsefire", "Griswold", "Coldworm the Burrower"]
 
 # Many identical progression items: keep them off priority locations and out of
 # progression balancing, where one more copy of a point does nothing useful.
@@ -31,6 +35,12 @@ POINT_CLASSIFICATION = getattr(
     ItemClassification, "progression_deprioritized_skip_balancing",
     ItemClassification.progression_skip_balancing,
 )
+
+
+def valid_character_name(name: str) -> bool:
+    """D2R character names, as the site checks them (isValidCharacterName)."""
+    return (re.fullmatch(r"[A-Za-z][A-Za-z_-]{0,13}[A-Za-z]", name) is not None
+            and name.count("-") + name.count("_") <= 1)
 
 
 class D2RRItem(Item):
@@ -157,6 +167,14 @@ class D2RRWorld(World):
                 "locations (or a character can spend); generating with %d.",
                 self.player_name, asked, self.pool["skill_points"], self.pool["skill_points"])
 
+        # The site falls back to the class name too; this says so while the host can fix it.
+        name = self.options.starter_name.value.strip()
+        if name and self.options.open_acts and not tracked and not valid_character_name(name):
+            logging.warning(
+                "D2R Randomizer: %s's starter_name \"%s\" is not a character name D2R accepts (2 to 15 "
+                "letters, at most one - or _ inside); the character gets its class name.",
+                self.player_name, name)
+
     @staticmethod
     def interpret_slot_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         """Universal Tracker hands this back as re_gen_passthrough when it regenerates."""
@@ -177,7 +195,8 @@ class D2RRWorld(World):
         options.key_items.value = int(slot_data["horadric_keys"] > 0)
         options.stat_points.value = (options.stat_points.option_pooled if slot_data["stat_points_pooled"]
                                      else options.stat_points.option_vanilla)
-        options.open_acts.value = int(slot_data.get("open_acts", False))
+        # Rooms made before 0.9.0 only say on or off; on was Acts II and III.
+        options.open_acts.value = slot_data.get("open_acts_through", 3 if slot_data.get("open_acts", False) else 0)
         if "logic_difficulty" in slot_data:
             options.logic_difficulty.value = slot_data["logic_difficulty"]
         options.include_super_uniques.value = int(slot_data.get("include_super_uniques", False))
@@ -229,15 +248,15 @@ class D2RRWorld(World):
                 target = region(region_name)
                 target.locations.append(D2RRLocation(self.player, name, location_id, target))
 
-        # Open Acts: Acts II and III are entered from Act I of the same difficulty, not
-        # each from the end of the act before. Act IV still follows Mephisto's lair.
-        open_acts = bool(self.options.open_acts)
+        # Open Acts: the open acts (II, II-III or II-IV) are entered from Act I of the same
+        # difficulty, not each from the end of the act before. The rest follow in order.
+        open_through = self.options.open_acts.value
         previous = region("Menu")
         for d in range(self.goal_difficulty + 1):
             act_one: Region | None = None
             for act in range(ids.acts_in(d, self.goal_difficulty, self.goal_act)):
                 here = region(self._region_name(d, act))
-                source = act_one if open_acts and act in (1, 2) and act_one is not None else previous
+                source = act_one if 0 < act < open_through and act_one is not None else previous
                 source.connect(here, None, rules.can_enter_act(self, d, act))
                 if act == 0:
                     act_one = here
@@ -252,8 +271,12 @@ class D2RRWorld(World):
                     previous = lair
 
                 for i in range(ids.QUESTS_PER_ACT[act]):
-                    place(self._region_name(d, act, ids.quest_gate(act, i)),
-                          ids.quest_location_name(d, act, i), ids.quest_location_id(d, act, i))
+                    home = self._region_name(d, act, ids.quest_gate(act, i))
+                    # Hell's Forge breaks Mephisto's soulstone, so with Act IV open from the
+                    # start it waits for Mephisto all the same.
+                    if (act, i) == ids.HELLS_FORGE and act < open_through:
+                        home = self._hells_forge_region(region, here, d)
+                    place(home, ids.quest_location_name(d, act, i), ids.quest_location_id(d, act, i))
                 for i in ids.waypoints_for_act(act):
                     place(self._region_name(d, act, ids.waypoint_gate(i)),
                           ids.waypoint_location_name(d, i), ids.waypoint_location_id(d, i))
@@ -296,6 +319,15 @@ class D2RRWorld(World):
             home = ids.level_milestone_region(clvl, self.goal_difficulty, self.goal_act)
             if home:
                 place(self._region_name(*home), ids.level_location_name(clvl), ids.level_location_id(clvl))
+
+    def _hells_forge_region(self, region, act_four: Region, difficulty: int) -> str:
+        """A region behind both Act IV and Mephisto's lair, for the Hell's Forge check."""
+        forge = region(f"{ids.DIFFICULTY_NAMES[difficulty]} Hell's Forge")
+        lair = region(self._region_name(difficulty, 2, ids.DURANCE))
+        entrance = act_four.connect(
+            forge, None, lambda state, lair=lair.name: state.can_reach_region(lair, self.player))
+        self.multiworld.register_indirect_condition(lair, entrance)
+        return forge.name
 
     # -------------------------------------------------------------------- items
 
@@ -368,14 +400,34 @@ class D2RRWorld(World):
             "horadric_keys": self.pool["keys"],
             "death_link": bool(self.options.death_link),
             "open_acts": bool(self.options.open_acts),
+            "open_acts_through": self.options.open_acts.value,
             # For Universal Tracker: the logic a tracker rebuilds must be the room's.
             "logic_difficulty": self.options.logic_difficulty.value,
             # Passed straight through to /api/archipelago/mod.
             "mod_options": {
                 "keyItems": self.pool["keys"] > 0,
                 "pooledStats": self.pool["stat_bundles"] > 0,
-                "xpMultiplier": self.options.xp_multiplier.value,
+                "xpMultiplier": self.options.xp_multiplier.value / 100,
+                "xpActs": [i + 1 for i, name in enumerate(XPActs.valid_keys)
+                           if name in self.options.xp_acts.value],
+                "xpDifficulties": [i + 1 for i, name in enumerate(XPDifficulties.valid_keys)
+                                   if name in self.options.xp_difficulties.value],
                 "monsterShuffle": bool(self.options.monster_shuffle),
                 "openActs": bool(self.options.open_acts),
+                "openActsThrough": self.options.open_acts.value,
+                "hardcoreStarter": bool(self.options.hardcore_starter),
+                "starterName": self.options.starter_name.value.strip(),
+                "noPrerequisites": bool(self.options.no_prerequisites),
+                "shuffleAmount": self.options.shuffle_amount.value,
+                "disableChat": bool(self.options.disable_chat),
+                "seasonal": bool(self.options.seasonal_decorations),
+                "teleportStaff": bool(self.options.teleport_staff),
+                "teleportStaffSource": TELEPORT_STAFF_SOURCES[self.options.teleport_staff_source.value],
+                "teleportStaffLevel": self.options.teleport_staff_level.value,
+                "teleportStaffSpeed": bool(self.options.teleport_staff_speed),
+                "startingCube": bool(self.options.starting_cube),
+                "anyClassItems": bool(self.options.any_class_items),
+                "itemStats": self.options.item_stats.value,
+                "mercenaryAuras": bool(self.options.mercenary_auras),
             },
         }

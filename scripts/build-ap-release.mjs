@@ -53,8 +53,10 @@ function templateYaml(page) {
       if (group === 'Experimental') lines.push('  # Not yet confirmed in the game. Leave these off for a run that has to finish.');
     }
     const allowed = option.type === 'choice' ? option.choices.map(c => c.value).join(', ')
-      : option.type === 'range' ? `${option.min} to ${option.max}` : 'true, false';
-    lines.push(`  # ${option.help}`, `  # (${allowed})`, `  ${option.key}: ${option.default}`);
+      : option.type === 'range' ? `${option.min} to ${option.max}`
+      : option.type === 'set' ? `any of ${option.choices.map(c => c.value).join(', ')}`
+      : option.type === 'text' ? 'text' : 'true, false';
+    lines.push(`  # ${option.help}`, `  # (${allowed})`, `  ${option.key}: ${page.yamlValue(option, option.default)}`);
   }
   return lines.join('\n') + '\n';
 }

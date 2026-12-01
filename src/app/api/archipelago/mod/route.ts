@@ -5,6 +5,8 @@ import { AP_CONTRACT_VERSION, type ApManifest } from '@/lib/randomizer/ap-mode';
 import { ClassCode } from '@/lib/randomizer/types';
 import { CLASS_DEFS } from '@/lib/randomizer/config';
 import { DEFAULT_OPEN_ACTS } from '@/lib/randomizer/open-acts/options';
+import { apModCacheSegment, apSlotCacheFlags, parseApModOptions } from '@/lib/archipelago/mod-options';
+import { seasonCacheTag, seasonDateFor } from '@/lib/seasons/overlay';
 import { getCachedFromDisk, setCachedOnDisk, makeCacheKey, withApSegment } from '@/lib/zip-cache';
 import { enqueueGeneration, getQueueDepth } from '@/lib/generation-queue';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
@@ -20,10 +22,10 @@ export const maxDuration = 60;
  *
  * The manifest travels inside the zip, so the mod and its description cannot drift apart.
  *
- * Options that fight the Archipelago design are not exposed at all: Race Mode replaces
- * seven classes with filler, and a weekly
- * challenge can rewrite the very tables AP mode pins. The client cannot ask for a
- * combination that would not work.
+ * The settings are the Generate page's, less the ones that fight the Archipelago design
+ * (src/lib/archipelago/mod-options.ts lists them): Race Mode replaces seven classes with
+ * filler, and a weekly challenge can rewrite the very tables AP mode pins. The client
+ * cannot ask for a combination that would not work.
  */
 
 const VALID_CLASSES = new Set<string>(CLASS_DEFS.map(d => d.code));
@@ -73,21 +75,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const keyItems = body.options?.keyItems === true;
-    const pooledStats = body.options?.pooledStats === true;
-    const xpMultiplier = Math.min(3, Math.max(1, Math.trunc(Number(body.options?.xpMultiplier)) || 1));
-    const enemyShuffle = body.options?.monsterShuffle === true;
-    // Acts II and III open from the start, through a ready-made character (see ApModeOptions).
-    const openActs = body.options?.openActs === true;
+    const s = parseApModOptions(body.options);
+    const openActs = s.openActs.length > 0;
     const allActs = [1, 2, 3, 4, 5];
-    const allDifficulties = [1, 2, 3];
 
-    // No season segment: an AP mod carries no seasonal overlay, so its key must not
-    // change when the month does.
+    // No season segment unless the room asked for decorations: without them an AP mod's
+    // key must not change when the month does.
     const cacheKey = withApSegment(
-      makeCacheKey(seed, 1, 0, allActs, true, 'Corpsefire', false, true, true,
-        xpMultiplier, allActs, allDifficulties, 0, false, false, false, enemyShuffle, false, ''),
-      `${characterClass}:${savepath}:${keyItems ? 'k' : ''}${pooledStats ? 'p' : ''}${openActs ? 'o' : ''}:${AP_CONTRACT_VERSION}`,
+      makeCacheKey(seed, 1, s.teleportStaffLevel, allActs, s.hirelingAura, s.teleportStaffDropSource,
+        s.disableChat, s.startingCube, s.enablePrereqs, s.xpMultiplier, s.xpActs, s.xpDifficulties, 0,
+        s.teleportStaffSpeed, false, false, s.enemyShuffle, false,
+        s.seasonal ? seasonCacheTag(seasonDateFor(0)) : '') + apModCacheSegment(s),
+      `${characterClass}:${savepath}:${apSlotCacheFlags(s)}:${AP_CONTRACT_VERSION}`,
     );
 
     const respond = ({ zip, manifest }: Built) =>
@@ -119,27 +118,35 @@ export async function POST(request: NextRequest) {
         weeklyEnabled: false,      // weekly mutations can rewrite the tables AP mode pins
         weekNumber: 0,
         forgottenArts: false,      // disables skill trees altogether
-        enablePrereqs: true,       // points are generic: the player spends them, so the tree keeps its chains
+        enablePrereqs: s.enablePrereqs,
         playersEnabled: false,
         playersCount: 1,
         playersActs: allActs,
-        startingTeleportStaff: false,
-        teleportStaffLevel: 0,
-        teleportStaffDropSource: 'Corpsefire',
-        teleportStaffSpeed: false,
-        hirelingAura: true,
-        disableChat: false,
-        startingHoradricCube: true,
-        xpMultiplier,
-        xpActs: allActs,
-        xpDifficulties: allDifficulties,
+        startingTeleportStaff: s.teleportStaffLevel > 0,
+        teleportStaffLevel: s.teleportStaffLevel,
+        teleportStaffDropSource: s.teleportStaffDropSource,
+        teleportStaffSpeed: s.teleportStaffSpeed,
+        hirelingAura: s.hirelingAura,
+        disableChat: s.disableChat,
+        startingHoradricCube: s.startingCube,
+        xpMultiplier: s.xpMultiplier,
+        xpActs: s.xpActs,
+        xpDifficulties: s.xpDifficulties,
+        shuffleAmount: s.shuffleAmount,
+        extras: { seasonal: s.seasonal, anyClassItems: s.anyClassItems },
+        itemRando: s.itemRando,
         raceMode: false,           // would replace seven classes with Prayer filler
-        enemyShuffle,
+        enemyShuffle: s.enemyShuffle,
         // The starter save only: the quest shuffle is not part of AP mode.
-        openActs: openActs ? { ...DEFAULT_OPEN_ACTS, acts: [2, 3] } : DEFAULT_OPEN_ACTS,
+        openActs: openActs
+          ? { ...DEFAULT_OPEN_ACTS, acts: s.openActs, hardcore: s.hardcore, name: s.starterName }
+          : DEFAULT_OPEN_ACTS,
         mutationIds: [],
         customMutations: [],
-        ap: { characterClass: characterClass as ClassCode, savepath, keyItems, pooledStats, openActs },
+        ap: {
+          characterClass: characterClass as ClassCode, savepath,
+          keyItems: s.keyItems, pooledStats: s.pooledStats, openActs,
+        },
       });
       if (!manifest) throw new Error('Archipelago mode produced no manifest');
 

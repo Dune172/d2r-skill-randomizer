@@ -223,7 +223,14 @@ without leaving town).
   id alone (`ids.Locate`). `/received` keeps the ReceivedItems stream in the server's
   order, rebuilt on every full replay. `/hints` asks the server's data storage for
   `_read_hints_<team>_<slot>` with a Get and prints the Retrieved reply.
-- **No seasonal overlay in AP mods**, and the zip is cached on disk only: a room's mod
+- **The Generate page's settings** (apworld 0.9.0): `mod_options` carries them and the
+  client passes it through untouched, so a new one needs only the apworld, the page and
+  `src/lib/archipelago/mod-options.ts`. A missing one means the behaviour from before it
+  existed, so a running room keeps its exact mod and cache key. Left out: skill points per
+  level (the room hands them out), Race Mode, mutations, the quest-item shuffle and the
+  base game. None of the new ones has been played in a room yet.
+- **No seasonal overlay in AP mods unless the room asks** (`seasonal_decorations`, off by
+  default), and the zip is cached on disk only: a room's mod
   must not change with the month, and one-off 47 MB zips must not evict public seeds.
 - **The room decides which locations exist.** The client sends a check only if the
   server listed that location for the slot, which covers short goals and disabled check
@@ -235,7 +242,10 @@ without leaving town).
   folder before it starts the game. The save sets only the "traveled to Act II / III"
   words (7 and 15), which sit between the quest words the client reads, so no quest or
   goal registers early. Logic enters Acts II and III from Act I of the same difficulty;
-  Act IV still follows Mephisto's lair. A full save from the start also means checks never
+  Act IV follows Mephisto's lair unless the room opens it (0.9.0: none, II, II-III or
+  II-IV; word 23). Hell's Forge breaks the soulstone Mephisto drops, so its check waits for
+  his lair either way. Act V is not offered: its access needs word 26, Terror's End, which
+  the client reads as a finished check and, with Diablo as the goal, a win. A full save from the start also means checks never
   wait for the game's first save.
 - **Towns are never checks**, on any difficulty: neither the town nor its waypoint
   (`ids.TOWNS`). A character begins each act standing in its town with the waypoint

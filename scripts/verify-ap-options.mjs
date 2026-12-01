@@ -30,8 +30,10 @@ for node in tree.body:
     for stmt in node.body:
         if isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Constant):
             attrs[stmt.targets[0].id] = stmt.value.value
-        elif isinstance(stmt, ast.Assign) and stmt.targets[0].id == "special_range_names":
-            attrs["special_range_names"] = ast.literal_eval(stmt.value)
+        elif isinstance(stmt, ast.Assign) and stmt.targets[0].id in ("special_range_names", "valid_keys"):
+            attrs[stmt.targets[0].id] = ast.literal_eval(stmt.value)
+        elif isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Call):  # default = frozenset([...])
+            attrs[stmt.targets[0].id] = ast.literal_eval(stmt.value.args[0])
     classes[node.name] = {"base": node.bases[0].id if node.bases else "", "attrs": attrs}
     if node.name == "D2RROptions":
         order = [(s.target.id, s.annotation.id) for s in node.body if isinstance(s, ast.AnnAssign)]
@@ -52,6 +54,10 @@ for key, cls in order:
         default = next((n for n, v in named.items() if v == a["default"]), a["default"])
         out.append({"key": key, "type": "range", "min": a["range_start"], "max": a["range_end"],
                     "named": list(named), "default": default})
+    elif info["base"] == "OptionSet":
+        out.append({"key": key, "type": "set", "choices": a["valid_keys"], "default": a["default"]})
+    elif info["base"] == "FreeText":
+        out.append({"key": key, "type": "text", "default": a["default"]})
     else:  # Toggle, DeathLink
         out.append({"key": key, "type": "toggle", "default": bool(a.get("default", 0))})
 print(json.dumps({"options": out, "presets": presets}))
@@ -85,7 +91,7 @@ for (const py of fromPython) {
   if (!mine) { problems.push(`${py.key}: in the apworld, missing from the page`); continue; }
   pageByKey.delete(py.key);
   if (mine.type !== py.type) { problems.push(`${py.key}: ${py.type} in the apworld, ${mine.type} on the page`); continue; }
-  if (py.type === 'choice') {
+  if (py.type === 'choice' || py.type === 'set') {
     const choices = mine.choices.map(c => c.value);
     if (choices.join() !== py.choices.join()) problems.push(`${py.key}: choices [${py.choices}] vs [${choices}]`);
   }
@@ -95,7 +101,7 @@ for (const py of fromPython) {
   if (py.type === 'range' && py.named.join() !== (mine.named?.value ?? '')) {
     problems.push(`${py.key}: named values [${py.named}] vs [${mine.named?.value ?? ''}]`);
   }
-  if (mine.default !== py.default) problems.push(`${py.key}: default ${py.default} vs ${mine.default}`);
+  if (JSON.stringify(mine.default) !== JSON.stringify(py.default)) problems.push(`${py.key}: default ${py.default} vs ${mine.default}`);
 }
 for (const key of pageByKey.keys()) problems.push(`${key}: on the page, not in the apworld`);
 
@@ -119,6 +125,12 @@ const randomYaml = page.buildApYaml('R', { ...page.defaultApOptions(), goal_boss
 if (!randomYaml.split('\n').includes('  goal_boss: random') ||
   !randomYaml.split('\n').includes('  skill_points: random-range-20-600')) {
   problems.push('random values are not written as random / random-range-<min>-<max>');
+}
+
+// Lists and text must be what Archipelago's generator reads.
+const listYaml = page.buildApYaml('L', { ...page.defaultApOptions(), xp_acts: ['Act III', 'Act I'], xp_difficulties: [], starter_name: ' No ' });
+for (const line of ['  xp_acts: ["Act I", "Act III"]', '  xp_difficulties: []', '  starter_name: "No"']) {
+  if (!listYaml.split('\n').includes(line)) problems.push(`the YAML has no line "${line.trim()}"`);
 }
 
 if (page.AP_GAME_NAME !== manifest.game) problems.push(`game name "${manifest.game}" vs "${page.AP_GAME_NAME}"`);

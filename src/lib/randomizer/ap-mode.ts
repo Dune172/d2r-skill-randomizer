@@ -94,8 +94,10 @@ export interface ApModeOptions {
    */
   pooledStats?: boolean;
   /**
-   * Acts II and III open from the start, through the Open Acts starter save the mod ships
-   * for this class (no starting skill: every point is Archipelago's). No quest shuffle.
+   * Acts open from the start (II, II-III or II-IV: GenerateModOptions.openActs.acts),
+   * through the Open Acts starter save the mod ships for this class (no starting skill:
+   * every point is Archipelago's). Never Act V, whose access marks Terror's End done, and
+   * never the quest shuffle.
    */
   openActs?: boolean;
 }

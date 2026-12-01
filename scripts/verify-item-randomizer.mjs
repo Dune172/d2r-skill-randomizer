@@ -363,10 +363,9 @@ test('Krampusnacht plays fully random item stats; other challenges refuse them',
   await assert.rejects(build(24066, { ...dec, itemRando: 1 }), /challenge/);
 });
 
-test('refused with other challenges, Forgotten Arts and Archipelago', async () => {
+test('refused with other challenges and Forgotten Arts', async () => {
   await assert.rejects(build(1, { itemRando: 2, weeklyEnabled: true, weekNumber: 17 }), /Item randomization/);
   await assert.rejects(build(1, { itemRando: 2, forgottenArts: true }), /Item randomization/);
-  await assert.rejects(build(1, { itemRando: 2, ap: { savepath: 'x' } }), /Item randomization/);
 });
 
 test('option helpers', () => {

@@ -110,7 +110,7 @@ export interface GenerateModOptions {
   /**
    * Reroll unique, set and runeword properties (src/lib/randomizer/item-randomizer.ts).
    * Absent or 0 is vanilla items, byte for byte. A challenge plays its own setting
-   * (challengeItemRando); Forgotten Arts and AP never set it.
+   * (challengeItemRando); Forgotten Arts never sets it.
    */
   itemRando?: ItemRandoLevel;
   /** Open Acts settings; DEFAULT_OPEN_ACTS when off. */
@@ -171,10 +171,10 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     ap,
   } = opts;
 
-  // Forgotten Arts rewrites uniqueitems.txt around its spell items, AP mode was tested on
-  // vanilla items, and a challenge has fixed rules. The routes never ask for these.
-  if (itemRando && (ap || forgottenArts || (weeklyEnabled && itemRando !== challengeItemRando(weekNumber)))) {
-    throw new Error('Item randomization cannot be combined with Forgotten Arts, Archipelago or a challenge that does not use it');
+  // Forgotten Arts rewrites uniqueitems.txt around its spell items, and a challenge has
+  // fixed rules. The routes never ask for these.
+  if (itemRando && (forgottenArts || (weeklyEnabled && itemRando !== challengeItemRando(weekNumber)))) {
+    throw new Error('Item randomization cannot be combined with Forgotten Arts or a challenge that does not use it');
   }
 
   // Base-game mods are the plain randomizer: challenges, mutations, Open Acts and
@@ -189,12 +189,12 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   const txt = (filename: string) => loadTxtFile(filename, gameData);
   const classDefs = activeClassDefs(baseGame);
 
-  // AP mode rebuilds itemstatcost, misc and cubemain from the vanilla files, which would
+  // AP mode rebuilds itemstatcost and cubemain from the vanilla files, which would
   // silently undo any feature that also edits them. The AP route never asks for these.
   // Open Acts' quest shuffle edits objects and treasure classes; its open acts alone are a
   // starter save and nothing else, which AP mode uses (ApModeOptions.openActs).
   if (ap && (weeklyEnabled || forgottenArts || classBuild || raceMode || mutationIds.length
-    || openActs.shuffle || !extras.seasonal || extras.anyClassItems)) {
+    || openActs.shuffle)) {
     throw new Error('Archipelago mode cannot be combined with challenges, mutations, the quest shuffle, Race Mode or a Class Builder build');
   }
   if (ap && openActs.acts.length && !ap.openActs) {
@@ -1173,8 +1173,9 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     gambleTxt,
     animDataD2: animAssets.animData,
     charCofs: animAssets.cofs,
-    // A multiworld can outlast a season. Its mod must not change when the month does.
-    seasonFiles: ap || !extras.seasonal ? undefined : seasonFilesForNow(seasonDateFor(weeklyEnabled ? weekNumber : 0)),
+    // A multiworld can outlast a season, so an AP mod is decorated only when its room asks
+    // (the route always passes extras; absent means no).
+    seasonFiles: !(ap ? opts.extras?.seasonal : extras.seasonal) ? undefined : seasonFilesForNow(seasonDateFor(weeklyEnabled ? weekNumber : 0)),
     questsJson: openActsFiles.questsJson,
     voJson: openActsFiles.voJson,
     openActsSpoilerJson: openActsFiles.spoilerJson,

@@ -28,7 +28,7 @@ D2R Randomizer:
   goal_boss: baal
   skill_points: match_goal
   starting_skill_points: 1
-  xp_multiplier: 3
+  xp_multiplier: 3x
 ```
 
 `goal_boss: andariel` on Normal is about an hour and suits a first try. `goal_type`
@@ -49,8 +49,8 @@ to finish.
    **Run anyway**.
 3. The app downloads the mod for your slot, installs it into the game's `mods` folder,
    makes your character and starts the game. Play **Offline** and load that character:
-   Acts II and III are already open (the Open Acts option, on by default). With Open Acts
-   off, create a new character of the class in your options instead; it must be created
+   Acts II and III are already open (the Open Acts option's default). With no acts
+   open, create a new character of the class in your options instead; it must be created
    with this mod, so its save lands in the folder the app watches.
 4. Play, and leave the app open while you do. Your items arrive by themselves.
 

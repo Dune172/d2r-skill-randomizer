@@ -34,7 +34,14 @@ is refused when the app connects, with a message saying so.
 4. Keep the app open while you play. Points arrive by themselves, and what you receive
    and send appears in the game beside the chat.
 
-Points now match the goal: skill and stat points are sized for level 36 (Normal Baal), 63
+The Generate page's settings are now options here too: mercenary auras (always on before),
+item stats, the Teleport Staff, the starting Cube, class items, XP boost by act and
+difficulty in half steps, shuffle amount, no prerequisites, disable chat and seasonal
+decorations. Open Acts can open Act II, Acts II and III or Acts II to IV, with a hardcore
+or named character. The defaults are unchanged, and older player files still work. They
+were checked in generated mods, not yet in a room.
+
+Points match the goal: skill and stat points are sized for level 36 (Normal Baal), 63
 (Nightmare Baal) or 99 (Hell Baal). Area checks are off by default, so most checks hold a
 point instead of Gold. Pooled stat points are in logic, like skill points. A player file made before 0.8.0 names the old settings; make a new
 one to get these.

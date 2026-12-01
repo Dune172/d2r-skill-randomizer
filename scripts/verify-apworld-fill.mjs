@@ -45,7 +45,7 @@ const DEFAULTS = {
   skill_points: 'match_goal', starting_skill_points: 1, logic_difficulty: 'standard',
   include_waypoints: true, include_areas: false, include_level_milestones: true,
   key_items: false, stat_points: 'pooled', trap_percentage: 0,
-  xp_multiplier: 3, monster_shuffle: true, death_link: false, include_super_uniques: false,
+  xp_multiplier: '3x', monster_shuffle: true, death_link: false, include_super_uniques: false,
 };
 const QUESTS_ONLY = { include_waypoints: false, include_areas: false, include_level_milestones: false };
 const EVERYTHING = { key_items: true, stat_points: 'pooled', trap_percentage: 15 };
@@ -103,7 +103,23 @@ function cases() {
   out.push({ name: 'keys-only', key_items: true });
   out.push({ name: 'stats-vanilla', stat_points: 'vanilla' });
   out.push({ name: 'traps-100', trap_percentage: 100 });
-  out.push({ name: 'mod-options', xp_multiplier: 1, monster_shuffle: false, death_link: true });
+  out.push({ name: 'mod-options', xp_multiplier: '1x', monster_shuffle: false, death_link: true });
+  // Every mod setting off its default, as the page writes them.
+  out.push({ name: 'mod-options-all', xp_multiplier: '1_5x', xp_acts: '["Act I", "Act II"]', xp_difficulties: '[]',
+    hardcore_starter: true, starter_name: '"Swan-ny"', no_prerequisites: true, shuffle_amount: 50, disable_chat: true,
+    seasonal_decorations: true, teleport_staff: true, teleport_staff_source: 'coldworm', teleport_staff_level: 18,
+    teleport_staff_speed: false, starting_cube: false, any_class_items: true, item_stats: 'fully_random',
+    mercenary_auras: false, open_acts: 'acts_2_to_4' });
+  out.push({ name: 'mod-options-random', xp_multiplier: 'random', shuffle_amount: 'random', open_acts: 'random',
+    teleport_staff: true, teleport_staff_level: 'random', item_stats: 'random', starter_name: '""' });
+  // Player files from before 0.9.0.
+  out.push({ name: 'old-file', xp_multiplier: 3, open_acts: true });
+  out.push({ name: 'old-file-random', xp_multiplier: 'random-range-1-3', open_acts: false });
+  for (const acts of ['none', 'act_2', 'acts_2_to_4']) {
+    out.push({ name: `open-${acts}`, open_acts: acts, ...EVERYTHING });
+    out.push({ name: `open-${acts}-hell-strict`, open_acts: acts, goal_difficulty: 'hell', logic_difficulty: 'strict', ...EVERYTHING });
+    out.push({ name: `open-${acts}-diablo-quests`, open_acts: acts, goal_boss: 'diablo', ...QUESTS_ONLY, ...EVERYTHING });
+  }
   return out.map(c => ({ ...DEFAULTS, ...c }));
 }
 
@@ -221,7 +237,9 @@ function audit(c, slot, spoiler, multi) {
   if (count('Progressive Horadric Key') !== needKeys) {
     problems.push(`${count('Progressive Horadric Key')} keys in the pool, the goal needs ${needKeys}`);
   }
-  if (needKeys && goalAt) {
+  // Act IV open from the start leads past both gated lairs, unless every boss is the goal.
+  const skipsLairs = c.open_acts === 'acts_2_to_4' && goalAct >= 3 && c.goal_type !== 'all_bosses';
+  if (needKeys && goalAt && !skipsLairs) {
     const before = order.filter(p => p.item === 'Progressive Horadric Key' && p.sphere <= goalAt.sphere).length;
     if (before < needKeys) problems.push(`the playthrough reaches the goal holding ${before} of ${needKeys} keys`);
   }
