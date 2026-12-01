@@ -266,6 +266,9 @@ test('December lineup applies cleanly to the real tables', () => {
         ['aura', skillIdOf('Holy Freeze'), aura, aura], `act ${spawn.act} aura${d}`);
       assert.deepEqual(['prop2', 'par2', 'min2', 'max2'].map(c => cell(ctx.monprop, kp, c.replace(/\d$/, m => m + d))),
         ['att-skill', skillIdOf('Fire Trauma'), '20', bombs], `act ${spawn.act} fire bombs${d}`);
+      // Cursed's fixed skill id is shuffled away, so the curse is a hit-skill with its odds.
+      assert.deepEqual(['prop3', 'par3', 'min3', 'max3'].map(c => cell(ctx.monprop, kp, c.replace(/\d$/, m => m + d))),
+        ['hit-skill', skillIdOf('Amplify Damage'), '75', String(krampus.CURSE.level[k][spawn.act - 1])], `act ${spawn.act} curse${d}`);
     });
   }
   const flat = a => a.flat();
@@ -380,16 +383,30 @@ test('December lineup applies cleanly to the real tables', () => {
   // An ordinary Normal monster: 1 in 10,000.
   near(check(cell(ms, findRow(ms, 'zombie1'), 'TreasureClass')), 10000, 'zombie1 Normal');
 
-  // Cold Snap: Cold Enchanted wins unique and champion picks; every superunique has it.
+  // The game ignores an entry naming a treasure class defined further down the file.
+  const tcRow = new Map(ctx.treasureclass.rows.map((r, i) => [r[0], i]));
+  const itemCols = ctx.treasureclass.headers.map((h, i) => (/^Item\d+$/.test(h) ? i : -1)).filter(i => i >= 0);
+  ctx.treasureclass.rows.forEach((r, i) => {
+    for (const c of itemCols) if (tcRow.has(r[c])) assert.ok(tcRow.get(r[c]) < i, `${r[0]} names ${r[c]}, defined later`);
+  });
+  assert.ok(tcRow.get('D2RR Wrapped Present') > 0, 'row 0 cannot be named');
+
+  // Cold Snap: Cold Enchanted wins unique picks (the game never rolls a champion row for a
+  // unique, so champion stays empty); every superunique has it.
   const cold = findRow(mu, '18', 'id');
   assert.equal(cell(mu, cold, 'uniquemod'), 'cold');
-  assert.equal(cell(mu, cold, 'champion'), '1');
-  for (const c of ['upick', 'upick (N)', 'upick (H)', 'cpick', 'cpick (N)', 'cpick (H)']) assert.equal(cell(mu, cold, c), '10000');
+  assert.equal(cell(mu, cold, 'champion'), '');
+  for (const c of ['upick', 'upick (N)', 'upick (H)']) assert.equal(cell(mu, cold, c), '10000');
+  for (const c of ['cpick', 'cpick (N)', 'cpick (H)']) assert.equal(cell(mu, cold, c), '');
   for (const row of su.rows.filter(r => cell(su, r, 'Class'))) {
     assert.ok(['Mod1', 'Mod2', 'Mod3'].some(c => cell(su, row, c) === '18'), `${row[0]} is Cold Enchanted`);
   }
   // Cold pierce 10: every hostile monster, in every difficulty; summons and mercenaries left out.
-  assert.deepEqual(sk.rows, base.skills.rows, 'skills.txt untouched');
+  // Only Fire Blast changes: its empty ItemEffect would keep Krampus's bombs from ever casting.
+  const itemEffect = sk.headers.indexOf('ItemEffect');
+  for (const n of ['Fire Trauma', 'Amplify Damage']) assert.equal(findRow(sk, n)[itemEffect], '1', `${n} can be cast by a stat`);
+  assert.deepEqual(sk.rows.map(r => r.filter((_, i) => i !== itemEffect || r[0] !== 'Fire Trauma')),
+    base.skills.rows.map(r => r.filter((_, i) => i !== itemEffect || r[0] !== 'Fire Trauma')), 'skills.txt otherwise untouched');
   const skillCols = t => t.rows.map(r => Array.from({ length: 10 }, (_, i) => cell(t, r, `Skill ${i + 1}`)));
   assert.deepEqual(skillCols(ctx.charstats), skillCols(base.charstats), 'starting skills untouched');
   const mp = ctx.monprop;

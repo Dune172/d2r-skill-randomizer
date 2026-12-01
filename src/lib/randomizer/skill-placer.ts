@@ -553,8 +553,14 @@ export function placeSkills(
   resolveExclusions(placements, isFixed, levelBalance);
   resolveCoplacements(placements, droppedSkillNames, isFixed, levelBalance);
   if (levelBalance) {
-    balanceLevels(placements, substitutes, p =>
-      isFixed(p.targetClass) || droppedSkillNames.has(p.skill.skill) || partialLocked.has(p.skill.skill));
+    const locked = (p: SkillPlacement) => isFixed(p.targetClass) || partialLocked.has(p.skill.skill);
+    balanceLevels(placements, substitutes, p => locked(p) || droppedSkillNames.has(p.skill.skill));
+    // Again with the substitutes, which were dealt each class's last slots whatever their
+    // level (a Teleport copy at level 30): sort them in with the rest of their class. Skills
+    // are traded with other classes only where that leaves something out of range, so most
+    // classes keep the skills the first pass gave them. Challenge 18 was live when this was
+    // added and all of its classes do, so characters already started keep their skills.
+    balanceLevels(placements, substitutes, locked);
   }
 
   // reorderSkillsRows (skills-writer.ts) lays skills.txt out in contiguous
@@ -775,10 +781,10 @@ function pickSwapPartner(
  * between classes (each takes the other's slot) while that brings skills back within
  * LEVEL_TOLERANCE of their vanilla level, then re-sorts every class by level.
  *
- * Never moves a locked placement (hand-built classes, substitutes, a partial shuffle's
- * stay-at-home skills), and only moves across classes skills free to live anywhere:
- * no pinned skills, no co-placement keys or anchors, nothing onto a class that excludes
- * it or already shows it as a substitute. Deterministic and uses no RNG.
+ * Never moves a locked placement (hand-built classes, a partial shuffle's stay-at-home
+ * skills), and only moves across classes skills free to live anywhere: no pinned skills,
+ * no substitutes, no co-placement keys or anchors, nothing onto a class that excludes it
+ * or already shows it as a substitute. Deterministic and uses no RNG.
  */
 function balanceLevels(
   placements: SkillPlacement[],
@@ -787,7 +793,9 @@ function balanceLevels(
 ): void {
   const coplacement = new Set([...Object.keys(COPACEMENT_REQUIRES), ...Object.values(COPACEMENT_REQUIRES).flat()]);
   const shownAsSubstitute = new Set(substitutes.map(s => `${s.targetClass}:${s.sourceSkill.skill}`));
-  const mobile = (skill: SkillEntry) => !(skill.skill in HARDCODED_CLASS_SKILLS) && !coplacement.has(skill.skill);
+  const substituteNames = new Set(substitutes.map(s => s.droppedSkill.skill));
+  const mobile = (skill: SkillEntry) =>
+    !(skill.skill in HARDCODED_CLASS_SKILLS) && !coplacement.has(skill.skill) && !substituteNames.has(skill.skill);
   const canLiveOn = (skill: SkillEntry, cls: ClassCode) =>
     !SKILL_CLASS_EXCLUSIONS[cls]?.has(skill.skill) && !shownAsSubstitute.has(`${cls}:${skill.skill}`);
   const open = placements.map((_, i) => i).filter(i => !locked(placements[i]));

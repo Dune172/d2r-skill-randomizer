@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -51,6 +52,12 @@ const real = r => {
   return r.placements.filter(p => !subs.has(p.skill.skill));
 };
 
+/** Each class's skills in challenge 18 as it launched (names sorted and hashed). */
+const C18_CLASS_SETS = {
+  ama: 'ac621e090e', sor: 'ad4c4604e4', nec: 'c22063ee50', pal: '147ad5b51b',
+  bar: '2346c5fafb', dru: 'e86b35badd', ass: 'be36846cbc', war: 'dc61443008',
+};
+
 /** Every placement rule a balanced layout must still obey. */
 function assertRules(r, tag) {
   for (const c of CLASS_DEFS) assert.equal(r.placements.filter(p => p.targetClass === c.code).length, 30, `${tag} ${c.code} count`);
@@ -91,11 +98,23 @@ test('challenge 18: Rabies sits near level 18, with Werewolf, and nothing is mor
   assertRules(r, 'c18');
 });
 
-test('200 seeds: every shuffled skill within 6 levels, every rule kept', () => {
+test('challenge 18 was live when substitutes were balanced: its Teleport copy is in range and every class keeps its skills', () => {
+  const r = place(24066, { levelBalance: true });
+  assert.deepEqual(r.placements.filter(p => drift(p) > LEVEL_TOLERANCE).map(p => p.skill.skill), []);
+  const sub = r.substitutes.find(s => s.sourceSkill.skill === 'Teleport');
+  assert.equal(sub.targetClass, 'bar');
+  const sets = Object.fromEntries(CLASS_DEFS.map(c => [c.code, createHash('sha1')
+    .update(r.placements.filter(p => p.targetClass === c.code).map(p => p.skill.skill).sort().join()).digest('hex').slice(0, 10)]));
+  assert.deepEqual(sets, C18_CLASS_SETS);
+  assertRules(r, 'c18 live');
+});
+
+test('200 seeds: every shuffled skill and substitute within 6 levels, every rule kept', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const excludeSkills = seed % 4 === 0 ? NO_GUARD_EXCLUDED_SKILLS : undefined;
     const r = place(seed, { levelBalance: true, ...(excludeSkills ? { excludeSkills: new Set(excludeSkills) } : {}) });
-    const off = real(r).filter(p => drift(p) > LEVEL_TOLERANCE);
+    // Substitutes too: their skill carries the source's vanilla level.
+    const off = r.placements.filter(p => drift(p) > LEVEL_TOLERANCE);
     assert.deepEqual(off.map(p => `${p.skill.skill} ${p.skill.reqlevel}->${ROW_TO_LEVEL[p.row]}`), [], `seed ${seed}`);
     assertRules(r, `seed ${seed}`);
   }
@@ -120,7 +139,7 @@ test('a partial shuffle keeps its stay-at-home skills in their vanilla slots', (
       // Skills in their own vanilla slot. Without balancing that is the stay-at-home
       // share plus a few moving skills dealt back to their own slot by chance; balancing
       // never moves the first group, so it may only lose some of the second.
-      const atHome = r => new Set(r.placements.filter(p => {
+      const atHome = r => new Set(real(r).filter(p => {
         const page = r.treeAssignments.get(p.targetClass)[p.tabIndex];
         return page.slots.find(g => g.row === p.row && g.col === p.col)?.skill === p.skill.skill;
       }).map(p => p.skill.skill));

@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.355',
+    date: 'December 2026',
+    tagline: 'Krampusnacht fixes: frost novas, presents, and second copies near their level',
+    notes: [
+      'Cold Snap: random unique monsters now are Cold Enchanted and burst into a frost nova when they die. Before, a mistake gave it to champion packs instead and kept every random unique from having it. Champion packs are ordinary champions again: the game cannot give it to both',
+      'Two of Krampus’s abilities now work. Before, he never used them',
+      'Wrapped Presents now drop from everything that is meant to drop them. Before, the game ignored most of those drops',
+      'The second copies of skills that fill a class’s empty slots now follow the 6-level rule too. Before, they always took the last slots, which put Krampusnacht’s Barbarian copy of Teleport at level 30. It applies on the Generate page and in challenges from Krampusnacht on',
+      'Krampusnacht: download the challenge again to get these. Every class keeps the same skills, so a character you have started keeps its skill points, but on the Amazon, Sorceress, Barbarian, Druid and Assassin some skills unlock earlier or later and sit in a different place in the tree, and some synergies, mercenary auras and skill bonuses on items change with them. A run you have started is also fine on the files you have',
+    ],
+  },
+  {
     version: 'v0.354',
     date: 'December 2026',
     tagline: 'Archipelago: The Search for Cain is no longer a check with Open Acts',

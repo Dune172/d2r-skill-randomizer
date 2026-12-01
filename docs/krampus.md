@@ -108,7 +108,20 @@ follow from monlvl. His aura and fire bombs climb with act and difficulty:
   carry-one, so they stack, and has `nolimit` 1: the game will not generate a unique that
   is already in the game otherwise, and every character carries its starting present, so
   a dropped present would fall back to a magic small charm: the likely reason none
-  dropped from Krampus in game (2026-11-29). **Not seen in game since the fix.**
+  dropped from Krampus in game (2026-11-29). **Not seen in game since the fix.** The
+  present classes sit at the top of treasureclassex.txt (after row 0): the game reads the
+  file top to bottom and ignores an entry naming a class defined further down. Until v76
+  they were last, so only Krampus's sacks (after them) could drop presents; every other
+  monster's 1 in 10,000 and boss's 1 in 100 was ignored.
+- **His bombs.** The game casts nothing from a "chance to cast" stat when the skill's
+  `ItemEffect` is empty, and Fire Blast's is, so he threw no bombs until v76, which sets it
+  to 1 in challenge 18's skills.txt. **Not seen in game.**
+- **His curse.** The engine's Cursed and Aura Enchanted modifiers use fixed skill ids (66
+  Amplify Damage; 98, 102, 103, 108, 114, 118, 122, 123), and the shuffle puts other skills
+  at those rows (66 is Multiple Shot on seed 24066), so the Cursed modifier does nothing.
+  True of every Cursed monster on every seed. Since v76 Krampus's monprop row also carries
+  `hit-skill` Amplify Damage with the modifier's own odds (75% per hit) and level (monster
+  level / 5 + 1); the modifier stays for its label. **Not seen in game.**
 
 ### The Krampus HD unit — `data/krampus/`, built by `scripts/build-krampus-assets.mjs`
 
@@ -194,10 +207,14 @@ cold damage. So:
 - **Uniques**: cold's `upick` weights go to 10000 (others are ~6), so it is almost
   always a unique's first pick; later picks (Nightmare/Hell) stay random. `xfer` = 1,
   so their minions are Cold Enchanted too.
-- **Champions** (experimental): cold becomes a champion type (`champion` = 1, `cpick`
-  10000), so nearly every champion pack is a Cold Enchanted champion instead of
-  champion/berserk/fanatic/possessed/ghostly. Vanilla never rolls a non-champion-type
-  row for champions; not seen in play.
+- **Champions** are not Cold Enchanted. Champions roll only monumod rows with
+  `champion` = 1 and uniques only rows without it (D2MOO `MonsterUnique.cpp`), so one row
+  cannot serve both, and the engine looks behaviour up by row number, so a second cold
+  row would do nothing. Until v76 cold had `champion` = 1: champions got it and random
+  uniques never could, which play-testing caught on 2026-12-01. Minions carry the
+  modifier (cold damage) but only bosses burst. The only way to have every random special
+  burst is to spawn no champions: the `none` row's constant (20) is the chance in 100
+  that a special pack is champions instead of a unique.
 - **Superuniques**: cold goes into the first empty Mod slot, else replaces a disabled
   modifier, else the last slot (Ancient Kaa loses Lightning Enchanted).
 
