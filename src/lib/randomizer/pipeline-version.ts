@@ -82,4 +82,9 @@
 // with item randomization at level 2. Mods with vanilla items are unchanged.
 // v75: Krampus is frost-white (superuniques Utrans 28 and a randtransforms.json with that
 // entry; Nihlathak takes the identical plain 27). Look only; challenge 18 only.
-export const PIPELINE_VERSION = 75;
+// v76: Cold Snap's cold modifier is no longer a champion type, so random uniques can roll
+// it (they never could). Level balancing also sorts substitutes into their class by level.
+// Wrapped Present treasure classes move to the top of the file, where other classes can
+// name them. Krampus's curse is a hit-skill (Cursed's fixed skill id is shuffled) and his
+// Fire Blast can proc. All reach challenge 18 while it is live; its classes keep their skills.
+export const PIPELINE_VERSION = 76;

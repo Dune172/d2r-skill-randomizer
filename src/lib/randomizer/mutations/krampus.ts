@@ -25,7 +25,7 @@ import { balanceEnemy } from '../enemy-balance';
  *  - his own monprop.txt row per act (d2rr_krampus<act>): a Holy Freeze aura that
  *    chills and slows everyone near him, and a chance to lob Fire Blast bombs (the
  *    Assassin's Fire Trauma) when he attacks, as if throwing nasty things out of his
- *    sack. Both skill levels climb with the act and the difficulty. These are
+ *    sack, and his curse (CURSE). The skill levels climb with the act and the difficulty. These are
  *    item stats (aura, att-skill) given to a monster; mercenaries are monsters and
  *    use the same stats from their gear. NOT SEEN IN PLAY yet.
  * MonStatsEx still points at the donor's monstats2 row, as enemy-shuffle clones do,
@@ -90,6 +90,14 @@ export const krampusMonprop = (act: number) => `d2rr_krampus${act}`;
  */
 export const AURA = { skill: 'Holy Freeze', level: [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10], [11, 12, 13, 14, 15]] };
 export const BOMBS = { skill: 'Fire Trauma', chance: 20, level: [[2, 4, 6, 8, 10], [11, 13, 15, 17, 19], [20, 22, 24, 26, 28]] };
+/**
+ * His curse. The Cursed modifier (Mod 7) casts skill id 66, Amplify Damage in vanilla, but
+ * the shuffle puts another skill at that row (Multiple Shot on seed 24066), so it does
+ * nothing; it stays for the "Cursed" label. This hit-skill is the same curse with the
+ * modifier's own odds (75% per hit) and level (monster level / 5 + 1), by id looked up in
+ * the shuffled skills.txt. The level only sets range and duration. NOT SEEN IN PLAY yet.
+ */
+export const CURSE = { skill: 'Amplify Damage', chance: 75, level: [[1, 4, 5, 7, 9], [8, 9, 10, 11, 13], [14, 16, 16, 17, 18]] };
 const MONPROP_DIFFS = ['', ' (N)', ' (H)'];
 export const SACK_TC = (tc: string) => `D2RR Krampus Sack - ${tc}`;
 const SACK_PICKS = 2;
@@ -154,6 +162,7 @@ export function applyKrampus(ctx: MutationContext): void {
   }
   const tcNames = new Set(ctx.treasureclass.rows.map(r => r[0]));
   if (tcNames.has(SACK_TC(KRAMPUS_SPAWNS[0].tc[0]))) throw new Error('Krampus: applied twice');
+  for (const s of [BOMBS.skill, CURSE.skill]) allowProc(ctx, s);
   for (const spawn of KRAMPUS_SPAWNS) addMonprop(ctx, spawn.act);
   const sackTc = sackTreasureClass(ctx, tcNames);
   addPresentHint(ctx);
@@ -228,7 +237,20 @@ function skillId(ctx: MutationContext, name: string): string {
   return String(i);
 }
 
-/** monprop.txt row d2rr_krampus<act>: Holy Freeze aura and Fire Blast on attack, per difficulty. */
+/**
+ * Lets a skill be cast by a "chance to cast" stat. The game skips any skill whose
+ * ItemEffect is empty (D2MOO SKILLITEM_HandleItemEffectSkill); vanilla Fire Blast's is,
+ * so until v76 Krampus never threw a bomb. 1 means "as the skill normally casts". Nothing
+ * but these stats reads the column.
+ */
+function allowProc(ctx: MutationContext, name: string): void {
+  const c = ctx.skills.headers.indexOf('ItemEffect');
+  if (c === -1) throw new Error('Krampus: skills.txt has no ItemEffect column');
+  const row = ctx.skills.rows[Number(skillId(ctx, name))];
+  if (!row[c] || row[c] === '0') row[c] = '1';
+}
+
+/** monprop.txt row d2rr_krampus<act>: Holy Freeze aura, Fire Blast on attack and Amplify Damage on hit, per difficulty. */
 function addMonprop(ctx: MutationContext, act: number): void {
   const { headers: ph, rows: pr } = ctx.monprop;
   if (!ph.length) throw new Error('Krampus: monprop.txt is required');
@@ -238,7 +260,7 @@ function addMonprop(ctx: MutationContext, act: number): void {
   const row = ph.map(() => '');
   row[0] = id;
   if (ph.includes('*eol')) row[col('*eol')] = '0';
-  const aura = skillId(ctx, AURA.skill), bombs = skillId(ctx, BOMBS.skill);
+  const aura = skillId(ctx, AURA.skill), bombs = skillId(ctx, BOMBS.skill), curse = skillId(ctx, CURSE.skill);
   MONPROP_DIFFS.forEach((d, k) => {
     const set = (slot: number, prop: string, par: string, min: number, max: number) => {
       row[col(`prop${slot}${d}`)] = prop;
@@ -250,6 +272,7 @@ function addMonprop(ctx: MutationContext, act: number): void {
     set(1, 'aura', aura, AURA.level[k][act - 1], AURA.level[k][act - 1]);
     // Skill-on-event properties: par = skill, min = chance %, max = skill level.
     set(2, 'att-skill', bombs, BOMBS.chance, BOMBS.level[k][act - 1]);
+    set(3, 'hit-skill', curse, CURSE.chance, CURSE.level[k][act - 1]);
   });
   pr.push(row);
 }
@@ -417,7 +440,15 @@ function addPresentRecipe(ctx: MutationContext): void {
   cubemain.rows.push(recipe);
 }
 
-/** The always-a-present treasure class and its "1 in N" wrappers. */
+/**
+ * The always-a-present treasure class and its "1 in N" wrappers.
+ *
+ * They go at the top of the file (after the first row, whose id 0 the game treats as no
+ * treasure class). The game resolves an entry's name while reading the file from top to
+ * bottom (D2MOO DATATBLS_LoadTreasureClassExTxt), so it silently ignores an entry naming a
+ * class defined further down; vanilla never has one. Until v76 these rows were last, and
+ * only Krampus's sacks, which come after them, could drop presents.
+ */
 function addPresentTreasureClasses(ctx: MutationContext): void {
   const { headers: th, rows: tr } = ctx.treasureclass;
   const col = (name: string) => { const i = th.indexOf(name); if (i === -1) throw new Error(`Krampus: treasureclassex.txt has no ${name} column`); return i; };
@@ -427,8 +458,9 @@ function addPresentTreasureClasses(ctx: MutationContext): void {
     row[0] = name;
     for (const [c, v] of Object.entries(cells)) row[col(c)] = v;
     if (th.includes('*eol')) row[col('*eol')] = '0';
-    tr.push(row);
+    tr.splice(at++, 0, row);
   };
+  let at = 1;
   // Unique 1024: always unique, and the Wrapped Present is the only cm1 unique it can be.
   add(PRESENT_TC, { Picks: '1', Unique: '1024', Item1: PRESENT_CODE, Prob1: '1' });
   for (const n of new Set(Object.values(PRESENT_ODDS))) {

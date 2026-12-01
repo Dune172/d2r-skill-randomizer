@@ -100,9 +100,9 @@ export const MUTATION_TIPS: Record<string, string[]> = {
     'Every new character starts with a Wrapped Present. Keep it or open it: choose when.',
   ],
   'cold-snap': [
-    'Every champion, unique and superunique bursts into a frost nova when it dies. Back off before the killing blow, or finish them from range.',
+    'Every unique and superunique bursts into a frost nova when it dies. Back off before the killing blow, or finish them from range.',
     'Every monster’s cold attacks pierce 10 of your cold resistance, even at the 75% cap, so Thawing Potions and spare cold resistance matter more than usual.',
-    'Their attacks chill too, which slows you down. Don’t fight a champion pack with nowhere to retreat.',
+    'Their attacks chill too, which slows you down. Don’t fight a unique pack with nowhere to retreat.',
   ],
   'forgotten-arts': [
     'Skill trees are disabled. Buy early spell books from Akara and pick up every spell you find while exploring.',

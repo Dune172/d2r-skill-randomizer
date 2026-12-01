@@ -161,9 +161,9 @@ export const MUTATIONS: Record<number, MutationDef> = {
     name: 'Cold Snap',
     emoji: '❄️',
     description:
-      'Champion packs, unique monsters and every superunique are Cold Enchanted: they hit ' +
-      'with cold and burst into a frost nova when they die. Every monster\'s cold attacks ' +
-      'pierce 10 of your cold resistance.',
+      'Unique monsters and every superunique are Cold Enchanted: they hit with cold and ' +
+      'burst into a frost nova when they die. Every monster\'s cold attacks pierce 10 of ' +
+      'your cold resistance.',
   },
   18: {
     id: 'band-of-brothers',

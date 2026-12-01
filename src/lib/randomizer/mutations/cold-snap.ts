@@ -14,12 +14,12 @@ import type { MutationContext } from './index';
  *    above the rest, so it is almost always the first pick. The remaining picks
  *    (Nightmare and Hell roll more) stay random, so uniques keep their variety.
  *    cold has xfer = 1, so a unique's minions carry it too.
- *  - Champion packs roll exactly one champion type (champion, ghostly, fanatic,
- *    possessed, berserk: rows with champion = 1 and a cpick weight). Cold is
- *    made a champion type and given the same overwhelming weight, so nearly every
- *    champion pack is a Cold Enchanted champion instead. EXPERIMENTAL: vanilla
- *    never rolls a non-champion-type row for champions; this has not been seen
- *    in play.
+ *  - Champion packs are NOT Cold Enchanted. A champion rolls only rows with champion = 1
+ *    and a unique only rows without it (D2MOO MonsterUnique.cpp,
+ *    MONSTERUNIQUE_AssignRandomUMods and RollNonChampionUMod), so one row cannot serve
+ *    both. The first version set champion = 1 on cold, which gave it to champions and
+ *    kept every random unique from ever rolling it (fixed 2026-12-01). A second cold
+ *    row is no way out: the engine looks behaviour up by row number.
  *  - Superuniques have fixed modifiers (superuniques.txt Mod1–3). Cold goes into
  *    the first empty slot; a full row gives up a disabled modifier if it has one,
  *    otherwise its last slot.
@@ -44,7 +44,6 @@ import type { MutationContext } from './index';
 export const COLD_MOD = 18;
 const COLD_WEIGHT = '10000';
 const UPICK_COLS = ['upick', 'upick (N)', 'upick (H)'];
-const CPICK_COLS = ['cpick', 'cpick (N)', 'cpick (H)'];
 const MOD_COLS = ['Mod1', 'Mod2', 'Mod3'];
 
 export const COLD_PIERCE = 10;
@@ -55,7 +54,7 @@ const MONPROP_DIFFS = ['', ' (N)', ' (H)'];
 const MONPROP_SLOTS = 6;
 
 export function applyColdSnap(ctx: MutationContext): void {
-  // Unique and champion modifier weights.
+  // Unique monsters' modifier weight.
   const { headers: uh, rows: ur } = ctx.monumod;
   const col = (name: string) => {
     const i = uh.indexOf(name);
@@ -65,8 +64,7 @@ export function applyColdSnap(ctx: MutationContext): void {
   const cold = ur.find(r => r[col('id')] === String(COLD_MOD));
   if (!cold || cold[col('uniquemod')] !== 'cold') throw new Error('Cold Snap: monumod.txt row 18 is not "cold"');
   for (const c of UPICK_COLS) cold[col(c)] = COLD_WEIGHT;
-  for (const c of CPICK_COLS) cold[col(c)] = COLD_WEIGHT;
-  cold[col('champion')] = '1';
+  // champion must stay empty: RollNonChampionUMod skips champion rows.
 
   // Superuniques.
   const { headers: sh, rows: sr } = ctx.superuniques;
