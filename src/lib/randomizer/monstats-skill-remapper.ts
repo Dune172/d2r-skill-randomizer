@@ -52,8 +52,14 @@ export function remapMonstatsSkillIds(
  *
  * Only substituted skills are removed: a skill that kept its coin flip (or was
  * dropped without a substitute) still has real, monster-castable mechanics and is
- * left in place. Surviving slots are compacted into Skill1..N (no empty slot
- * before a filled one) and trailing slots blanked, preserving the column count.
+ * left in place.
+ *
+ * Removed slots are blanked IN PLACE; the other skills keep their slot numbers.
+ * Monster AIs pick skills by slot (D2MOO AITHINK_Fn044_Duriel: nSkill[0] charge,
+ * [1] jab, [2] smite, [3] the Holy Freeze aura it turns on itself), and they skip a
+ * slot that is empty (nSkill < 0). Until v77 the survivors were packed to the front,
+ * so a seed that substituted Jab left Duriel with Smite as his jab, MonHolyFreeze as
+ * his smite and nothing in slot 4: no aura.
  */
 export function stripSubstitutedMonsterSkills(
   headers: string[],
@@ -73,23 +79,50 @@ export function stripSubstitutedMonsterSkills(
   if (slots.length === 0) return rows;
 
   return rows.map(row => {
-    // Collect surviving (skill, mode, lvl) triples in order, dropping substituted ones.
-    const survivors: [string, string, string][] = [];
-    let removed = false;
+    let updated: string[] | null = null;
     for (const s of slots) {
       const name = row[s.skill]?.trim();
-      if (name && substitutedSkillNames.has(name)) { removed = true; continue; }
-      if (name) survivors.push([row[s.skill], row[s.mode], row[s.lvl]]);
+      if (!name || !substitutedSkillNames.has(name)) continue;
+      updated ??= [...row];
+      updated[s.skill] = '';
+      updated[s.mode] = '';
+      updated[s.lvl] = '';
     }
-    if (!removed) return row; // nothing removed — leave untouched
-
-    const updated = [...row];
-    slots.forEach((s, i) => {
-      const triple = survivors[i];
-      updated[s.skill] = triple ? triple[0] : '';
-      updated[s.mode] = triple ? triple[1] : '';
-      updated[s.lvl] = triple ? triple[2] : '';
-    });
-    return updated;
+    return updated ?? row;
   });
+}
+
+/**
+ * Remove from hireling.txt every mercenary skill whose skills.txt row was substituted
+ * this seed. hireling.txt names skills, and a substituted row keeps the name but holds
+ * another skill's mechanics (Jab carrying Concentration, Inferno carrying Strafe on
+ * challenge 18), which the mercenary then performs under its own attack or cast mode
+ * and freezes. The slot is blanked in place, as for monsters (AIs read skills by slot
+ * and skip empty ones), so the mercenary's other skills keep their slots. A mercenary
+ * whose only attack skill goes (the Act II Jab) uses its normal attack.
+ *
+ * Returns how many slots were removed.
+ */
+export function stripSubstitutedHirelingSkills(
+  headers: string[],
+  rows: string[][],
+  substitutedSkillNames: ReadonlySet<string>,
+): number {
+  const fields = ['Skill', 'Mode', 'Chance', 'ChancePerLvl', 'Level', 'LvlPerLvl'];
+  const slots: number[][] = [];
+  for (let i = 1; i <= 6; i++) {
+    const cols = fields.map(f => headers.indexOf(`${f}${i}`));
+    if (cols.includes(-1)) throw new Error(`hireling.txt is missing slot ${i} columns`);
+    slots.push(cols);
+  }
+  let removed = 0;
+  for (const row of rows) {
+    for (const cols of slots) {
+      const name = row[cols[0]]?.trim();
+      if (!name || !substitutedSkillNames.has(name)) continue;
+      for (const c of cols) row[c] = '';
+      removed++;
+    }
+  }
+  return removed;
 }

@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.356',
+    date: 'December 2026',
+    tagline: 'Mercenaries no longer freeze, and Duriel keeps his Holy Freeze aura',
+    notes: [
+      'Mercenaries no longer freeze. When the shuffle replaced one of their skills with another skill’s effect (in Krampusnacht, the Act II mercenary’s Jab and the Act III fire mercenary’s Inferno), they tried to use it and stopped acting. They now leave that skill out: the Act II mercenary uses its normal attack, and the Act III mercenary keeps its other fire spell',
+      'Duriel always has his Holy Freeze aura again. On some seeds his skills moved up a slot after one was removed, and he never turned the aura on',
+      'Krampusnacht: download the challenge again to get these. Only monsters and mercenaries change: your skills, items and characters are the same',
+    ],
+  },
+  {
     version: 'v0.355',
     date: 'December 2026',
     tagline: 'Krampusnacht fixes: frost novas, presents, and second copies near their level',

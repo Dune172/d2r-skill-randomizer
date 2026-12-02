@@ -87,4 +87,8 @@
 // Wrapped Present treasure classes move to the top of the file, where other classes can
 // name them. Krampus's curse is a hit-skill (Cursed's fixed skill id is shuffled) and his
 // Fire Blast can proc. All reach challenge 18 while it is live; its classes keep their skills.
-export const PIPELINE_VERSION = 76;
+// v77: substituted skills leave hireling.txt (a mercenary performed the substitute's mechanics
+// and froze: Jab and Inferno on challenge 18), and monster skills removed for the same reason
+// leave their slot empty instead of packing the rest forward (AIs read skills by slot, so
+// Duriel lost Holy Freeze on seeds that substitute Jab). Monsters and mercenaries only.
+export const PIPELINE_VERSION = 77;
