@@ -33,7 +33,7 @@ import { buildZip } from '@/lib/zip-builder';
 import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
-import { remapMonstatsSkillIds, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
+import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
 import { applyTeleportStaffUnique, applyBloodRavenQuestDrop, applyHoradricCube } from '@/lib/randomizer/starting-items';
 import { writeHirelingRows } from '@/lib/randomizer/hireling-writer';
 import { remapClassItemSkills, remapUniqueItemSkills, remapSetAndRunewordSkills } from '@/lib/randomizer/item-skills-writer';
@@ -912,6 +912,15 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     }
     magicPrefixContent = serializeTxtFile(magicPrefixTxt.headers, magicPrefixTxt.rows);
     magicSuffixContent = serializeTxtFile(magicSuffixTxt.headers, magicSuffixTxt.rows);
+  }
+
+  // A mercenary skill whose row was substituted this seed would perform the substitute's
+  // mechanics and freeze the mercenary: take it out of hireling.txt, shipping the file
+  // for that even when nothing else changed it.
+  {
+    const substituted = new Set(substitutes.map(s => s.droppedSkill.skill));
+    const file = hirelingTxtFile ?? txt('hireling.txt');
+    if (stripSubstitutedHirelingSkills(file.headers, file.rows, substituted) > 0) hirelingTxtFile = file;
   }
 
   // Serialized here rather than at write time so it captures both the hireling
