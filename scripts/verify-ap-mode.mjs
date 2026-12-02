@@ -60,7 +60,7 @@ const REMOVED_ITEMS = ['hrt', 'sol', 'elx', 'hrb', 'mpf'];
 /** Required level by tree row, as skills-writer.ts sets it for every mod. */
 const ROW_REQLEVEL = [1, 6, 12, 18, 24, 30];
 
-const VANILLA = Object.fromEntries(['itemstatcost', 'cubemain', 'misc', 'monstats', 'setitems', 'itemtypes'].map(name =>
+const VANILLA = Object.fromEntries(['itemstatcost', 'cubemain', 'misc', 'monstats', 'setitems', 'itemtypes', 'hireling'].map(name =>
   [name, parseTsv(readFileSync(new URL(`../data/txt/${name}.txt`, import.meta.url), 'utf8'))]));
 
 const CASES = [
@@ -435,7 +435,25 @@ async function verifyCase(c) {
 
   // --- the Generate page's settings ---------------------------------------
   const o = c.options ?? {};
-  check(failures, (read('global/excel/hireling.txt') !== null) === (o.mercenaryAuras !== false), 'mercenary auras: hireling.txt is wrong');
+  // Mercenary auras: hireling.txt ships with them on. With them off it ships only when a
+  // mercenary skill was substituted this seed and taken out (generate-mod.ts), and every
+  // aura (Mode 1) that is left is the vanilla one.
+  const hirelingRaw = read('global/excel/hireling.txt');
+  if (o.mercenaryAuras !== false) {
+    check(failures, hirelingRaw !== null, 'mercenary auras: hireling.txt is missing');
+  } else if (hirelingRaw !== null) {
+    const h = parseTsv(hirelingRaw), v = VANILLA.hireling;
+    check(failures, h.rows.length === v.rows.length, 'mercenary auras off: hireling.txt row count changed');
+    const changed = [];
+    h.rows.forEach((row, r) => {
+      for (let i = 1; i <= 6; i++) {
+        const [sk, md] = [col(h.headers, `Skill${i}`), col(h.headers, `Mode${i}`)];
+        const was = v.rows[r]?.[col(v.headers, `Skill${i}`)];
+        if (row[sk] && row[sk] !== was) changed.push(`${row[0]} Skill${i} ${was} -> ${row[sk]}`);
+      }
+    });
+    check(failures, changed.length === 0, `mercenary auras off: hireling.txt changed skills: ${changed.slice(0, 3).join('; ')}`);
+  }
   check(failures, (read('layouts/chatpanel.json') !== null) === (o.disableChat === true), 'disable chat: chatpanel.json is wrong');
   const uniques = parseTsv(read('global/excel/uniqueitems.txt') ?? '');
   const staffRow = uniques.rows.find(r => r[0] === 'Astral Wayfarer');
