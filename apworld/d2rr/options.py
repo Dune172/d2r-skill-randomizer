@@ -177,6 +177,30 @@ class IncludeSuperUniques(Toggle):
     default = 0
 
 
+class QuestItemShuffle(Choice):
+    """EXPERIMENTAL. Moves the quest items to other spots across Acts I-III, inside your
+    own game (they never go to other players), as with the quest-item shuffle on the
+    D2R Randomizer site. Logic knows every spot, and your quest log names each item's act.
+
+    Moved: the Horadric Cube (unless you start with it), the Staff of Kings, the Amulet of
+    the Viper (within Act II), the Scroll of Inifuss, Khalim's Eye, Brain and Heart, the
+    Horadric Malus, Lam Esen's Tome and Wirt's Leg, plus the Gidbinn when bosses hold items.
+    Khalim's Flail stays with the Council.
+
+    objects: chests, altars and the other quest objects hold them.
+    objects_and_bosses: Andariel, Duriel, Blood Raven, the Countess and other named
+    monsters can drop them too.
+
+    Needs a goal of Mephisto or later and Open Acts (any choice but none). Your character
+    starts with Cain rescued, so Tristram is open from the start, and The Search for Cain
+    is not a check."""
+    display_name = "Quest Item Shuffle"
+    option_off = 0
+    option_objects = 1
+    option_objects_and_bosses = 2
+    default = 0
+
+
 class StatPoints(Choice):
     """Where attribute points come from.
 
@@ -444,6 +468,7 @@ class D2RROptions(PerGameCommonOptions):
     any_class_items: AnyClassItems
     item_stats: ItemStats
     mercenary_auras: MercenaryAuras
+    quest_item_shuffle: QuestItemShuffle
 
 
 OPTION_GROUPS = [
@@ -456,7 +481,7 @@ OPTION_GROUPS = [
                           TeleportStaffLevel, TeleportStaffSpeed]),
     OptionGroup("Open Acts", [OpenActs, HardcoreStarter, StarterName]),
     OptionGroup("Mercenaries", [MercenaryAuras]),
-    OptionGroup("Experimental", [KeyItems, TrapPercentage, D2RRDeathLink, IncludeSuperUniques]),
+    OptionGroup("Experimental", [KeyItems, TrapPercentage, D2RRDeathLink, IncludeSuperUniques, QuestItemShuffle]),
 ]
 
 OPTION_PRESETS = {

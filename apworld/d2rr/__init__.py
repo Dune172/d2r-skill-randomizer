@@ -20,7 +20,7 @@ from typing import Any
 from BaseClasses import Item, ItemClassification, Location, Region, Tutorial
 from worlds.AutoWorld import WebWorld, World
 
-from . import ids, rules
+from . import ids, quest_shuffle, rules
 from .options import OPTION_GROUPS, OPTION_PRESETS, D2RROptions, XPActs, XPDifficulties
 
 # Bumped when slot_data changes in a way the client must understand.
@@ -130,6 +130,10 @@ class D2RRWorld(World):
         self.pool: dict[str, int] = {"skill_points": 110, "stat_bundles": 0, "logic_stat_bundles": 0}
         self.stat_logic = True
         self.cain_check = True
+        # The quest-item shuffle: spot id -> item code, or None with it off.
+        self.quest_placement: dict[str, str] | None = None
+        self.quest_pool = quest_shuffle.LATEST_POOL
+        self.quest_bosses = False
 
     def generate_early(self) -> None:
         tracked = getattr(self.multiworld, "re_gen_passthrough", {}).get(self.game)
@@ -148,11 +152,14 @@ class D2RRWorld(World):
         # multiworld, and the client asks d2rrandomizer.com for exactly this mod.
         self.d2rr_seed = tracked["d2rr_seed"] if tracked else self.random.randint(1, 2_000_000_000)
 
+        self._place_quest_items(tracked)
+
         # With acts open from the start, leaving Act I is normal, and doing it before Cain is
-        # free closes his quest. A room made before 0.10.0 has the check whatever its acts, and
-        # a tracker must rebuild it that way.
+        # free closes his quest; with the quest items shuffled, the Scroll may be found
+        # after leaving. A room made before 0.10.0 has the check whatever its acts, and a
+        # tracker must rebuild it that way.
         self.cain_check = (bool(tracked.get("search_for_cain", True)) if tracked
-                           else not self.options.open_acts)
+                           else not self.options.open_acts and self.quest_placement is None)
 
         # 0 is match_goal: what an unmodded character has at the goal's level.
         # A room made before 0.8.0 had smaller shares and no stat points in its logic, and a
@@ -182,6 +189,53 @@ class D2RRWorld(World):
                 "letters, at most one - or _ inside); the character gets its class name.",
                 self.player_name, name)
 
+    def _place_quest_items(self, tracked: dict[str, Any] | None) -> None:
+        """Choose the quest-item spots (or read a room's back, for a tracker).
+
+        Every difficulty with checks must have Acts I-III, where the items lie, so the goal
+        has to be Mephisto or later, and acts must start open, for the starter character
+        with Cain rescued; otherwise the option is turned off with a warning.
+        """
+        if tracked:
+            saved = tracked.get("quest_item_shuffle")
+            if saved:
+                self.quest_pool = saved["v"]
+                self.quest_bosses = bool(saved["bosses"])
+                self.quest_placement = dict(saved["placements"])
+            return
+        option = self.options.quest_item_shuffle
+        if option.value == option.option_off:
+            return
+        if self.goal_act < 2:
+            logging.warning(
+                "D2R Randomizer: %s's quest_item_shuffle needs a goal of Mephisto or later (the items "
+                "lie in Acts I-III); generating without it.", self.player_name)
+            option.value = option.option_off
+            return
+        # The starter character begins with Cain rescued, so his stones open Tristram in every
+        # game. Without a starter, leaving Act I closes his quest, and the game then refuses
+        # the Scroll of Inifuss wherever it lies.
+        if not self.options.open_acts:
+            logging.warning(
+                "D2R Randomizer: %s's quest_item_shuffle needs Open Acts (any choice but none); "
+                "generating without it.", self.player_name)
+            option.value = option.option_off
+            return
+        self.quest_pool = quest_shuffle.LATEST_POOL
+        self.quest_bosses = option.value == option.option_objects_and_bosses
+        self.quest_placement = quest_shuffle.shuffle(self.random, self._quest_settings())
+
+    def _quest_settings(self) -> quest_shuffle.Settings:
+        return quest_shuffle.Settings(
+            start_with_cube=bool(self.options.starting_cube),
+            bosses=self.quest_bosses,
+            open_acts=quest_shuffle.open_acts_for(self.options.open_acts.value),
+            pool=self.quest_pool,
+        )
+
+    def quest_items_moved(self) -> set[str]:
+        return set(self.quest_placement.values()) if self.quest_placement else set()
+
     @staticmethod
     def interpret_slot_data(slot_data: dict[str, Any]) -> dict[str, Any]:
         """Universal Tracker hands this back as re_gen_passthrough when it regenerates."""
@@ -209,6 +263,15 @@ class D2RRWorld(World):
         options.include_super_uniques.value = int(slot_data.get("include_super_uniques", False))
         options.goal_type.value = slot_data.get("goal_type", options.goal_type.option_boss)
         options.goal_check_percentage.value = slot_data.get("goal_check_percentage", options.goal_check_percentage.default)
+        saved = slot_data.get("quest_item_shuffle")
+        options.quest_item_shuffle.value = (
+            options.quest_item_shuffle.option_off if not saved
+            else options.quest_item_shuffle.option_objects_and_bosses if saved["bosses"]
+            else options.quest_item_shuffle.option_objects)
+        # Whether the Cube is a quest item to find (the gates ask for it only then).
+        mod_options = slot_data.get("mod_options", {})
+        if "startingCube" in mod_options:
+            options.starting_cube.value = int(bool(mod_options["startingCube"]))
 
     def _active_location_names(self) -> list[str]:
         return ids.active_location_names(
@@ -251,9 +314,20 @@ class D2RRWorld(World):
                 self.multiworld.regions.append(regions[name])
             return regions[name]
 
+        # With the quest items shuffled, Tristram is a region of its own behind the Scroll of
+        # Inifuss, holding its area, Griswold and Cain.
+        in_tristram: dict[str, str] = {}
+        if self.quest_placement is not None:
+            griswold = next(i for i, (su, _) in enumerate(ids.SUPER_UNIQUES) if su == "Griswold")
+            for d in range(self.goal_difficulty + 1):
+                for check in (ids.area_location_name(d, ids.AREA_LABELS.index("Tristram")),
+                              ids.kill_location_name(d, griswold),
+                              ids.quest_location_name(d, *ids.SEARCH_FOR_CAIN)):
+                    in_tristram[check] = self._tristram_name(d)
+
         def place(region_name: str, name: str, location_id: int | None) -> None:
             if name in active:
-                target = region(region_name)
+                target = region(in_tristram.get(name, region_name))
                 target.locations.append(D2RRLocation(self.player, name, location_id, target))
 
         # Open Acts: the open acts (II, II-III or II-IV) are entered from Act I of the same
@@ -268,6 +342,8 @@ class D2RRWorld(World):
                 source.connect(here, None, rules.can_enter_act(self, d, act))
                 if act == 0:
                     act_one = here
+                    if self.quest_placement is not None:
+                        here.connect(region(self._tristram_name(d)), None, rules.has_quest_item(self, d, "bks"))
                 previous = here
 
                 # Act II and Act III each end in a lair behind a Cube recipe; the next
@@ -275,7 +351,7 @@ class D2RRWorld(World):
                 gate = {1: ids.TAL_RASHA, 2: ids.DURANCE}.get(act)
                 if gate:
                     lair = region(self._region_name(d, act, gate))
-                    here.connect(lair, None, rules.can_open_gate(self, gate))
+                    here.connect(lair, None, rules.can_open_gate(self, gate, d))
                     previous = lair
 
                 for i in range(ids.QUESTS_PER_ACT[act]):
@@ -297,6 +373,20 @@ class D2RRWorld(World):
                     if su_act == act:
                         place(self._region_name(d, act), ids.kill_location_name(d, i), ids.kill_location_id(d, i))
 
+                # Quest-item shuffle: a locked event for each item, at its spot. The gates and
+                # the quests that need an item read these.
+                for spot, code in (self.quest_placement or {}).items():
+                    if quest_shuffle.spot_act(spot) != act + 1:
+                        continue
+                    gate_kind = quest_shuffle.spot_gate(spot)
+                    home = region(self._tristram_name(d) if gate_kind == "tristram"
+                                  else self._region_name(d, act, ids.TAL_RASHA) if gate_kind == "duriel"
+                                  else self._region_name(d, act))
+                    spot_event = D2RRLocation(self.player, rules.quest_spot_event_name(spot, d), None, home)
+                    spot_event.place_locked_item(D2RRItem(
+                        rules.quest_item_event_name(code, d), ItemClassification.progression, None, self.player))
+                    home.locations.append(spot_event)
+
                 # A locked event marks the boss's death. The next difficulty and the goal
                 # both read it, which keeps those rules to a state.has() lookup.
                 # With All Bosses every boss of the goal difficulty is part of the goal.
@@ -316,8 +406,11 @@ class D2RRWorld(World):
             d = self.goal_difficulty
             baal = rules.boss_event_name(ids.BAAL_ACT, d)
             cow_region = region(f"{ids.DIFFICULTY_NAMES[d]} Moo Moo Farm")
+            # Wirt's Leg opens the portal: with the quest items shuffled it may lie anywhere.
+            leg = rules.quest_item_event_name("leg", d) if self.quest_placement is not None else None
             region(self._region_name(d, 0)).connect(
-                cow_region, None, lambda state, baal=baal: state.has(baal, self.player))
+                cow_region, None,
+                lambda state, baal=baal, leg=leg: state.has(baal, self.player) and (leg is None or state.has(leg, self.player)))
             event = rules.cow_king_event_name(d)
             location = D2RRLocation(self.player, event, None, cow_region)
             location.place_locked_item(D2RRItem(event, ItemClassification.progression, None, self.player))
@@ -327,6 +420,9 @@ class D2RRWorld(World):
             home = ids.level_milestone_region(clvl, self.goal_difficulty, self.goal_act)
             if home:
                 place(self._region_name(*home), ids.level_location_name(clvl), ids.level_location_id(clvl))
+
+    def _tristram_name(self, difficulty: int) -> str:
+        return f"{ids.DIFFICULTY_NAMES[difficulty]} Tristram"
 
     def _hells_forge_region(self, region, act_four: Region, difficulty: int) -> str:
         """A region behind both Act IV and Mephisto's lair, for the Hell's Forge check."""
@@ -375,11 +471,27 @@ class D2RRWorld(World):
         self.multiworld.itempool += items
 
     def set_rules(self) -> None:
+        rules.set_quest_item_rules(self)
         rules.set_completion(self)
+
+    def write_spoiler(self, spoiler_handle) -> None:
+        if not self.quest_placement:
+            return
+        newline = "\n"
+        spoiler_handle.write(f"{newline}{newline}Quest items ({self.player_name}), on every difficulty:{newline}")
+        for spot, code in sorted(self.quest_placement.items(), key=lambda p: (quest_shuffle.spot_act(p[0]), p[0])):
+            how = "dropped by" if quest_shuffle.spot_kind(spot) == "boss" else "in"
+            spoiler_handle.write(f"    {quest_shuffle.item_name(code)}: Act {quest_shuffle.spot_act(spot)}, "
+                                 f"{how} {quest_shuffle.spot_name(spot)}{newline}")
 
     def fill_slot_data(self) -> dict[str, Any]:
         """Everything the companion client needs to fetch the right mod and run the slot."""
-        return {
+        # The quest-item placement: for Universal Tracker, and for the site, which builds
+        # the mod with exactly these spots. Absent with the shuffle off, so the mod of a
+        # room without it is the one it always was.
+        quest = ({"v": self.quest_pool, "bosses": self.quest_bosses, "placements": dict(self.quest_placement)}
+                 if self.quest_placement is not None else None)
+        slot_data = {
             "contract_version": SLOT_CONTRACT_VERSION,
             "d2rr_seed": self.d2rr_seed,
             "character_class": self.class_code,
@@ -440,4 +552,8 @@ class D2RRWorld(World):
                 "itemStats": self.options.item_stats.value,
                 "mercenaryAuras": bool(self.options.mercenary_auras),
             },
+            "quest_item_shuffle": quest,
         }
+        if quest is not None:
+            slot_data["mod_options"]["questShuffle"] = quest
+        return slot_data

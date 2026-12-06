@@ -49,6 +49,18 @@ Experimental, each off unless you turn it on:
 Keys and Stat Points have been checked in the game in town but not yet over a full run;
 traps are untested. Everything arrives by itself while the companion app is running.
 
+### Quest items in your own world
+
+With `quest_item_shuffle` (experimental, off by default) the Horadric Cube (unless you
+start with it), the Staff of Kings, the Amulet of the Viper, the Scroll of Inifuss,
+Khalim's Eye, Brain and Heart, the Horadric Malus, Lam Esen's Tome, Wirt's Leg and, with
+`objects_and_bosses`, the Gidbinn move to other spots in Acts I to III. They stay in your
+game and are not checks; the logic knows where each one is, your quest log names its
+act, and the spoiler log lists every spot. `objects` uses chests, altars and quest
+objects; `objects_and_bosses` also lets named monsters such as Andariel, the Countess or
+Coldworm drop them. The same spots hold on every difficulty. It needs a goal of Mephisto
+or later and Open Acts, and your character starts with Cain rescued.
+
 ## What are the locations?
 
 - Completing a quest. The Search for Cain is left out when acts start open (the default),

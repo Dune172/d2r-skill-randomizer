@@ -6,13 +6,17 @@ it. And, when the slot uses them, Horadric Keys: the game itself refuses to open
 Duriel's and Mephisto's lairs until the Cube will assemble the staff and the flail.
 
 Training Fragments are filler: logic never counts their bonus points.
+
+With the quest-item shuffle, the quest items themselves gate too: each sits at a spot the
+world chose, marked by a locked event per difficulty, and Tristram, the two lairs and the
+quests that need an item ask for those events.
 """
 
 from typing import TYPE_CHECKING, Callable
 
 from BaseClasses import CollectionState
 
-from . import ids
+from . import ids, quest_shuffle
 
 if TYPE_CHECKING:
     from . import D2RRWorld
@@ -86,13 +90,63 @@ def can_enter_act(world: "D2RRWorld", difficulty: int, act: int) -> Callable[[Co
     return rule
 
 
-def can_open_gate(world: "D2RRWorld", gate: str) -> Callable[[CollectionState], bool]:
-    """Rule on the entrance into Tal Rasha's Chamber or the Durance of Hate."""
-    if not world.options.key_items:
-        return lambda state: True
-    need = ids.KEYS_FOR_HORADRIC_STAFF if gate == ids.TAL_RASHA else ids.KEYS_FOR_KHALIMS_WILL
+def quest_item_event_name(code: str, difficulty: int) -> str:
+    """Event item for a shuffled quest item, found on this difficulty."""
+    return f"{quest_shuffle.item_name(code)} ({ids.DIFFICULTY_NAMES[difficulty]})"
+
+
+def quest_spot_event_name(spot: str, difficulty: int) -> str:
+    """Event location at a quest-item spot: "Normal Quest Item: Andariel"."""
+    name = quest_shuffle.spot_name(spot)
+    return f"{ids.DIFFICULTY_NAMES[difficulty]} Quest Item: {name[0].upper()}{name[1:]}"
+
+
+# What each gate needs from the quest items (the Cube only when it is shuffled).
+_GATE_ITEMS = {ids.TAL_RASHA: ("box", "msf", "vip"), ids.DURANCE: ("box", "qhr", "qey", "qbr")}
+
+
+def has_quest_item(world: "D2RRWorld", difficulty: int, code: str) -> Callable[[CollectionState], bool]:
+    event = quest_item_event_name(code, difficulty)
     player = world.player
-    return lambda state: state.has(ids.HORADRIC_KEY_ITEM, player, need)
+    return lambda state: state.has(event, player)
+
+
+def can_open_gate(world: "D2RRWorld", gate: str, difficulty: int) -> Callable[[CollectionState], bool]:
+    """Rule on the entrance into Tal Rasha's Chamber or the Durance of Hate: Horadric Keys,
+    when the slot uses them, and the shuffled quest items the Cube recipe needs."""
+    player = world.player
+    keys = 0
+    if world.options.key_items:
+        keys = ids.KEYS_FOR_HORADRIC_STAFF if gate == ids.TAL_RASHA else ids.KEYS_FOR_KHALIMS_WILL
+    moved = world.quest_items_moved()
+    events = [quest_item_event_name(code, difficulty) for code in _GATE_ITEMS[gate] if code in moved]
+    if not keys and not events:
+        return lambda state: True
+    return lambda state: (not keys or state.has(ids.HORADRIC_KEY_ITEM, player, keys)) and state.has_all(events, player)
+
+
+# Quests a shuffled item finishes, by (act, quest index): Tools of the Trade (the Malus),
+# Tainted Sun (the Amulet's altar handler), Lam Esen's Tome and Blade of the Old Religion.
+QUEST_ITEM_QUESTS = {(0, 2): "hdm", (1, 2): "vip", (2, 0): "bbb", (2, 2): "g33"}
+
+
+def set_quest_item_rules(world: "D2RRWorld") -> None:
+    """Quests that need a shuffled item wait for its event."""
+    moved = world.quest_items_moved()
+    if not moved:
+        return
+    for d in range(world.goal_difficulty + 1):
+        for (act, index), code in QUEST_ITEM_QUESTS.items():
+            if code not in moved or act >= ids.acts_in(d, world.goal_difficulty, world.goal_act):
+                continue
+            try:
+                location = world.get_location(ids.quest_location_name(d, act, index))
+            except KeyError:
+                continue
+            event = quest_item_event_name(code, d)
+            before = location.access_rule
+            location.access_rule = lambda state, event=event, before=before: (
+                state.has(event, world.player) and before(state))
 
 
 COW_KING_EVENT = "Cow King Defeated ({})"

@@ -10,7 +10,7 @@
 export const AP_GAME_NAME = 'D2R Randomizer';
 
 /** Versions the page states. Kept beside the options so one check covers both. */
-export const AP_WORLD_VERSION = '0.10.0';
+export const AP_WORLD_VERSION = '0.11.0';
 export const AP_MINIMUM_ARCHIPELAGO = '0.6.7';
 
 interface BaseOption {
@@ -241,6 +241,15 @@ export const AP_OPTIONS: ApOption[] = [
   {
     key: 'include_super_uniques', label: 'Super-unique kills', group: 'Experimental', type: 'toggle', default: false,
     help: 'Killing a named super-unique (Bishibosh, Griswold, Pindleskin and 38 more) is a check, except those a quest already counts. The app has to be running when it dies.',
+  },
+  {
+    key: 'quest_item_shuffle', label: 'Quest item shuffle', group: 'Experimental', type: 'choice',
+    choices: [
+      { value: 'off', label: 'Off' }, { value: 'objects', label: 'Chests and quest objects' },
+      { value: 'objects_and_bosses', label: 'Objects and bosses' },
+    ],
+    default: 'off',
+    help: 'Moves the Cube, the Staff of Kings, the Viper Amulet, the Scroll of Inifuss, Khalim’s Eye, Brain and Heart and four more quest items to other spots in Acts I–III. They stay in your own game; logic knows every spot and your quest log names each item’s act. Needs a goal of Mephisto or later and Open Acts. Your character starts with Cain rescued (Tristram open), so The Search for Cain is not a check.',
   },
 ];
 

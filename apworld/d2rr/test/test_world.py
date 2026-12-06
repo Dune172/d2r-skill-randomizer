@@ -1,6 +1,8 @@
 import unittest
 
-from .. import ids, rules
+from BaseClasses import CollectionState, ItemClassification
+
+from .. import D2RRItem, ids, quest_shuffle, rules
 from ..options import OpenActs, XPMultiplier
 from . import D2RRTestBase
 
@@ -439,3 +441,169 @@ class TestSuperUniqueKills(D2RRTestBase):
 class TestNoKillsByDefault(D2RRTestBase):
     def test_no_kill_locations(self) -> None:
         self.assertFalse(any(" Kill: " in location.name for location in self.multiworld.get_locations(self.player)))
+
+
+def _event(world, name: str) -> D2RRItem:
+    return D2RRItem(name, ItemClassification.progression, None, world.player)
+
+
+class TestQuestItemShuffle(D2RRTestBase):
+    options = {"goal_difficulty": "nightmare", "goal_boss": "mephisto", "quest_item_shuffle": "objects_and_bosses",
+               "open_acts": "act_2", "starting_cube": False, "include_areas": True, "include_super_uniques": True,
+               **EVERYTHING}
+
+    def _items_only(self) -> CollectionState:
+        """Every real item of the slot and none of its events."""
+        state = CollectionState(self.multiworld)
+        for item in self.multiworld.itempool:
+            if item.player == self.player:
+                state.collect(item, prevent_sweep=True)
+        return state
+
+    def test_placement_is_one_the_site_accepts(self) -> None:
+        world = self.world
+        placed = world.quest_placement
+        settings = world._quest_settings()
+        self.assertEqual(settings.pool, quest_shuffle.LATEST_POOL)
+        self.assertTrue(settings.bosses)
+        self.assertEqual(sorted(placed.values()),
+                         sorted(quest_shuffle.key_items(settings.pool, settings.start_with_cube)
+                                + quest_shuffle.filler_items(settings.pool, settings.bosses)))
+        for spot, code in placed.items():
+            self.assertTrue(quest_shuffle.can_host(quest_shuffle.location(spot), code), f"{code} at {spot}")
+        self.assertTrue(quest_shuffle.beatable(placed, settings))
+        self.assertTrue(quest_shuffle.interesting(placed, settings))
+
+    def test_every_difficulty_has_an_event_at_each_spot(self) -> None:
+        for d in range(self.world.goal_difficulty + 1):
+            for spot, code in self.world.quest_placement.items():
+                location = self.multiworld.get_location(rules.quest_spot_event_name(spot, d), self.player)
+                self.assertEqual(location.item.name, rules.quest_item_event_name(code, d))
+                self.assertIsNone(location.address)
+
+    def test_search_for_cain_is_not_a_check(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        for d in range(self.world.goal_difficulty + 1):
+            self.assertNotIn(ids.quest_location_name(d, *ids.SEARCH_FOR_CAIN), names)
+        self.assertFalse(self.world.fill_slot_data()["search_for_cain"])
+
+    def test_tristram_waits_for_the_scroll(self) -> None:
+        for d in range(self.world.goal_difficulty + 1):
+            name = self.world._tristram_name(d)
+            entrance = self.multiworld.get_entrance(f"{self.world._region_name(d, 0)} -> {name}", self.player)
+            state = self._items_only()
+            self.assertFalse(entrance.access_rule(state))
+            state.collect(_event(self.world, rules.quest_item_event_name("bks", d)), prevent_sweep=True)
+            self.assertTrue(entrance.access_rule(state))
+            region = self.multiworld.get_region(name, self.player)
+            self.assertIn(ids.area_location_name(d, ids.AREA_LABELS.index("Tristram")),
+                          {loc.name for loc in region.locations})
+
+    def test_the_lairs_wait_for_the_recipe_items(self) -> None:
+        for gate, act, needs in ((ids.TAL_RASHA, 1, ("box", "msf", "vip")),
+                                 (ids.DURANCE, 2, ("box", "qhr", "qey", "qbr"))):
+            for d in range(self.world.goal_difficulty + 1):
+                lair = self.world._region_name(d, act, gate)
+                entrance = self.multiworld.get_entrance(f"{self.world._region_name(d, act)} -> {lair}", self.player)
+                state = self._items_only()
+                for code in needs:
+                    self.assertFalse(entrance.access_rule(state), f"{lair} open before {code}")
+                    state.collect(_event(self.world, rules.quest_item_event_name(code, d)), prevent_sweep=True)
+                self.assertTrue(entrance.access_rule(state), lair)
+
+    def test_quests_wait_for_their_items(self) -> None:
+        for d in range(self.world.goal_difficulty + 1):
+            for (act, index), code in rules.QUEST_ITEM_QUESTS.items():
+                location = self.multiworld.get_location(ids.quest_location_name(d, act, index), self.player)
+                state = self._items_only()
+                self.assertFalse(location.access_rule(state), location.name)
+                state.collect(_event(self.world, rules.quest_item_event_name(code, d)), prevent_sweep=True)
+                self.assertTrue(location.access_rule(state), location.name)
+
+    def test_slot_data_carries_the_placement_for_the_site(self) -> None:
+        slot_data = self.world.fill_slot_data()
+        sent = slot_data["mod_options"]["questShuffle"]
+        self.assertEqual(sent, slot_data["quest_item_shuffle"])
+        self.assertEqual(sent["v"], quest_shuffle.LATEST_POOL)
+        self.assertTrue(sent["bosses"])
+        self.assertEqual(sent["placements"], self.world.quest_placement)
+
+    def test_beatable_with_everything(self) -> None:
+        self.assertBeatable(False)
+        self.collect_all_but([])
+        self.assertBeatable(True)
+
+
+class TestQuestItemShuffleObjectsOnly(D2RRTestBase):
+    options = {"goal_boss": "baal", "quest_item_shuffle": "objects", "open_acts": "acts_2_to_3", "starting_cube": True}
+
+    def test_only_object_spots_and_no_cube(self) -> None:
+        placed = self.world.quest_placement
+        self.assertNotIn("box", placed.values())
+        self.assertTrue(all(quest_shuffle.spot_kind(spot) == "object" for spot in placed))
+        self.assertFalse(self.world.fill_slot_data()["mod_options"]["questShuffle"]["bosses"])
+
+    def test_the_staff_gate_skips_the_cube(self) -> None:
+        entrance = self.multiworld.get_entrance(
+            f"{self.world._region_name(0, 1)} -> {self.world._region_name(0, 1, ids.TAL_RASHA)}", self.player)
+        state = CollectionState(self.multiworld)
+        for code in ("msf", "vip"):
+            state.collect(_event(self.world, rules.quest_item_event_name(code, 0)), prevent_sweep=True)
+        self.assertTrue(entrance.access_rule(state))
+
+
+class TestQuestItemShuffleWithCowKing(D2RRTestBase):
+    options = {"goal_type": "cow_king", "quest_item_shuffle": "objects"}
+
+    def test_the_cow_level_needs_the_leg(self) -> None:
+        cow = f"{ids.DIFFICULTY_NAMES[self.world.goal_difficulty]} Moo Moo Farm"
+        entrance = self.multiworld.get_entrance(f"{self.world._region_name(self.world.goal_difficulty, 0)} -> {cow}",
+                                                self.player)
+        state = CollectionState(self.multiworld)
+        state.collect(_event(self.world, rules.boss_event_name(ids.BAAL_ACT, self.world.goal_difficulty)),
+                      prevent_sweep=True)
+        self.assertFalse(entrance.access_rule(state))
+        state.collect(_event(self.world, rules.quest_item_event_name("leg", self.world.goal_difficulty)),
+                      prevent_sweep=True)
+        self.assertTrue(entrance.access_rule(state))
+
+
+class TestQuestItemShuffleNeedsMephisto(D2RRTestBase):
+    options = {"goal_boss": "duriel", "quest_item_shuffle": "objects_and_bosses", "open_acts": "act_2"}
+
+    def test_a_short_goal_turns_it_off(self) -> None:
+        self.assertIsNone(self.world.quest_placement)
+        self.assertEqual(self.world.options.quest_item_shuffle.value, 0)
+        self.assertNotIn("questShuffle", self.world.fill_slot_data()["mod_options"])
+
+
+class TestQuestItemShuffleNeedsOpenActs(D2RRTestBase):
+    options = {"goal_boss": "mephisto", "quest_item_shuffle": "objects", "open_acts": "none"}
+
+    def test_closed_acts_turn_it_off(self) -> None:
+        self.assertIsNone(self.world.quest_placement)
+        self.assertEqual(self.world.options.quest_item_shuffle.value, 0)
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertIn(ids.quest_location_name(0, *ids.SEARCH_FOR_CAIN), names)
+        self.assertNotIn("questShuffle", self.world.fill_slot_data()["mod_options"])
+
+
+class TestUniversalTrackerRebuildsTheQuestItems(D2RRTestBase):
+    options = {"goal_boss": "mephisto", "quest_item_shuffle": "objects_and_bosses", "starting_cube": True}
+
+    def test_slot_data_restores_the_placement(self) -> None:
+        world = self.world
+        slot_data = world.fill_slot_data()
+        placed = dict(world.quest_placement)
+        world.quest_placement = None
+        world.quest_bosses = False
+        world.options.quest_item_shuffle.value = 0
+        world.options.starting_cube.value = 0
+
+        tracked = world.interpret_slot_data(slot_data)
+        world.use_tracker_slot_data(tracked)
+        world._place_quest_items(tracked)
+        self.assertEqual(world.quest_placement, placed)
+        self.assertTrue(world.quest_bosses)
+        self.assertEqual(world.options.quest_item_shuffle.value, world.options.quest_item_shuffle.option_objects_and_bosses)
+        self.assertTrue(world.options.starting_cube.value)
