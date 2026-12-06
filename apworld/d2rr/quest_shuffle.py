@@ -115,11 +115,21 @@ def sweep(locs: list[Location], placed: dict, start: Iterable[str], s: Settings)
     return owned, spheres
 
 
+def scroll_pinned(s: Settings) -> bool:
+    """The site's scrollPinned: with every act closed (pool 2 on), the Scroll of Inifuss
+    stays on its tree, since a closed Cain quest makes the game refuse it elsewhere. The
+    world never fills that case (the option needs Open Acts), but it fills like the site."""
+    return s.pool >= 2 and 2 not in s.open_acts
+
+
 def _attempt(rng: Random, s: Settings) -> Optional[dict]:
     locs = active_locations(s.pool, s.bosses)
     keys = key_items(s.pool, s.start_with_cube)
     rng.shuffle(keys)
     placed: dict = {}
+    if scroll_pinned(s):
+        placed["inifuss-tree"] = "bks"
+        keys = [k for k in keys if k != "bks"]
 
     # With bosses, the two-step chain the site builds: a Horadric Staff part behind
     # Tristram and a Khalim organ on Duriel.
