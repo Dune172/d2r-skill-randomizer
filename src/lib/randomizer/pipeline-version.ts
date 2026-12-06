@@ -97,4 +97,11 @@
 // Aura Enchanted (fixed skill ids the row reorder moves) is off for random bosses; De Seis,
 // Bremm and Hephasto carry a monprop aura instead (copies of the first two's rows). Every
 // mod ships monumod.txt and monprop.txt. Monsters and mercenaries only.
-export const PIPELINE_VERSION = 78;
+// v79: a mercenary keeps a substituted skill through a vanilla copy appended to skills.txt
+// and skilldesc.txt ("Mercenary Jab", no charclass, after every existing row so no id
+// moves) instead of losing it; v78 left the Act II mercenary with only its aura. Only a
+// skill a challenge rule bans is still removed. With mercenary auras on, non-Act-II
+// mercenaries get the aura in a new slot after their vanilla skills instead of over the
+// last attack skill, and a roll on Holy Shield (not an aura) takes a real aura from the
+// same pool. Mercenaries only.
+export const PIPELINE_VERSION = 79;

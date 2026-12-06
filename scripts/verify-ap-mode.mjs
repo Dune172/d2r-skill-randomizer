@@ -455,9 +455,10 @@ async function verifyCase(c) {
   // --- the Generate page's settings ---------------------------------------
   const o = c.options ?? {};
   // Mercenary auras: hireling.txt ships with them on. With them off it ships only when a
-  // mercenary skill was substituted this seed and taken out (generate-mod.ts), and the
-  // skills left are vanilla ones in vanilla order (the rest move up a slot: the game stops
-  // at the first empty one).
+  // mercenary skill was substituted this seed (generate-mod.ts): that slot names a vanilla
+  // copy ("Mercenary Jab", merc-skill-copies.ts), or the skill is taken out when a challenge
+  // rule bans it. The skills are vanilla ones in vanilla order (a removed one's followers
+  // move up a slot: the game stops at the first empty one).
   const hirelingRaw = read('global/excel/hireling.txt');
   if (o.mercenaryAuras !== false) {
     check(failures, hirelingRaw !== null, 'mercenary auras: hireling.txt is missing');
@@ -467,7 +468,7 @@ async function verifyCase(c) {
     const changed = [];
     const skillsOf = (t, row) => [1, 2, 3, 4, 5, 6].map(i => row?.[col(t.headers, `Skill${i}`)]?.trim()).filter(Boolean);
     h.rows.forEach((row, r) => {
-      const now = skillsOf(h, row), was = skillsOf(v, v.rows[r]);
+      const now = skillsOf(h, row).map(s => s.replace(/^Mercenary /, '')), was = skillsOf(v, v.rows[r]);
       let j = 0;
       for (const s of now) {
         while (j < was.length && was[j] !== s) j++;

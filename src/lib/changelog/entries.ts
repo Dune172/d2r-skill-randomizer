@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.360',
+    date: 'December 2026',
+    tagline: 'Mercenaries keep all their original skills, plus an aura',
+    notes: [
+      'Mercenaries keep all their original skills. When the shuffle replaced one of a mercenary’s skills with another skill’s effect, v0.356 took that skill away, so the Act II mercenary was left with only its aura. A mercenary now uses its own copy of the original skill: Jab for the Act II mercenary, Inferno for the Act III fire mercenary, Frenzy and the rest for the others, each with its original effect and icon',
+      'With mercenary auras on, the Rogue, Act III and Act V mercenaries get their aura on top of their original skills. Until now it took the place of their last one: a Rogue lost Fire Arrow or Cold Arrow, an Act III mercenary its second spell, a Barbarian Stun or Frenzy',
+      'A mercenary aura could roll Holy Shield, which is not an aura and did nothing. It now rolls a real aura',
+      'On Generate seeds, the Act V mercenary had often lost Frenzy the same way. It is back',
+      'Krampusnacht: download the challenge again to get this. Only mercenaries change: your skills, items and characters are the same, and a mercenary you already have picks it up the next time you load the game',
+    ],
+  },
+  {
     version: 'v0.359',
     date: 'January 2027',
     // Hidden until the bigger pool goes live (QUEST_SHUFFLE_LAUNCH), so merging early reveals nothing.
