@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { CLASS_DEFS } from '../config';
 import { applyOpenActsShuffle, hostModes, type OpenActsTables, type Table } from './apply';
-import { shuffleOpenActs, type OpenActsShuffle } from './fill';
+import { shuffleFromPlacement, shuffleOpenActs, type OpenActsShuffle } from './fill';
 import { applyDialogue, applyHints, dialogueStrings, hintStrings, neutralStrings, type QuestString } from './hints';
 import { openActsLabel, starterName, type OpenActsSettings } from './options';
 import { patchStarterSave, startSkillSlot } from './starter-save';
@@ -14,14 +14,22 @@ import { INSTALL_SCRIPT_NAME, starterInstallScript } from './install-script';
  * table phase, then buildOpenActsFiles once the mod's skills and charstats are final.
  */
 
-/** Shuffle and write the result into the tables. Null when the shuffle is off. */
+/**
+ * Shuffle and write the result into the tables. Null when the shuffle is off. With a
+ * `preset` placement (an Archipelago room's, chosen by its world so its logic knows the
+ * spots) that placement is checked and used instead of a fill of our own.
+ */
 export function runOpenActsShuffle(
   seed: number, settings: OpenActsSettings, startWithCube: boolean, tables: OpenActsTables,
+  preset?: ReadonlyMap<string, string>,
 ): OpenActsShuffle | null {
   if (!settings.shuffle) return null;
-  const shuffle = shuffleOpenActs(seed, {
+  const opts = {
     startWithCube, bossLocations: settings.bosses, openActs: settings.acts,
-  }, hostModes(tables.objects));
+    ...(settings.pool && settings.pool > 1 ? { pool: settings.pool } : {}),
+  };
+  const modes = hostModes(tables.objects);
+  const shuffle = preset ? shuffleFromPlacement(preset, opts, modes) : shuffleOpenActs(seed, opts, modes);
   applyOpenActsShuffle(shuffle, tables);
   return shuffle;
 }
@@ -83,13 +91,14 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
   if (shuffle) {
     const raw = fs.readFileSync(path.join(input.dataDir, 'local', 'strings', 'quests.json'), 'utf-8');
     const entries = JSON.parse(raw.replace(/^﻿/, '')) as QuestString[];
-    applyHints(entries, settings.hints ? hintStrings(shuffle.manifest) : neutralStrings(input.startWithCube));
+    const pooled = new Set(shuffle.placements.values());
+    applyHints(entries, settings.hints ? hintStrings(shuffle.manifest) : neutralStrings(input.startWithCube, pooled));
     // Same layout as the game's file: BOM, CRLF, 2-space indent.
     files.questsJson = '﻿' + JSON.stringify(entries, null, 2).replace(/\n/g, '\r\n');
     // NPC subtitles that named the vanilla spots (the voices stay vanilla).
     const voRaw = fs.readFileSync(path.join(input.dataDir, 'local', 'strings', 'vo.json'), 'utf-8');
     const vo = JSON.parse(voRaw.replace(/^﻿/, '')) as QuestString[];
-    applyDialogue(vo, dialogueStrings(settings.hints ? shuffle.manifest : null));
+    applyDialogue(vo, dialogueStrings(settings.hints ? shuffle.manifest : null, pooled));
     files.voJson = '﻿' + JSON.stringify(vo, null, 2).replace(/\n/g, '\r\n');
     if (settings.spoiler) {
       files.spoilerJson = JSON.stringify({
@@ -97,6 +106,7 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
         openActs: settings.acts,
         bossesHoldItems: settings.bosses,
         startWithCube: input.startWithCube,
+        ...(settings.pool && settings.pool > 1 ? { poolVersion: settings.pool } : {}),
         playthrough: shuffle.manifest.map(m => ({
           sphere: m.sphere, item: m.itemName, key: m.key, act: m.act, location: m.locationName,
         })),

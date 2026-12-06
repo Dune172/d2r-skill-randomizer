@@ -191,11 +191,15 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
 
   // AP mode rebuilds itemstatcost and cubemain from the vanilla files, which would
   // silently undo any feature that also edits them. The AP route never asks for these.
-  // Open Acts' quest shuffle edits objects and treasure classes; its open acts alone are a
-  // starter save and nothing else, which AP mode uses (ApModeOptions.openActs).
+  // Open Acts' quest shuffle edits objects and treasure classes only (never itemstatcost
+  // or cubemain), so AP mode takes it, but only as the world's own placement
+  // (ApModeOptions.questShuffle): the room's logic must know where the items are.
   if (ap && (weeklyEnabled || forgottenArts || classBuild || raceMode || mutationIds.length
-    || openActs.shuffle)) {
-    throw new Error('Archipelago mode cannot be combined with challenges, mutations, the quest shuffle, Race Mode or a Class Builder build');
+    || (openActs.shuffle && !ap.questShuffle))) {
+    throw new Error('Archipelago mode cannot be combined with challenges, mutations, a quest shuffle of its own, Race Mode or a Class Builder build');
+  }
+  if (ap?.questShuffle && !openActs.shuffle) {
+    throw new Error('apMode: a quest placement needs GenerateModOptions.openActs.shuffle');
   }
   if (ap && openActs.acts.length && !ap.openActs) {
     throw new Error('Archipelago mode opens acts only through ApModeOptions.openActs');
@@ -794,7 +798,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     openActsObjects = txt('objects.txt');
     openActsShuffle = runOpenActsShuffle(seed, openActs, startingHoradricCube, {
       objects: openActsObjects, monstats: monstatsSrc, superuniques: suSrc, treasureclass: tcSrc,
-    });
+    }, ap?.questShuffle);
   }
 
   // Step 11d: mutations (the challenge's set, or the player's picks)
@@ -1098,12 +1102,16 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     startWithCube: startingHoradricCube,
     raceClassCode: raceMode ? pickRaceClassCode(seed) : ap ? ap.characterClass : null,
     charstats, skills: skillsTxt, starterItems,
-    // Archipelago quests are checks, so its starter keeps every quest open.
-    rescueCain: !ap,
+    // Archipelago quests are checks, so its starter keeps every quest open, except with the
+    // quest items shuffled: then The Search for Cain is no check, and a closed Cain quest
+    // (leaving Act I closes it) makes the game refuse the Scroll of Inifuss wherever it lies.
+    // Rescued, Cain's stones open Tristram in every game, as in the base game after the quest.
+    rescueCain: !ap || !!ap.questShuffle,
   });
   // Archipelago: the key stat, the optional key gates and the chat-panel message box.
-  // Challenges, Forgotten Arts, mutations and the quest shuffle are all refused with AP
-  // mode (see the top of generateMod), so each table can start from the vanilla file.
+  // Challenges, Forgotten Arts and mutations are refused with AP mode (see the top of
+  // generateMod), and the quest shuffle touches neither table, so each can start from the
+  // vanilla file.
   let apTables: ApTables | undefined;
   let apLayoutFiles: Map<string, Buffer> | undefined;
   if (ap) {

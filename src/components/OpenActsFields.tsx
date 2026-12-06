@@ -50,7 +50,7 @@ export default function OpenActsFields({
           checked={value.shuffle}
           onChange={v => update({ shuffle: v })}
           label="Shuffle quest items (experimental)"
-          tooltip="Moves the Scroll of Inifuss, the Horadric Cube, the Staff of Kings and Khalim's Eye, Brain and Heart to new spots across Acts I–III. Every seed is checked to be beatable. Works with any new character, or with open acts."
+          tooltip="Moves the Scroll of Inifuss, the Horadric Cube, the Staff of Kings, Khalim's Eye, Brain and Heart and other quest items to new spots across Acts I–III. Every seed is checked to be beatable. Works with any new character, or with open acts."
         />
         {value.shuffle && (
           <div className="ml-1 pl-3 border-l-2 border-[#7a1010]/60 flex flex-col gap-2">

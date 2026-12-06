@@ -6,7 +6,7 @@ import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit
 import { getActiveMutations } from '@/lib/mutations/registry';
 import { getCurrentWeekNumber } from '@/lib/challenge/week';
 import { challengeItemRando, challengeOpenActs, challengeRandomizesMonsters } from '@/lib/challenge/rules';
-import { DEFAULT_OPEN_ACTS, openActsCacheSegment, openActsFromParams } from '@/lib/randomizer/open-acts/options';
+import { DEFAULT_OPEN_ACTS, openActsCacheSegment, openActsFromParams, withLaunchedPool } from '@/lib/randomizer/open-acts/options';
 import { mutationCacheSegment, parseMutationParam } from '@/lib/mutations/custom';
 import { parseSkillPoints, skillPointsCacheSegment } from '@/lib/skill-points';
 import { parseShuffleAmount, shuffleAmountCacheSegment } from '@/lib/shuffle-amount';
@@ -90,7 +90,7 @@ export async function GET(request: NextRequest) {
     // Same guard as /api/randomize: no Open Acts for challenges.
     // Same guard as /api/randomize: a challenge plays its own Open Acts settings.
     const openActs = weeklyParam ? challengeOpenActs(weeklyKey)
-      : forgottenArts ? DEFAULT_OPEN_ACTS : openActsFromParams(name => searchParams.get(name), raceMode);
+      : forgottenArts ? DEFAULT_OPEN_ACTS : withLaunchedPool(openActsFromParams(name => searchParams.get(name), raceMode));
     // Picked mutations, normalized the same way /api/randomize does; challenges ignore them.
     const customMutations = weeklyParam ? [] : parseMutationParam(searchParams.get('mut'));
     // Same guard as /api/randomize: challenges keep vanilla skill points.

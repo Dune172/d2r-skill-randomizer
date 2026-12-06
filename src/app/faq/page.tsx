@@ -79,7 +79,7 @@ const sections: { heading: string; items: QA[] }[] = [
       },
       {
         q: 'What is Open Acts?',
-        text: 'Open Acts is a set of experimental options on the Generate page and in the Class Builder. Shuffle quest items moves the Scroll of Inifuss, the Horadric Cube, the Staff of Kings and Khalim\'s Eye, Brain and Heart to new spots across Acts I to III, and every seed is checked to be finishable. Bosses can carry them too, the quest log can hint at the act each one is in, and an optional spoiler file lists every spot. Start with acts open adds level-1 starter characters to the download with any of Acts II to V already unlocked on the waypoint and quest tabs. They can be hardcore and carry your own name. Copy them into the mod\'s save folder and play one of them: a character you create yourself starts with only Act I open, and with the shuffle on it will usually get stuck before Duriel. To play the shuffle with your own new character, turn on Shuffle quest items and leave every act closed.',
+        text: 'Open Acts is a set of experimental options on the Generate page and in the Class Builder. Shuffle quest items moves the Scroll of Inifuss, the Horadric Cube, the Staff of Kings, Khalim\'s Eye, Brain and Heart and other quest items to new spots across Acts I to III, and every seed is checked to be finishable. Bosses can carry them too, the quest log can hint at the act each one is in, and an optional spoiler file lists every spot. Start with acts open adds level-1 starter characters to the download with any of Acts II to V already unlocked on the waypoint and quest tabs. They can be hardcore and carry your own name. Copy them into the mod\'s save folder and play one of them: a character you create yourself starts with only Act I open, and with the shuffle on it will usually get stuck before Duriel. To play the shuffle with your own new character, turn on Shuffle quest items and leave every act closed.',
         body: (
           <>
             <p>
@@ -88,8 +88,8 @@ const sections: { heading: string; items: QA[] }[] = [
             </p>
             <ul>
               <li>
-                <strong>Shuffle quest items</strong> moves the Scroll of Inifuss, the Horadric Cube, the Staff of Kings
-                and Khalim&apos;s Eye, Brain and Heart to new spots across Acts I–III. Every seed is checked to be
+                <strong>Shuffle quest items</strong> moves the Scroll of Inifuss, the Horadric Cube, the Staff of Kings,
+                Khalim&apos;s Eye, Brain and Heart and other quest items to new spots across Acts I–III. Every seed is checked to be
                 finishable. Bosses can carry them too, the quest log can hint at the act each one is in, and an
                 optional spoiler file lists every spot.
               </li>

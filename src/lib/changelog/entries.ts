@@ -18,6 +18,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.357',
+    date: 'January 2027',
+    // Hidden until the bigger pool goes live (QUEST_SHUFFLE_LAUNCH), so merging early reveals nothing.
+    publishAt: '2027-01-01T08:00:00Z',
+    tagline: 'Open Acts: more quest items move, and more places can hold them',
+    notes: [
+      'Shuffle quest items now also moves the Amulet of the Viper, to another spot in Act II, and with bosses on, the Gidbinn. Duriel’s chamber waits for the Amulet, as it does in the base game, since the Horadric Staff needs it',
+      'Two new spots: the Amulet’s altar in the Claw Viper Temple and, with bosses on, the Gidbinn’s altar in the Flayer Jungle',
+      'With bosses on, twelve more named monsters can drop a quest item: Corpsefire, Bishibosh, Rakanishu, Treehead WoodFist, the Countess, Bloodwitch the Wild, Fangskin, Beetleburst, Coldworm the Burrower, Fire Eye, Witch Doctor Endugu and Stormtree',
+      'Hints and dialogue name the act of the Amulet and the Gidbinn when they move',
+      'Seeds you download from today shuffle differently, including links made before. A run you have started keeps the files it has. Challenges keep the shuffle they started with',
+    ],
+  },
+  {
     version: 'v0.356',
     date: 'December 2026',
     tagline: 'Mercenaries no longer freeze, and Duriel keeps his Holy Freeze aura',

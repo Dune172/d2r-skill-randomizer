@@ -96,10 +96,15 @@ export interface ApModeOptions {
   /**
    * Acts open from the start (II, II-III or II-IV: GenerateModOptions.openActs.acts),
    * through the Open Acts starter save the mod ships for this class (no starting skill:
-   * every point is Archipelago's). Never Act V, whose access marks Terror's End done, and
-   * never the quest shuffle.
+   * every point is Archipelago's). Never Act V, whose access marks Terror's End done.
    */
   openActs?: boolean;
+  /**
+   * The world's quest-item placement (LocationId -> ItemCode), already checked by the
+   * route. With it GenerateModOptions.openActs.shuffle is on and the mod applies exactly
+   * this placement instead of a fill of its own.
+   */
+  questShuffle?: ReadonlyMap<string, string>;
 }
 
 type Table = { headers: string[]; rows: string[][] };

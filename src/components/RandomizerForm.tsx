@@ -384,7 +384,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       : preset === 'turbo'
         ? 'Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.'
         : preset === 'openacts'
-          ? 'Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Scroll of Inifuss, Horadric Cube, Staff of Kings and Khalim’s parts are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.'
+          ? 'Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Scroll of Inifuss, Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.'
           : null;
 
   return (
@@ -416,7 +416,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
               <option value="custom">Custom</option>
               <option value="season1race" title="Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!">Season Beta Race</option>
               <option value="turbo" title="Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.">Turbo</option>
-              <option value="openacts" disabled={baseGame} title="Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Scroll of Inifuss, Horadric Cube, Staff of Kings and Khalim’s parts are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.">Open Acts</option>
+              <option value="openacts" disabled={baseGame} title="Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Scroll of Inifuss, Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.">Open Acts</option>
             </select>
             <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
         </div>

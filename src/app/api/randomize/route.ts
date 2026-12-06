@@ -18,7 +18,7 @@ import { normalizeSkillPoints, skillPointsCacheSegment } from '@/lib/skill-point
 import { normalizeShuffleAmount, shuffleAmountCacheSegment } from '@/lib/shuffle-amount';
 import { normalizeItemRando, itemRandoCacheSegment, itemRandoFeatureKeys } from '@/lib/item-rando';
 import { DEFAULT_MOD_EXTRAS, modExtrasCacheSegment, modExtrasFeatureKeys, normalizeModExtras } from '@/lib/mod-extras';
-import { DEFAULT_OPEN_ACTS, normalizeOpenActs, openActsCacheSegment, openActsFeatureKeys } from '@/lib/randomizer/open-acts/options';
+import { DEFAULT_OPEN_ACTS, normalizeOpenActs, openActsCacheSegment, openActsFeatureKeys, withLaunchedPool } from '@/lib/randomizer/open-acts/options';
 import { recordFeatures } from '@/lib/feature-stats';
 import { resolveStartingPresents, startingPresentsCacheSegment } from '@/lib/challenge/early-presents';
 
@@ -119,8 +119,10 @@ export async function POST(request: NextRequest) {
     // Mirrored in /api/download so the cache keys agree.
     // Class Builder mods support Open Acts; challenges keep their fixed rules.
     // A challenge plays its own Open Acts settings (challengeOpenActs), whatever is sent.
+    // Challenges keep the quest-item pool they launched with (pool 1); Generate-page seeds
+    // switch to the bigger pool at QUEST_SHUFFLE_LAUNCH.
     const openActs = weeklyEnabled ? challengeOpenActs(weekNumber)
-      : forgottenArts ? DEFAULT_OPEN_ACTS : normalizeOpenActs(body.openActs, raceMode);
+      : forgottenArts ? DEFAULT_OPEN_ACTS : withLaunchedPool(normalizeOpenActs(body.openActs, raceMode));
     // Player-picked mutations (Generate page). A challenge always uses its own set and
     // ignores any picks; mirrored in /api/download so the cache keys agree.
     const customMutations = weeklyEnabled ? [] : normalizeMutationIds(body.mutations);

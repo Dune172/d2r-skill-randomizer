@@ -18,7 +18,32 @@
  * cache key gains nothing.
  */
 
+import type { PoolVersion } from './pool';
+
 export type OpenAct = 2 | 3 | 4 | 5;
+
+/**
+ * When the bigger quest-item pool (version 2: the Viper Amulet, the Gidbinn and more
+ * spots) goes live: 2027-01-01 00:00 Pacific, like a challenge start. Seeds made before
+ * then keep pool 1, and so does every challenge that already used the shuffle.
+ */
+export const QUEST_SHUFFLE_LAUNCH = '2027-01-01T08:00:00Z';
+
+/** The pool version a new Generate-page shuffle uses at `now`. */
+export function launchedPool(now: number = Date.now()): PoolVersion {
+  return now >= Date.parse(QUEST_SHUFFLE_LAUNCH) ? 2 : 1;
+}
+
+/**
+ * Settings with the pool a Generate-page seed uses at `now`. The pool is never read from
+ * user input: the server picks it, and the cache key carries it, so every seed rebuilt
+ * after the launch uses the new pool (old links reshuffle, by choice).
+ */
+export function withLaunchedPool(s: OpenActsSettings, now: number = Date.now()): OpenActsSettings {
+  if (!s.shuffle) return s;
+  const pool = launchedPool(now);
+  return pool === 1 ? s : { ...s, pool };
+}
 export const OPEN_ACT_CHOICES: readonly OpenAct[] = [2, 3, 4, 5];
 
 export interface OpenActsSettings {
@@ -29,6 +54,8 @@ export interface OpenActsSettings {
   acts: OpenAct[];
   hardcore: boolean;
   name: string;
+  /** Quest-item pool version (absent: 1). Set by the server, never from user input. */
+  pool?: PoolVersion;
 }
 
 export const DEFAULT_OPEN_ACTS: OpenActsSettings = {
@@ -130,7 +157,8 @@ export function openActsSavepath(modName: string, raceClassCode: string | null):
 export function openActsCacheSegment(s: OpenActsSettings): string {
   if (!openActsActive(s)) return '';
   const flags = s.shuffle ? `s${s.bosses ? 'b' : ''}${s.hints ? 'h' : ''}${s.spoiler ? 'p' : ''}` : '-';
-  return `:open-acts-v1:${flags}:a${s.acts.join('')}${s.hardcore ? ':hc' : ''}${s.name ? `:n${s.name}` : ''}`;
+  const version = s.shuffle && s.pool && s.pool > 1 ? s.pool : 1;
+  return `:open-acts-v${version}:${flags}:a${s.acts.join('')}${s.hardcore ? ':hc' : ''}${s.name ? `:n${s.name}` : ''}`;
 }
 
 /** Share-link params, written only when they differ from the defaults. */
