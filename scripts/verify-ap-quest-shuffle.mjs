@@ -70,6 +70,11 @@ for (const [key, items] of spread) {
   const opts = JSON.parse(key);
   for (const code of [...pool.keyItems(opts), ...pool.fillerItems(opts)]) {
     const n = items.get(code)?.size ?? 0;
+    // With every act closed the Scroll stays on its tree (fill.scrollPinned), on purpose.
+    if (code === 'bks' && fill.scrollPinned(opts)) {
+      if (n !== 1 || !items.get(code).has('inifuss-tree')) fail(`${key}: the Scroll left its tree with every act closed`);
+      continue;
+    }
     if (dumps.length >= 1000 && n < 2) fail(`${key}: ${code} only ever lands in ${n} spot(s)`);
   }
 }
