@@ -5,7 +5,10 @@ import { AP_CONTRACT_VERSION, type ApManifest } from '@/lib/randomizer/ap-mode';
 import { ClassCode } from '@/lib/randomizer/types';
 import { CLASS_DEFS } from '@/lib/randomizer/config';
 import { DEFAULT_OPEN_ACTS } from '@/lib/randomizer/open-acts/options';
-import { apModCacheSegment, apSlotCacheFlags, parseApModOptions } from '@/lib/archipelago/mod-options';
+import { apModCacheSegment, apSlotCacheFlags, parseApModOptions, parseApQuestShuffle } from '@/lib/archipelago/mod-options';
+import { validatePlacement } from '@/lib/randomizer/open-acts/fill';
+import { hostModes } from '@/lib/randomizer/open-acts/apply';
+import { loadTxtFile } from '@/lib/data-loader';
 import { seasonCacheTag, seasonDateFor } from '@/lib/seasons/overlay';
 import { getCachedFromDisk, setCachedOnDisk, makeCacheKey, withApSegment } from '@/lib/zip-cache';
 import { enqueueGeneration, getQueueDepth } from '@/lib/generation-queue';
@@ -77,6 +80,26 @@ export async function POST(request: NextRequest) {
 
     const s = parseApModOptions(body.options);
     const openActs = s.openActs.length > 0;
+
+    // The quest-item placement the world chose: refused, never dropped, when it can't be
+    // used, because the room's logic counts on it.
+    const rawQuest = body.options && typeof body.options === 'object' ? (body.options as Record<string, unknown>).questShuffle : undefined;
+    const parsedQuest = parseApQuestShuffle(rawQuest);
+    if (parsedQuest && 'error' in parsedQuest) {
+      return NextResponse.json({ error: parsedQuest.error }, { status: 400 });
+    }
+    const quest = s.questShuffle;
+    if (quest) {
+      // Its starter begins with Cain rescued: with his quest closed, which leaving Act I does
+      // to a character without a starter, the game refuses the Scroll of Inifuss wherever it lies.
+      if (!openActs) {
+        return NextResponse.json({ error: 'questShuffle: needs Open Acts (a starter character)' }, { status: 400 });
+      }
+      const problem = validatePlacement(new Map(quest.placements), {
+        startWithCube: s.startingCube, bossLocations: quest.bosses, openActs: s.openActs, pool: quest.v,
+      }, hostModes(loadTxtFile('objects.txt')));
+      if (problem) return NextResponse.json({ error: `questShuffle: ${problem}` }, { status: 400 });
+    }
     const allActs = [1, 2, 3, 4, 5];
 
     // No season segment unless the room asked for decorations: without them an AP mod's
@@ -137,15 +160,19 @@ export async function POST(request: NextRequest) {
         itemRando: s.itemRando,
         raceMode: false,           // would replace seven classes with Prayer filler
         enemyShuffle: s.enemyShuffle,
-        // The starter save only: the quest shuffle is not part of AP mode.
-        openActs: openActs
-          ? { ...DEFAULT_OPEN_ACTS, acts: s.openActs, hardcore: s.hardcore, name: s.starterName }
-          : DEFAULT_OPEN_ACTS,
+        // The starter save, and the world's quest-item placement (hints on; no spoiler
+        // file, the room's spoiler has it).
+        openActs: {
+          ...DEFAULT_OPEN_ACTS,
+          ...(openActs ? { acts: s.openActs, hardcore: s.hardcore, name: s.starterName } : {}),
+          ...(quest ? { shuffle: true, bosses: quest.bosses, hints: true, spoiler: false, pool: quest.v } : {}),
+        },
         mutationIds: [],
         customMutations: [],
         ap: {
           characterClass: characterClass as ClassCode, savepath,
           keyItems: s.keyItems, pooledStats: s.pooledStats, openActs,
+          ...(quest ? { questShuffle: new Map(quest.placements) } : {}),
         },
       });
       if (!manifest) throw new Error('Archipelago mode produced no manifest');

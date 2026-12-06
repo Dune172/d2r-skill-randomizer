@@ -1,6 +1,7 @@
 import { createRNG, type SeededRNG } from '../seed';
 import {
   ITEMS, PLAIN_CHEST_HANDLER, activeLocations, canHost, canReach, fillerItems, gateOpen, goalReached, keyItems,
+  poolItems,
   type Act, type HostModes, type ItemCode, type LocationId, type ObjectLocation, type OpenActsOptions,
   type PoolLocation,
 } from './pool';
@@ -29,6 +30,7 @@ export interface OpenActsShuffle {
   /** Boss rows that get a guaranteed drop. */
   bossDrops: { location: PoolLocation; item: ItemCode }[];
   manifest: ManifestEntry[];
+  /** Fill attempts; 0 for a placement given from outside (Archipelago). */
   tries: number;
 }
 
@@ -62,6 +64,16 @@ export function sweep(
   return { owned, spheres };
 }
 
+/**
+ * With every act closed (pool 2 on), the Scroll of Inifuss stays on its tree: entering
+ * Lut Gholein closes Cain's quest, and the game then refuses the Scroll wherever it lies.
+ * Starters with acts open begin with Cain rescued, so they need no pin. Pool 1 keeps its
+ * old output for seeds and challenges made before the launch.
+ */
+export function scrollPinned(opts: OpenActsOptions): boolean {
+  return (opts.pool ?? 1) >= 2 && !(opts.openActs ?? [2, 3]).includes(2);
+}
+
 function pick<T>(rng: SeededRNG, xs: T[]): T {
   return xs[Math.floor(rng.next() * xs.length)];
 }
@@ -71,6 +83,10 @@ function attempt(rng: SeededRNG, opts: OpenActsOptions, modes: HostModes): Map<L
   const start: ItemCode[] = opts.startWithCube ? ['box'] : [];
   let keys = rng.shuffle(keyItems(opts));
   const placed = new Map<LocationId, ItemCode>();
+  if (scrollPinned(opts)) {
+    placed.set('inifuss-tree', 'bks');
+    keys = keys.filter(k => k !== 'bks');
+  }
 
   // With bosses in the pool, build the two-step chain up front instead of hoping the
   // fill finds one: a Horadric Staff part behind Tristram, and a Khalim organ on Duriel.
@@ -84,6 +100,9 @@ function attempt(rng: SeededRNG, opts: OpenActsOptions, modes: HostModes): Map<L
     keys = keys.filter(k => k !== staffPart && k !== organ);
   }
 
+  // Keys held to one act go first, while that act still has free spots (none in pool 1).
+  keys = [...keys.filter(k => ITEMS[k].onlyAct !== undefined), ...keys.filter(k => ITEMS[k].onlyAct === undefined)];
+
   // Assumed fill: place each key where it is reachable while holding every key not yet placed.
   for (let i = 0; i < keys.length; i++) {
     const item = ITEMS[keys[i]];
@@ -94,10 +113,11 @@ function attempt(rng: SeededRNG, opts: OpenActsOptions, modes: HostModes): Map<L
     placed.set(pick(rng, candidates).id, item.code);
   }
 
-  // Fillers go into object slots only; every filler must find a home.
-  for (const code of rng.shuffle(fillerItems())) {
+  // Fillers go wherever their item can be given (object-only fillers: object slots); every
+  // filler must find a home.
+  for (const code of rng.shuffle(fillerItems(opts))) {
     const item = ITEMS[code];
-    const candidates = locs.filter(l => l.kind === 'object' && !placed.has(l.id) && canHost(l, item, modes));
+    const candidates = locs.filter(l => !placed.has(l.id) && canHost(l, item, modes));
     if (!candidates.length) return null;
     placed.set(pick(rng, candidates).id, code);
   }
@@ -132,7 +152,33 @@ export function interesting(placed: ReadonlyMap<LocationId, ItemCode>, opts: Ope
 /** The shuffle can be finished: Duriel and Mephisto are both reachable from the start. */
 export function beatable(placed: ReadonlyMap<LocationId, ItemCode>, opts: OpenActsOptions): boolean {
   const { owned } = sweep(activeLocations(opts), placed, opts.startWithCube ? ['box'] : [], opts);
-  return gateOpen('duriel', owned) && goalReached(owned) && keyItems(opts).every(k => owned.has(k));
+  return gateOpen('duriel', owned, opts) && goalReached(owned) && keyItems(opts).every(k => owned.has(k));
+}
+
+/**
+ * Why a placement made elsewhere (the Archipelago world) can't be used, or null when it
+ * can: every spot active, every pool item placed exactly once where it can be given, and
+ * the shuffle beatable. Not `interesting`: that only steers our own fill.
+ */
+export function validatePlacement(
+  placed: ReadonlyMap<string, string>, opts: OpenActsOptions, modes: HostModes,
+): string | null {
+  const locs = new Map(activeLocations(opts).map(l => [l.id as string, l]));
+  const pool = new Set<string>([...keyItems(opts), ...fillerItems(opts)]);
+  const seen = new Set<string>();
+  for (const [id, code] of placed) {
+    const loc = locs.get(id);
+    if (!loc) return `${id} is not a spot of this shuffle`;
+    if (!pool.has(code)) return `${code} is not an item of this shuffle`;
+    if (seen.has(code)) return `${code} is placed twice`;
+    seen.add(code);
+    if (!canHost(loc, ITEMS[code as ItemCode], modes)) return `${loc.id} cannot give ${code}`;
+  }
+  const missing = [...pool].filter(c => !seen.has(c));
+  if (missing.length) return `not placed: ${missing.join(', ')}`;
+  if (scrollPinned(opts) && placed.get('inifuss-tree') !== 'bks') return 'with every act closed the Scroll of Inifuss stays on its tree';
+  if (!beatable(placed as ReadonlyMap<LocationId, ItemCode>, opts)) return 'the shuffle cannot be finished';
+  return null;
 }
 
 function vacantHandler(loc: ObjectLocation, modes: HostModes): number {
@@ -140,10 +186,48 @@ function vacantHandler(loc: ObjectLocation, modes: HostModes): number {
   // A non-chest host keeps a filler's handler (its own when its vanilla item is a filler).
   // A duplicate filler source is harmless: those handlers skip a player who has the item.
   const own = ITEMS[loc.vanilla];
-  if (!own.key && canHost(loc, own, modes)) return own.handler;
-  const filler = fillerItems().map(c => ITEMS[c]).find(i => canHost(loc, i, modes));
-  if (!filler) throw new Error(`open-acts: no safe handler for vacant ${loc.objectClass}`);
+  if (!own.key && own.handler !== null && canHost(loc, own, modes)) return own.handler;
+  const filler = poolItems().filter(i => !i.key).find(i => canHost(loc, i, modes));
+  if (!filler || filler.handler === null) throw new Error(`open-acts: no safe handler for vacant ${loc.objectClass}`);
   return filler.handler;
+}
+
+/** The handlers, boss drops and playthrough of a finished placement. */
+export function buildShuffle(
+  placed: Map<LocationId, ItemCode>, opts: OpenActsOptions, modes: HostModes, tries: number,
+): OpenActsShuffle {
+  const locs = activeLocations(opts);
+  const objectHandlers = new Map<string, number>();
+  const bossDrops: OpenActsShuffle['bossDrops'] = [];
+  for (const loc of locs) {
+    const item = placed.get(loc.id);
+    if (loc.kind === 'object') objectHandlers.set(loc.objectClass, item ? ITEMS[item].handler! : vacantHandler(loc, modes));
+    else if (item) bossDrops.push({ location: loc, item });
+  }
+
+  const { spheres } = sweep(locs, placed, opts.startWithCube ? ['box'] : [], opts);
+  const sphereOf = new Map<LocationId, number>();
+  spheres.forEach((ids, n) => ids.forEach(id => sphereOf.set(id, n)));
+  const manifest: ManifestEntry[] = locs
+    .filter(l => placed.has(l.id))
+    .map(l => {
+      const item = ITEMS[placed.get(l.id)!];
+      return {
+        item: item.code, itemName: item.name, key: item.key, location: l.id, locationName: l.name,
+        act: l.act, kind: l.kind, sphere: sphereOf.get(l.id)!,
+      };
+    })
+    .sort((a, b) => a.sphere - b.sphere || Number(b.key) - Number(a.key) || a.act - b.act);
+  return { placements: placed, objectHandlers, bossDrops, manifest, tries };
+}
+
+/** Build a placement chosen elsewhere (Archipelago); throws when it is not valid. */
+export function shuffleFromPlacement(
+  placed: ReadonlyMap<string, string>, opts: OpenActsOptions, modes: HostModes,
+): OpenActsShuffle {
+  const problem = validatePlacement(placed, opts, modes);
+  if (problem) throw new Error(`open-acts: invalid placement: ${problem}`);
+  return buildShuffle(new Map(placed) as Map<LocationId, ItemCode>, opts, modes, 0);
 }
 
 export function shuffleOpenActs(seed: number, opts: OpenActsOptions, modes: HostModes): OpenActsShuffle {
@@ -151,30 +235,7 @@ export function shuffleOpenActs(seed: number, opts: OpenActsOptions, modes: Host
   for (let tries = 1; tries <= MAX_TRIES; tries++) {
     const placed = attempt(rng, opts, modes);
     if (!placed || !beatable(placed, opts) || !interesting(placed, opts)) continue;
-
-    const locs = activeLocations(opts);
-    const objectHandlers = new Map<string, number>();
-    const bossDrops: OpenActsShuffle['bossDrops'] = [];
-    for (const loc of locs) {
-      const item = placed.get(loc.id);
-      if (loc.kind === 'object') objectHandlers.set(loc.objectClass, item ? ITEMS[item].handler : vacantHandler(loc, modes));
-      else if (item) bossDrops.push({ location: loc, item });
-    }
-
-    const { spheres } = sweep(locs, placed, opts.startWithCube ? ['box'] : [], opts);
-    const sphereOf = new Map<LocationId, number>();
-    spheres.forEach((ids, n) => ids.forEach(id => sphereOf.set(id, n)));
-    const manifest: ManifestEntry[] = locs
-      .filter(l => placed.has(l.id))
-      .map(l => {
-        const item = ITEMS[placed.get(l.id)!];
-        return {
-          item: item.code, itemName: item.name, key: item.key, location: l.id, locationName: l.name,
-          act: l.act, kind: l.kind, sphere: sphereOf.get(l.id)!,
-        };
-      })
-      .sort((a, b) => a.sphere - b.sphere || Number(b.key) - Number(a.key) || a.act - b.act);
-    return { placements: placed, objectHandlers, bossDrops, manifest, tries };
+    return buildShuffle(placed, opts, modes, tries);
   }
   throw new Error(`open-acts: no valid shuffle for seed ${seed} in ${MAX_TRIES} tries`);
 }

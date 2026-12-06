@@ -4,7 +4,7 @@
  * Acts I–III are open from the start (a patched starter save sets the act-access quest
  * flags and town waypoints). Progress is then gated only by items:
  *   - Tristram needs the Key to the Cairn Stones (Inifuss scroll decoded by Akara)
- *   - Duriel needs the Horadric Staff = Cube + Staff of Kings + Viper amulet (fixed)
+ *   - Duriel needs the Horadric Staff = Cube + Staff of Kings + Viper amulet
  *   - Mephisto needs Khalim's Will = Cube + Flail (fixed) + Heart + Eye + Brain
  *
  * Object items move by giving a host object the item's quest handler (objects.txt
@@ -12,41 +12,64 @@
  * player lacks the item. Boss items are a guaranteed extra pick wrapped around every
  * treasure-class column of the monster.
  *
- * Fixed in vanilla places: the Viper amulet (its altar only completes Tainted Sun inside
- * Act II, and that quest opens the Palace on the way to Duriel) and Khalim's Flail (a
- * Council drop coded to that monster).
+ * Fixed in vanilla places: Khalim's Flail (a Council drop coded to that monster), and in
+ * pool version 1 the Viper amulet.
+ *
+ * Pool versions. A version's items and locations never change once released: seeds,
+ * challenges and Archipelago rooms rebuild from them. Add new ones under a new version.
+ * LocationId and ItemCode strings are a contract with running Archipelago rooms (their
+ * placement is sent back to the site): add, never rename.
+ *   1  the original nine items and seventeen spots (challenge 18, seeds made before 2027)
+ *   2  adds the Viper amulet (Act II spots only: D2MOO A2Q3's altar handler works on any
+ *      object, but sets Tainted Sun done only for a player in Act II), the Gidbinn (a boss
+ *      drop: A3Q3's pickup and Ormus check only that the player holds it), the Tainted Sun
+ *      and Gidbinn altars as spots, and twelve more boss spots.
  */
 
 export type Act = 1 | 2 | 3;
 
-export type ItemCode = 'box' | 'msf' | 'bks' | 'qhr' | 'qey' | 'qbr' | 'hdm' | 'bbb' | 'leg';
+export type PoolVersion = 1 | 2;
+export const POOL_VERSIONS: readonly PoolVersion[] = [1, 2];
+export const LATEST_POOL: PoolVersion = 2;
+
+export type ItemCode = 'box' | 'msf' | 'bks' | 'qhr' | 'qey' | 'qbr' | 'hdm' | 'bbb' | 'leg' | 'vip' | 'g33';
 
 export interface PoolItem {
   code: ItemCode;
   name: string;
-  /** objects.txt OperateFn that drops this item. */
-  handler: number;
-  /** Key items gate progress and are placed by logic; fillers only fill object slots. */
+  /** objects.txt OperateFn that drops this item; null for an item only a boss can drop. */
+  handler: number | null;
+  /** Key items gate progress and are placed by logic; fillers fill the spots left. */
   key: boolean;
   vanillaAct: Act;
   /** Only object hosts can give it (its quest state is set by the handler itself). */
   objectOnly: boolean;
   /** The handler forces the OPERATING animation, so the host needs Mode1 frames. */
   needsOperatingMode: boolean;
+  /** First pool version with this item. */
+  since: PoolVersion;
+  /** Only spots in this act can hold it. */
+  onlyAct?: Act;
 }
 
 export const ITEMS: Record<ItemCode, PoolItem> = {
-  box: { code: 'box', name: 'Horadric Cube', handler: 39, key: true, vanillaAct: 2, objectOnly: false, needsOperatingMode: false },
-  msf: { code: 'msf', name: 'Staff of Kings', handler: 41, key: true, vanillaAct: 2, objectOnly: false, needsOperatingMode: false },
+  box: { code: 'box', name: 'Horadric Cube', handler: 39, key: true, vanillaAct: 2, objectOnly: false, needsOperatingMode: false, since: 1 },
+  msf: { code: 'msf', name: 'Staff of Kings', handler: 41, key: true, vanillaAct: 2, objectOnly: false, needsOperatingMode: false, since: 1 },
   // Akara decodes the scroll only if the Inifuss handler started the quest step, so it
   // never comes from a treasure class.
-  bks: { code: 'bks', name: 'Scroll of Inifuss', handler: 12, key: true, vanillaAct: 1, objectOnly: true, needsOperatingMode: true },
-  qhr: { code: 'qhr', name: "Khalim's Heart", handler: 57, key: true, vanillaAct: 3, objectOnly: false, needsOperatingMode: false },
-  qey: { code: 'qey', name: "Khalim's Eye", handler: 58, key: true, vanillaAct: 3, objectOnly: false, needsOperatingMode: false },
-  qbr: { code: 'qbr', name: "Khalim's Brain", handler: 59, key: true, vanillaAct: 3, objectOnly: false, needsOperatingMode: false },
-  hdm: { code: 'hdm', name: 'Horadric Malus', handler: 21, key: false, vanillaAct: 1, objectOnly: true, needsOperatingMode: false },
-  bbb: { code: 'bbb', name: "Lam Esen's Tome", handler: 28, key: false, vanillaAct: 3, objectOnly: true, needsOperatingMode: true },
-  leg: { code: 'leg', name: "Wirt's Leg", handler: 33, key: false, vanillaAct: 1, objectOnly: true, needsOperatingMode: true },
+  bks: { code: 'bks', name: 'Scroll of Inifuss', handler: 12, key: true, vanillaAct: 1, objectOnly: true, needsOperatingMode: true, since: 1 },
+  qhr: { code: 'qhr', name: "Khalim's Heart", handler: 57, key: true, vanillaAct: 3, objectOnly: false, needsOperatingMode: false, since: 1 },
+  qey: { code: 'qey', name: "Khalim's Eye", handler: 58, key: true, vanillaAct: 3, objectOnly: false, needsOperatingMode: false, since: 1 },
+  qbr: { code: 'qbr', name: "Khalim's Brain", handler: 59, key: true, vanillaAct: 3, objectOnly: false, needsOperatingMode: false, since: 1 },
+  hdm: { code: 'hdm', name: 'Horadric Malus', handler: 21, key: false, vanillaAct: 1, objectOnly: true, needsOperatingMode: false, since: 1 },
+  bbb: { code: 'bbb', name: "Lam Esen's Tome", handler: 28, key: false, vanillaAct: 3, objectOnly: true, needsOperatingMode: true, since: 1 },
+  leg: { code: 'leg', name: "Wirt's Leg", handler: 33, key: false, vanillaAct: 1, objectOnly: true, needsOperatingMode: true, since: 1 },
+  // The altar handler drops the amulet and ends the eclipse wherever it runs, but sets
+  // Tainted Sun done only for a player in Act II, and that quest opens the Palace.
+  vip: { code: 'vip', name: 'Amulet of the Viper', handler: 24, key: true, vanillaAct: 2, objectOnly: true, needsOperatingMode: true, since: 2, onlyAct: 2 },
+  // No handler drops it (the vanilla altar spawns a Fetish boss that does), so it comes
+  // from a boss. It gates only Blade of the Old Religion.
+  g33: { code: 'g33', name: 'The Gidbinn', handler: null, key: false, vanillaAct: 3, objectOnly: false, needsOperatingMode: false, since: 2 },
 };
 
 /** Handler used for an object slot left without a pool item (a plain chest). */
@@ -58,7 +81,12 @@ export type LocationId =
   | 'inifuss-tree' | 'malus' | 'wirt' | 'cube-chest' | 'staff-chest'
   | 'lam-esen' | 'heart-chest' | 'eye-chest' | 'brain-chest'
   | 'blood-raven' | 'andariel' | 'griswold' | 'radament' | 'summoner' | 'duriel'
-  | 'sarina' | 'icehawk';
+  | 'sarina' | 'icehawk'
+  // Pool version 2
+  | 'viper-altar' | 'gidbinn-altar'
+  | 'corpsefire' | 'bishibosh' | 'rakanishu' | 'treehead' | 'countess'
+  | 'bloodwitch' | 'fangskin' | 'beetleburst' | 'coldworm' | 'fire-eye'
+  | 'endugu' | 'stormtree';
 
 interface LocationBase {
   id: LocationId;
@@ -66,6 +94,10 @@ interface LocationBase {
   name: string;
   act: Act;
   gate: Gate;
+  /** First pool version with this spot (absent: 1). */
+  since?: PoolVersion;
+  /** Used only when bosses hold items (the Gidbinn altar: the Gidbinn moves only then). */
+  withBosses?: boolean;
 }
 
 export interface ObjectLocation extends LocationBase {
@@ -105,6 +137,22 @@ export const LOCATIONS: PoolLocation[] = [
   { id: 'duriel', kind: 'boss', name: 'Duriel', act: 2, gate: 'duriel', monstats: 'duriel' },
   { id: 'sarina', kind: 'boss', name: 'Battlemaid Sarina', act: 3, gate: 'none', superunique: 'Sarina the Battlemaid' },
   { id: 'icehawk', kind: 'boss', name: 'Icehawk Riftwing', act: 3, gate: 'none', superunique: 'Icehawk Riftwing' },
+  // Pool version 2. The boss spots are superuniques the Archipelago kill checks already
+  // place reliably (plus the Countess, whose kill is a quest).
+  { id: 'viper-altar', kind: 'object', name: 'the Claw Viper Temple', act: 2, gate: 'none', objectClass: 'TaintedSunShrine', chest: false, vanilla: 'vip', since: 2 },
+  { id: 'gidbinn-altar', kind: 'object', name: 'the Flayer Jungle', act: 3, gate: 'none', objectClass: 'GidBInnDecoy', chest: false, vanilla: 'g33', since: 2, withBosses: true },
+  { id: 'corpsefire', kind: 'boss', name: 'Corpsefire', act: 1, gate: 'none', superunique: 'Corpsefire', since: 2 },
+  { id: 'bishibosh', kind: 'boss', name: 'Bishibosh', act: 1, gate: 'none', superunique: 'Bishibosh', since: 2 },
+  { id: 'rakanishu', kind: 'boss', name: 'Rakanishu', act: 1, gate: 'none', superunique: 'Rakanishu', since: 2 },
+  { id: 'treehead', kind: 'boss', name: 'Treehead WoodFist', act: 1, gate: 'none', superunique: 'Treehead WoodFist', since: 2 },
+  { id: 'countess', kind: 'boss', name: 'the Countess', act: 1, gate: 'none', superunique: 'The Countess', since: 2 },
+  { id: 'bloodwitch', kind: 'boss', name: 'Bloodwitch the Wild', act: 2, gate: 'none', superunique: 'Bloodwitch the Wild', since: 2 },
+  { id: 'fangskin', kind: 'boss', name: 'Fangskin', act: 2, gate: 'none', superunique: 'Fangskin', since: 2 },
+  { id: 'beetleburst', kind: 'boss', name: 'Beetleburst', act: 2, gate: 'none', superunique: 'Beetleburst', since: 2 },
+  { id: 'coldworm', kind: 'boss', name: 'Coldworm the Burrower', act: 2, gate: 'none', superunique: 'Coldworm the Burrower', since: 2 },
+  { id: 'fire-eye', kind: 'boss', name: 'Fire Eye', act: 2, gate: 'none', superunique: 'Fire Eye', since: 2 },
+  { id: 'endugu', kind: 'boss', name: 'Witch Doctor Endugu', act: 3, gate: 'none', superunique: 'Witch Doctor Endugu', since: 2 },
+  { id: 'stormtree', kind: 'boss', name: 'Stormtree', act: 3, gate: 'none', superunique: 'Stormtree', since: 2 },
 ];
 
 /**
@@ -127,35 +175,55 @@ export interface OpenActsOptions {
    * Defaults to [2, 3], the original all-open design.
    */
   openActs?: readonly number[];
+  /** Pool version (absent: 1). */
+  pool?: PoolVersion;
+}
+
+function poolOf(opts?: Pick<OpenActsOptions, 'pool'>): PoolVersion {
+  return opts?.pool ?? 1;
 }
 
 /** Whether `owned` lets the player reach `loc`: its own gate, plus Act III's access when that act starts closed. */
 export function canReach(loc: PoolLocation, owned: ReadonlySet<ItemCode>, opts: OpenActsOptions): boolean {
-  if (!gateOpen(loc.gate, owned)) return false;
+  if (!gateOpen(loc.gate, owned, opts)) return false;
   const open = opts.openActs ?? [2, 3];
-  return loc.act !== 3 || open.includes(3) || gateOpen('duriel', owned);
+  return loc.act !== 3 || open.includes(3) || gateOpen('duriel', owned, opts);
+}
+
+/** Items of a pool version, in table order. */
+export function poolItems(opts?: Pick<OpenActsOptions, 'pool'>): PoolItem[] {
+  const v = poolOf(opts);
+  return (Object.values(ITEMS) as PoolItem[]).filter(i => i.since <= v);
 }
 
 export function keyItems(opts: OpenActsOptions): ItemCode[] {
-  return (Object.values(ITEMS) as PoolItem[])
+  return poolItems(opts)
     .filter(i => i.key && !(opts.startWithCube && i.code === 'box'))
     .map(i => i.code);
 }
 
-export function fillerItems(): ItemCode[] {
-  return (Object.values(ITEMS) as PoolItem[]).filter(i => !i.key).map(i => i.code);
+/** Fillers of the pool; one that only a boss can drop needs boss spots. */
+export function fillerItems(opts?: Pick<OpenActsOptions, 'pool' | 'bossLocations'>): ItemCode[] {
+  return poolItems(opts)
+    .filter(i => !i.key && (i.handler !== null || opts?.bossLocations === true))
+    .map(i => i.code);
 }
 
 export function activeLocations(opts: OpenActsOptions): PoolLocation[] {
-  return LOCATIONS.filter(l => l.kind === 'object' || opts.bossLocations);
+  const v = poolOf(opts);
+  return LOCATIONS.filter(l => (l.since ?? 1) <= v
+    && (l.kind === 'object' ? !l.withBosses || opts.bossLocations : opts.bossLocations));
 }
 
-/** Whether `owned` opens a gate. The Viper amulet and Khalim's Flail are always reachable. */
-export function gateOpen(gate: Gate, owned: ReadonlySet<ItemCode>): boolean {
+/**
+ * Whether `owned` opens a gate. Khalim's Flail is always reachable, and so is the Viper
+ * amulet in pool version 1.
+ */
+export function gateOpen(gate: Gate, owned: ReadonlySet<ItemCode>, opts?: Pick<OpenActsOptions, 'pool'>): boolean {
   switch (gate) {
     case 'none': return true;
     case 'tristram': return owned.has('bks');
-    case 'duriel': return owned.has('box') && owned.has('msf');
+    case 'duriel': return owned.has('box') && owned.has('msf') && (poolOf(opts) < 2 || owned.has('vip'));
   }
 }
 
@@ -168,7 +236,10 @@ export function goalReached(owned: ReadonlySet<ItemCode>): boolean {
 export type HostModes = ReadonlyMap<string, boolean>;
 
 export function canHost(loc: PoolLocation, item: PoolItem, hostHasOperatingMode: HostModes): boolean {
-  if (loc.kind === 'boss') return item.key && !item.objectOnly;
+  if (item.onlyAct !== undefined && loc.act !== item.onlyAct) return false;
+  // A boss drops keys and boss-only fillers; object-only items need their handler.
+  if (loc.kind === 'boss') return !item.objectOnly && (item.key || item.handler === null);
+  if (item.handler === null) return false;
   const hasMode = hostHasOperatingMode.get(loc.objectClass);
   if (hasMode === undefined) throw new Error(`open-acts: no objects.txt row for ${loc.objectClass}`);
   if (hasMode) return true;

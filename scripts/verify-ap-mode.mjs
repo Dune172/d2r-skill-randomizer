@@ -32,6 +32,10 @@
  *                          600 spaces of text, inserted as the panel's first child, every
  *                          vanilla line kept
  *   key gates              only when asked for, and then on both quest recipes
+ *   quest-item shuffle     with the world's placement: each object spot runs its item's
+ *                          handler, each boss spot's drop reaches the item (alongside the
+ *                          Teleport Staff where both use one monster), and the starter
+ *                          begins with Cain rescued
  *
  * Non-class rows (monster/superunique, empty charclass) are deliberately NOT checked:
  * AP mode leaves them at vanilla values on purpose.
@@ -40,6 +44,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import AdmZip from 'adm-zip';
+import { loadPool } from './gen-ap-quest-tables.mjs';
 
 const BASE = process.env.D2RR_BASE || 'http://localhost:3210';
 // Read from the source rather than hardcoded: a stale copy here makes the server answer
@@ -86,7 +91,17 @@ const CASES = [
     itemStats: 2 } },
   { seed: 31337, characterClass: 'dru', savepath: 'ap_test_dru_seasonal', options: {
     openActs: true, openActsThrough: 2, seasonal: true } },
+  // The world's quest-item placement (pool 2, bosses on), with the Gidbinn on Corpsefire,
+  // who also drops the Teleport Staff.
+  { seed: 2027, characterClass: 'pal', savepath: 'ap_test_pal_quests', options: {
+    openActs: true, teleportStaff: true, teleportStaffSource: 'Corpsefire', teleportStaffLevel: 18,
+    questShuffle: { v: 2, bosses: true, placements: {
+      'cube-chest': 'bks', andariel: 'msf', 'staff-chest': 'vip', wirt: 'qhr', coldworm: 'qey',
+      'inifuss-tree': 'qbr', 'lam-esen': 'hdm', 'heart-chest': 'bbb', 'viper-altar': 'leg', corpsefire: 'g33',
+    } } } },
 ];
+
+const POOL = loadPool();
 
 function parseTsv(text) {
   const lines = text.split(/\r?\n/).filter(l => l !== '');
@@ -267,7 +282,11 @@ async function verifyCase(c) {
         const through = c.options.openActsThrough ?? 3;
         [[2, 7], [3, 15], [4, 23]].forEach(([act, w]) => check(failures, (word(d, w) !== 0) === (act <= through),
           `difficulty ${d}: Act ${act} is ${word(d, w) !== 0 ? 'open' : 'closed'} with acts open through ${through}`));
-        check(failures, questWords.every(w => word(d, w) === 0), `difficulty ${d}: the starter save has a quest marked done`);
+        // With the quest items shuffled, Cain starts rescued (word 4, The Search for Cain,
+        // which such a room does not count as a check).
+        const cain = c.options.questShuffle ? 4 : -1;
+        check(failures, questWords.every(w => w === cain || word(d, w) === 0), `difficulty ${d}: the starter save has a quest marked done`);
+        if (c.options.questShuffle) check(failures, word(d, 4) === 0x1001, `difficulty ${d}: Cain is not rescued (0x${word(d, 4).toString(16)})`);
       }
       // The skill section ("if") follows the stats ("gf"), which follow the waypoints.
       const skills = save.indexOf(Buffer.from('if'), save.indexOf(Buffer.from('gf'), 781));
@@ -467,7 +486,14 @@ async function verifyCase(c) {
     check(failures, (staffRow[col(uniques.headers, 'prop2')] === 'move1') === (o.teleportStaffSpeed !== false), 'Teleport Staff: wrong speed');
     const su = parseTsv(read('global/excel/superuniques.txt') ?? '');
     const dropper = su.rows.find(r => r[col(su.headers, 'Superunique')] === o.teleportStaffSource);
-    check(failures, dropper?.[col(su.headers, 'TC')] === 'TC_AstralWayfarer', `Teleport Staff: ${o.teleportStaffSource} does not drop it`);
+    // A quest item on the same monster wraps the staff's class (Picks -2: both drop).
+    const tcx = parseTsv(read('global/excel/treasureclassex.txt') ?? '');
+    let tc = dropper?.[col(su.headers, 'TC')];
+    for (let hops = 0; tc && tc !== 'TC_AstralWayfarer' && hops < 8; hops++) {
+      const row = tcx.rows.find(r => r[col(tcx.headers, 'Treasure Class')] === tc);
+      tc = row && row[col(tcx.headers, 'Picks')] === '-2' ? row[col(tcx.headers, 'Item2')] : undefined;
+    }
+    check(failures, tc === 'TC_AstralWayfarer', `Teleport Staff: ${o.teleportStaffSource} does not drop it`);
   }
   const types = parseTsv(read('global/excel/itemtypes.txt') ?? '');
   const orb = types.rows.find(r => r[col(types.headers, 'Code')] === 'orb');
@@ -481,6 +507,52 @@ async function verifyCase(c) {
     const want = Math.round(exp(VANILLA.monstats, 'Exp') * o.xpMultiplier);
     check(failures, Math.abs(exp(mon, 'Exp') - want) <= 1 && exp(mon, 'Exp(N)') === exp(VANILLA.monstats, 'Exp(N)'),
       `XP: zombie1 gives ${exp(mon, 'Exp')} / ${exp(mon, 'Exp(N)')}, expected ${want} / vanilla`);
+  }
+
+  // --- the world's quest-item placement --------------------------------------
+  const quest = o.questShuffle;
+  // A table the mod leaves vanilla may not be shipped.
+  const shipped = name => { const t = read(`global/excel/${name}.txt`); return t ? parseTsv(t) : { headers: [], rows: [] }; };
+  const objects = shipped('objects');
+  const tcs = shipped('treasureclassex');
+  const tcRow = new Map(tcs.rows.map(r => [r[tcs.headers.indexOf('Treasure Class')], r]));
+  /** Every Item1 a chain of Picks -2 wrappers adds in front of a treasure class, and the
+   *  class the chain ends at. */
+  const wrapped = tc => {
+    const out = [];
+    let row = tcRow.get(tc);
+    for (; row && row[col(tcs.headers, 'Picks')] === '-2'; row = tcRow.get(row[col(tcs.headers, 'Item2')])) {
+      out.push(row[col(tcs.headers, 'Item1')]);
+    }
+    if (row) out.push(row[col(tcs.headers, 'Treasure Class')]);
+    return out;
+  };
+  const wrappers = tcs.rows.filter(r => (r[tcs.headers.indexOf('Treasure Class')] ?? '').startsWith('OpenActs_')).length;
+  if (quest) {
+    const handlerOf = (cls) => objects.rows.filter(r => r[col(objects.headers, 'Class')] === cls).map(r => r[col(objects.headers, 'OperateFn')]);
+    const sus = shipped('superuniques');
+    const mons = shipped('monstats');
+    for (const [spot, code] of Object.entries(quest.placements)) {
+      const loc = POOL.LOCATIONS.find(l => l.id === spot);
+      if (loc.kind === 'object') {
+        const got = handlerOf(loc.objectClass);
+        check(failures, got.length > 0 && got.every(h => h === String(POOL.ITEMS[code].handler)),
+          `${spot} (${loc.objectClass}) runs handler ${got.join('/')}, expected ${POOL.ITEMS[code].handler} for ${code}`);
+        continue;
+      }
+      const tcsOf = loc.superunique
+        ? (() => { const r = sus.rows.find(x => x[col(sus.headers, 'Superunique')] === loc.superunique); return ['TC', 'TC(N)', 'TC(H)'].map(h => r?.[col(sus.headers, h)]); })()
+        : (() => { const r = mons.rows.find(x => x[col(mons.headers, 'Id')] === loc.monstats); return ['TreasureClass', 'TreasureClass(N)', 'TreasureClass(H)'].map(h => r?.[col(mons.headers, h)]); })();
+      for (const tc of tcsOf) {
+        const items = wrapped(tc);
+        check(failures, items.includes(code), `${spot}: treasure class ${tc} does not drop ${code}`);
+        if (spot === 'corpsefire' && o.teleportStaffSource === 'Corpsefire') {
+          check(failures, items.includes('TC_AstralWayfarer') || items.includes('Astral Wayfarer'), `${spot}: treasure class ${tc} lost the Teleport Staff`);
+        }
+      }
+    }
+  } else {
+    check(failures, wrappers === 0, `${wrappers} quest-item treasure classes in a room without the shuffle`);
   }
 
   // --- no seasonal overlay unless the room asks -----------------------------
