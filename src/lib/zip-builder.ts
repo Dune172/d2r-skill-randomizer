@@ -51,8 +51,8 @@ export interface ZipContents {
   experienceTxt?: string;           // experience.txt modified by weekly mutations
   miscTxt?: string;                 // misc.txt modified by weekly mutations (e.g. antidote potion cost)
   levelsTxt?: string;               // levels.txt modified by weekly mutations (monster density / special pack counts)
-  monumodTxt?: string;              // monumod.txt — Cold Snap's Cold Enchanted weights
-  monpropTxt?: string;              // monprop.txt — Cold Snap's monster cold pierce
+  monumodTxt?: string;              // monumod.txt — Aura Enchanted off; Cold Snap's Cold Enchanted weights
+  monpropTxt?: string;              // monprop.txt — superunique auras; Cold Snap, Krampus
   monsterStringsJson?: string;      // monsters string table with Krampus's name
   mutationAssets?: Map<string, Buffer>; // mutation HD files (Krampus unit), paths under data/
   gambleTxt?: string;               // gamble.txt — comprehensive gamble pool (House Always Wins only)
