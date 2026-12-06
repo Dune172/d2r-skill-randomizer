@@ -28,6 +28,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Two new spots: the Amulet’s altar in the Claw Viper Temple and, with bosses on, the Gidbinn’s altar in the Flayer Jungle',
       'With bosses on, twelve more named monsters can drop a quest item: Corpsefire, Bishibosh, Rakanishu, Treehead WoodFist, the Countess, Bloodwitch the Wild, Fangskin, Beetleburst, Coldworm the Burrower, Fire Eye, Witch Doctor Endugu and Stormtree',
       'Hints and dialogue name the act of the Amulet and the Gidbinn when they move',
+      'With every act closed (your own new character), the Scroll of Inifuss now stays on its tree in the Dark Wood. Leaving Act I before freeing Cain closes his quest, and the game would then refuse the Scroll anywhere else, leaving Tristram shut',
       'Seeds you download from today shuffle differently, including links made before. A run you have started keeps the files it has. Challenges keep the shuffle they started with',
       'Archipelago: new experimental option Quest item shuffle moves the same quest items inside your own world. They never go to other players, and the logic knows every spot. It needs a goal of Mephisto or later and Open Acts, and your character starts with Cain rescued. This needs the new apworld (0.11.0) and a new player file. Rooms already running do not change',
     ],
