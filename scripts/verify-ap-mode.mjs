@@ -436,8 +436,9 @@ async function verifyCase(c) {
   // --- the Generate page's settings ---------------------------------------
   const o = c.options ?? {};
   // Mercenary auras: hireling.txt ships with them on. With them off it ships only when a
-  // mercenary skill was substituted this seed and taken out (generate-mod.ts), and every
-  // aura (Mode 1) that is left is the vanilla one.
+  // mercenary skill was substituted this seed and taken out (generate-mod.ts), and the
+  // skills left are vanilla ones in vanilla order (the rest move up a slot: the game stops
+  // at the first empty one).
   const hirelingRaw = read('global/excel/hireling.txt');
   if (o.mercenaryAuras !== false) {
     check(failures, hirelingRaw !== null, 'mercenary auras: hireling.txt is missing');
@@ -445,11 +446,14 @@ async function verifyCase(c) {
     const h = parseTsv(hirelingRaw), v = VANILLA.hireling;
     check(failures, h.rows.length === v.rows.length, 'mercenary auras off: hireling.txt row count changed');
     const changed = [];
+    const skillsOf = (t, row) => [1, 2, 3, 4, 5, 6].map(i => row?.[col(t.headers, `Skill${i}`)]?.trim()).filter(Boolean);
     h.rows.forEach((row, r) => {
-      for (let i = 1; i <= 6; i++) {
-        const [sk, md] = [col(h.headers, `Skill${i}`), col(h.headers, `Mode${i}`)];
-        const was = v.rows[r]?.[col(v.headers, `Skill${i}`)];
-        if (row[sk] && row[sk] !== was) changed.push(`${row[0]} Skill${i} ${was} -> ${row[sk]}`);
+      const now = skillsOf(h, row), was = skillsOf(v, v.rows[r]);
+      let j = 0;
+      for (const s of now) {
+        while (j < was.length && was[j] !== s) j++;
+        if (j === was.length) { changed.push(`${row[0]} ${row[1]}: ${was.join('/')} -> ${now.join('/')}`); break; }
+        j++;
       }
     });
     check(failures, changed.length === 0, `mercenary auras off: hireling.txt changed skills: ${changed.slice(0, 3).join('; ')}`);

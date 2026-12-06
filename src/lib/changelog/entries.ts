@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.357',
+    date: 'December 2026',
+    tagline: 'The Act II mercenary has its aura again, and so do Lord De Seis, Bremm Sparkfist and Hephasto',
+    notes: [
+      'The Act II mercenary has its aura again. The v0.356 fix took Jab away on seeds that replaced it, and the game then ignored every skill after it, so the mercenary had no aura and no skills in its panel. Its aura now moves up into Jab’s place',
+      'On some Generate seeds a mercenary had lost an aura that worked fine. It is back',
+      'Lord De Seis, Bremm Sparkfist and The Feature Creep have real auras again: Fanaticism for De Seis, as in the original game, and a seed-picked Paladin aura for the other two. The game hands out the Aura Enchanted modifier’s auras by a fixed position in the skill list, which the shuffle moves, so they had been getting a random skill instead',
+      'Random bosses no longer roll Aura Enchanted, for the same reason: they get another modifier rather than a random skill. In Archipelago games De Seis and Bremm stay as before, so their kill checks still count',
+      'Krampusnacht: download the challenge again to get these. Only monsters and mercenaries change: your skills, items and characters are the same, and a mercenary you already have picks it up the next time you load the game',
+    ],
+  },
+  {
     version: 'v0.356',
     date: 'December 2026',
     tagline: 'Mercenaries no longer freeze, and Duriel keeps his Holy Freeze aura',

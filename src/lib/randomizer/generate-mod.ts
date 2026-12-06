@@ -34,6 +34,7 @@ import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
+import { applySuperuniqueAuras, auraMonsterId } from '@/lib/randomizer/monster-auras';
 import { applyTeleportStaffUnique, applyBloodRavenQuestDrop, applyHoradricCube } from '@/lib/randomizer/starting-items';
 import { writeHirelingRows } from '@/lib/randomizer/hireling-writer';
 import { remapClassItemSkills, remapUniqueItemSkills, remapSetAndRunewordSkills } from '@/lib/randomizer/item-skills-writer';
@@ -136,6 +137,12 @@ export interface GenerateModResult {
   manifest?: ApManifest;
   /** Present only when items were rerolled: how many items and lines changed. */
   itemRandoReport?: ItemRandoReport;
+}
+
+/** The game's monster id → HD token map (data/hd/character/monsters.json). */
+function readMonsterGraphics(): Record<string, string> {
+  return JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'hd', 'character', 'monsters.json'), 'utf8')
+    .replace(/^﻿/, '')) as Record<string, string>;
 }
 
 export async function generateMod(seed: number, opts: GenerateModOptions): Promise<GenerateModResult> {
@@ -806,6 +813,10 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let levelsTxt: string | undefined;
   let monumodTxt: string | undefined;
   let monpropTxt: string | undefined;
+  // Every mod ships both: Aura Enchanted is switched off and superunique auras move to
+  // monprop (applySuperuniqueAuras below). Cold Snap and Krampus edit them too.
+  const monumodSrc = txt('monumod.txt');
+  const monpropSrc = txt('monprop.txt');
   let mutationCubemainTxt: string | undefined;
   // Items written into Open Acts starter saves (Krampus Is Coming's presents).
   let starterItems: StarterItem[] = [];
@@ -830,19 +841,13 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       hirelingTxtFile = txt('hireling.txt');
     }
     const krampus = hasMutation(mutationIds, 'krampus');
-    const monumodSrc = hasMutation(mutationIds, 'cold-snap') ? txt('monumod.txt') : null;
-    // Cold Snap's cold pierce and Krampus's aura and fire bombs both live in monprop.txt.
-    const monpropSrc = monumodSrc || krampus ? txt('monprop.txt') : null;
     // The Wrapped Present's unwrap recipe and its Gift Pool item type.
     const cubemainSrc = krampus ? txt('cubemain.txt') : null;
     const itemtypesSrc = krampus ? txt('itemtypes.txt') : null;
     // The present's "cube it" tooltip line: a text-only stat and its property.
     const itemstatcostSrc = krampus ? txt('itemstatcost.txt') : null;
     const propertiesSrc = krampus ? txt('properties.txt') : null;
-    if (krampus && !monsterGraphics) {
-      monsterGraphics = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'hd', 'character', 'monsters.json'), 'utf8')
-        .replace(/^\uFEFF/, '')) as Record<string, string>;
-    }
+    if (krampus && !monsterGraphics) monsterGraphics = readMonsterGraphics();
 
     applyMutations(mutationIds, {
       weekNumber,
@@ -861,16 +866,14 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       magicsuffix:   magicSuffixTxt,
       levels:        levelsSrc ?? { headers: [], rows: [] },
       hireling:      hirelingTxtFile ?? { headers: [], rows: [] },
-      monumod:       monumodSrc ?? { headers: [], rows: [] },
-      monprop:       monpropSrc ?? { headers: [], rows: [] },
+      monumod:       monumodSrc,
+      monprop:       monpropSrc,
       presentCount:  opts.startingPresents ?? 1,
       ...(cubemainSrc && itemtypesSrc ? { cubemain: cubemainSrc, itemtypes: itemtypesSrc } : {}),
       ...(itemstatcostSrc && propertiesSrc ? { itemstatcost: itemstatcostSrc, properties: propertiesSrc } : {}),
       monsterGraphics,
     });
 
-    if (monumodSrc) monumodTxt = serializeTxtFile(monumodSrc.headers, monumodSrc.rows);
-    if (monpropSrc) monpropTxt = serializeTxtFile(monpropSrc.headers, monpropSrc.rows);
     if (cubemainSrc) mutationCubemainTxt = serializeTxtFile(cubemainSrc.headers, cubemainSrc.rows);
     if (itemtypesSrc) itemtypesTxt = serializeTxtFile(itemtypesSrc.headers, itemtypesSrc.rows);
     if (itemstatcostSrc) mutationItemStatCostTxt = serializeTxtFile(itemstatcostSrc.headers, itemstatcostSrc.rows);
@@ -914,13 +917,35 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     magicSuffixContent = serializeTxtFile(magicSuffixTxt.headers, magicSuffixTxt.rows);
   }
 
+  // Superunique auras: Aura Enchanted names auras by fixed skill id, which the row reorder
+  // moves, so the superuniques that had it carry a monprop aura instead (monster-auras.ts).
+  // After the mutations, which can take over a superunique's slot (Krampus).
+  {
+    const graphics = monsterGraphics ?? readMonsterGraphics();
+    const auras = applySuperuniqueAuras({
+      seed, monstats: monstatsSrc, superuniques: suSrc, monumod: monumodSrc, monprop: monpropSrc,
+      skills: skillsTxt, graphics, archipelago: ap !== undefined,
+      substituted: new Set(substitutes.map(s => s.droppedSkill.skill)),
+    });
+    if (auras.some(a => a.monster === auraMonsterId(a.superunique))) monsterGraphics = graphics;
+    monumodTxt = serializeTxtFile(monumodSrc.headers, monumodSrc.rows);
+    monpropTxt = serializeTxtFile(monpropSrc.headers, monpropSrc.rows);
+  }
+
   // A mercenary skill whose row was substituted this seed would perform the substitute's
   // mechanics and freeze the mercenary: take it out of hireling.txt, shipping the file
-  // for that even when nothing else changed it.
+  // for that even when nothing else changed it. An aura slot (Mode 1) keeps a substituted
+  // row that now holds a Paladin aura (the aura pool draws from placements, substitutes
+  // included): the mercenary runs it like any aura.
   {
     const substituted = new Set(substitutes.map(s => s.droppedSkill.skill));
+    const auraStateCol = skillsTxt.headers.indexOf('aurastate');
+    const isAuraRow = (name: string) =>
+      auraStateCol !== -1 && !!skillsTxt.rows.find(r => r[0] === name)?.[auraStateCol]?.trim();
     const file = hirelingTxtFile ?? txt('hireling.txt');
-    if (stripSubstitutedHirelingSkills(file.headers, file.rows, substituted) > 0) hirelingTxtFile = file;
+    const removed = stripSubstitutedHirelingSkills(file.headers, file.rows, substituted,
+      (name, mode) => mode === '1' && isAuraRow(name));
+    if (removed > 0) hirelingTxtFile = file;
   }
 
   // Serialized here rather than at write time so it captures both the hireling
