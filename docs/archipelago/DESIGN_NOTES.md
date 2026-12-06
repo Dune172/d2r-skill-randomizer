@@ -276,9 +276,34 @@ without leaving town).
     King goal (Wirt's Leg) and a Teleport Staff from Griswold all need it. They are unchanged,
     and depend on the same reload. The site's own Open Acts starters avoid this with Cain
     already rescued (`rescueCain`); Archipelago starters could too, but only in new rooms,
-    since a running room would read it as a free check.
+    since a running room would read it as a free check. Rooms with the quest-item shuffle
+    (0.11.0) do: they are new, and have no Cain check.
   - Not done: sending the check when the game closes the quest. One waypoint click would
     pay it out.
+- **Quest-item shuffle inside the world** (apworld 0.11.0, `quest_item_shuffle`,
+  experimental; Andrew's choice 2026-12, released 2027-01-01). The Generate page's Open
+  Acts shuffle, with the items kept in the player's own world: no new ids, and the logic
+  knows every spot.
+  - The world picks the spots, not the site, so its logic and the mod agree: a port of the
+    site's fill (`quest_shuffle.py`, Archipelago-free) over tables generated from `pool.ts`
+    (`quest_shuffle_tables.py`, `gen-ap-quest-tables.mjs --check` in CI). It sends
+    `{v, bosses, placements}` in `mod_options.questShuffle`; the client passes mod_options
+    through untouched, so no client change and no `SLOT_CONTRACT_VERSION` bump. The site
+    refuses (400) a placement `validatePlacement` rejects, rather than building without it.
+    `verify-ap-quest-shuffle.mjs` runs the Python fill over every setting through it.
+  - Logic: each spot is a locked event per difficulty ("Normal Quest Item: Andariel")
+    holding "<item> (Normal)". Tristram (its area, Griswold, the Cain quest) is a region
+    behind the Scroll; Tal Rasha's Chamber needs the Cube, Staff and Amulet events, the
+    Durance the Cube and the three organs, on top of Horadric Keys. Tools of the Trade, Tainted
+    Sun, Lam Esen's Tome and Blade of the Old Religion wait for their item; the Cow Level for
+    the Leg. The same placement holds on every difficulty, as in the mod.
+  - Needs a goal of Mephisto or later (every difficulty with checks has Acts I-III) and open
+    acts; otherwise it is turned off with a warning. Open acts because the starter then
+    begins with Cain rescued (`rescueCain: !ap || ap.questShuffle`): with his quest closed,
+    which leaving Act I does, the Inifuss handler refuses the Scroll wherever it lies. With
+    Cain rescued the stones are inert and Tristram should open from the portal timer
+    (`docs/open-acts/HANDOFF.md`, step 6), so the Scroll gate in logic is conservative.
+    Believed, not yet seen in game.
 - **Towns are never checks**, on any difficulty: neither the town nor its waypoint
   (`ids.TOWNS`). A character begins each act standing in its town with the waypoint
   active, so they paid out points for nothing; a new character had two before it could

@@ -22,6 +22,8 @@ on:
       - "scripts/*ap*"
       - "src/lib/archipelago/**"
       - "src/lib/randomizer/ap-mode.ts"
+      - "src/lib/randomizer/open-acts/**"
+      - "data/txt/objects.txt"
       - "src/lib/randomizer/generate-mod.ts"
       - "src/app/api/archipelago/**"
       - "src/lib/zip-builder.ts"
@@ -36,6 +38,8 @@ on:
       - "scripts/*ap*"
       - "src/lib/archipelago/**"
       - "src/lib/randomizer/ap-mode.ts"
+      - "src/lib/randomizer/open-acts/**"
+      - "data/txt/objects.txt"
       - "src/lib/randomizer/generate-mod.ts"
       - "src/app/api/archipelago/**"
       - "src/lib/zip-builder.ts"
@@ -132,6 +136,12 @@ jobs:
         run: node scripts/gen-ap-areas.mjs --check
       - name: The page's item and check list is up to date
         run: node scripts/gen-ap-names.mjs --check
+      - name: Quest-item tables match the site's pool
+        run: node scripts/gen-ap-quest-tables.mjs --check
+      - name: The world's quest-item placements are ones the site accepts
+        run: node scripts/verify-ap-quest-shuffle.mjs 200
+      - name: docs/archipelago/CHECKS.md is up to date
+        run: node scripts/gen-ap-checks-doc.mjs --check
 
   generation:
     name: Generated mods keep the AP invariants

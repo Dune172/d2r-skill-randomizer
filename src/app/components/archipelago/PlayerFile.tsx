@@ -264,7 +264,8 @@ export default function PlayerFile() {
               {group === 'Experimental' && (
                 <p className="text-xs text-[#d0a070] leading-relaxed mb-4">
                   Horadric Keys have only been checked in town, and a super-unique kill has not
-                  come up in a test yet. Traps and DeathLink have been tried outside town. Leave these
+                  come up in a test yet. The quest item shuffle has been checked in generated rooms
+                  and mods, not yet played. Traps and DeathLink have been tried outside town. Leave these
                   off for a run that has to finish.
                 </p>
               )}

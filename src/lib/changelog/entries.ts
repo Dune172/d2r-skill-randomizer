@@ -29,6 +29,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'With bosses on, twelve more named monsters can drop a quest item: Corpsefire, Bishibosh, Rakanishu, Treehead WoodFist, the Countess, Bloodwitch the Wild, Fangskin, Beetleburst, Coldworm the Burrower, Fire Eye, Witch Doctor Endugu and Stormtree',
       'Hints and dialogue name the act of the Amulet and the Gidbinn when they move',
       'Seeds you download from today shuffle differently, including links made before. A run you have started keeps the files it has. Challenges keep the shuffle they started with',
+      'Archipelago: new experimental option Quest item shuffle moves the same quest items inside your own world. They never go to other players, and the logic knows every spot. It needs a goal of Mephisto or later and Open Acts, and your character starts with Cain rescued. This needs the new apworld (0.11.0) and a new player file. Rooms already running do not change',
     ],
   },
   {

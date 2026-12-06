@@ -121,6 +121,25 @@ function cases() {
     out.push({ name: `open-${acts}-hell-strict`, open_acts: acts, goal_difficulty: 'hell', logic_difficulty: 'strict', ...EVERYTHING });
     out.push({ name: `open-${acts}-diablo-quests`, open_acts: acts, goal_boss: 'diablo', ...QUESTS_ONLY, ...EVERYTHING });
   }
+  // Quest-item shuffle (0.11.0): every open-acts setting, both spot sets, the Cube found or
+  // carried, keys, every goal type, and goals before Mephisto or no open acts (where it
+  // turns itself off).
+  for (const shuffle of ['objects', 'objects_and_bosses']) {
+    for (const acts of ['none', 'act_2', 'acts_2_to_3', 'acts_2_to_4']) {
+      out.push({ name: `quest-${shuffle}-${acts}`, quest_item_shuffle: shuffle, open_acts: acts });
+    }
+  }
+  out.push({ name: 'quest-bosses-no-cube', quest_item_shuffle: 'objects_and_bosses', starting_cube: false });
+  out.push({ name: 'quest-off-closed', quest_item_shuffle: 'objects', starting_cube: false, open_acts: 'none' });
+  out.push({ name: 'quest-bosses-hell-all', quest_item_shuffle: 'objects_and_bosses', goal_difficulty: 'hell', logic_difficulty: 'strict', ...EVERYTHING });
+  out.push({ name: 'quest-bosses-mephisto-quests', quest_item_shuffle: 'objects_and_bosses', goal_boss: 'mephisto', ...QUESTS_ONLY, ...EVERYTHING });
+  out.push({ name: 'quest-bosses-mephisto-act-2', quest_item_shuffle: 'objects_and_bosses', goal_boss: 'mephisto', open_acts: 'act_2', key_items: true });
+  out.push({ name: 'quest-bosses-all-bosses', quest_item_shuffle: 'objects_and_bosses', goal_type: 'all_bosses', goal_difficulty: 'nightmare' });
+  out.push({ name: 'quest-bosses-cow-king', quest_item_shuffle: 'objects_and_bosses', goal_type: 'cow_king', open_acts: 'act_2' });
+  out.push({ name: 'quest-bosses-percent', quest_item_shuffle: 'objects_and_bosses', goal_type: 'check_percentage', goal_boss: 'diablo' });
+  out.push({ name: 'quest-bosses-kills-areas', quest_item_shuffle: 'objects_and_bosses', include_super_uniques: true, include_areas: true, open_acts: 'acts_2_to_4' });
+  out.push({ name: 'quest-off-duriel', quest_item_shuffle: 'objects_and_bosses', goal_boss: 'duriel', open_acts: 'none' });
+  out.push({ name: 'quest-off-andariel', quest_item_shuffle: 'objects', goal_boss: 'andariel' });
   return out.map(c => ({ ...DEFAULTS, ...c }));
 }
 
@@ -130,6 +149,7 @@ const MULTIWORLDS = [
     { ...DEFAULTS, character_class: 'sorceress', goal_boss: 'andariel', ...EVERYTHING },
     { ...DEFAULTS, character_class: 'necromancer', goal_boss: 'mephisto', key_items: true },
     { ...DEFAULTS, character_class: 'warlock', goal_difficulty: 'nightmare', goal_boss: 'duriel', ...EVERYTHING },
+    { ...DEFAULTS, character_class: 'druid', quest_item_shuffle: 'objects_and_bosses', open_acts: 'act_2', key_items: true },
   ] },
   { name: 'multi-goal-types', slots: [
     { ...DEFAULTS, goal_type: 'all_bosses' },
@@ -233,9 +253,36 @@ function audit(c, slot, spoiler, multi) {
     }
   }
 
+  // The quest-item shuffle needs a goal of Mephisto or later and open acts (a starter with
+  // Cain rescued), and drops the Cain check.
+  const questShuffle = (c.quest_item_shuffle ?? 'off') !== 'off' && goalAct >= 2 && c.open_acts !== 'none';
+  const plain = spoiler.replace(/\r/g, '');
+  const questSection = plain.includes(`\nQuest items (${slot})`);
+  if (questSection !== questShuffle) problems.push(`quest-item section ${questSection ? 'present' : 'missing'}, shuffle ${questShuffle ? 'on' : 'off'}`);
+  if (questShuffle && questSection) {
+    // Only this slot's section: it ends at the first line that is not indented.
+    const section = plain.split(`\nQuest items (${slot})`)[1] ?? '';
+    const lines = [];
+    for (const line of section.split('\n').slice(1)) {
+      if (!line.startsWith('    ')) break;
+      lines.push(line);
+    }
+    const cube = c.starting_cube === false ? 1 : 0;
+    const want = 6 + cube + (c.quest_item_shuffle === 'objects_and_bosses' ? 4 : 3);
+    if (lines.length !== want) problems.push(`${lines.length} quest items placed, expected ${want}`);
+    // Mephisto's lair needs Khalim's organs, unless an open Act IV leads past it.
+    const pastLairs = c.open_acts === 'acts_2_to_4' && goalAct >= 3 && c.goal_type !== 'all_bosses';
+    if (goalAt && !pastLairs) {
+      for (const organ of ["Khalim's Eye", "Khalim's Brain", "Khalim's Heart"]) {
+        const at = order.find(p => p.item === `${organ} (${diff})`);
+        if (!at || at.sphere > goalAt.sphere) problems.push(`the playthrough reaches the goal without ${organ} (${diff})`);
+      }
+    }
+  }
+
   // Open Acts is on unless the case says otherwise; 'random' can go either way.
   if (c.open_acts !== 'random') {
-    const closed = c.open_acts === 'none' || c.open_acts === false;
+    const closed = (c.open_acts === 'none' || c.open_acts === false) && !questShuffle;
     const cain = mine.filter(p => p.location.endsWith(': The Search for Cain')).length;
     const wantCain = closed ? goalDifficulty + 1 : 0;
     if (cain !== wantCain) problems.push(`${cain} Search for Cain locations, expected ${wantCain}`);

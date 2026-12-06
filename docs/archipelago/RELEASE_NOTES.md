@@ -34,6 +34,17 @@ is refused when the app connects, with a message saying so.
 4. Keep the app open while you play. Points arrive by themselves, and what you receive
    and send appears in the game beside the chat.
 
+**0.11.0:** New experimental option `quest_item_shuffle`: the Horadric Cube (unless you
+start with it), the Staff of Kings, the Amulet of the Viper, the Scroll of Inifuss, Khalim's
+Eye, Brain and Heart, the Horadric Malus, Lam Esen's Tome, Wirt's Leg and (with bosses) the
+Gidbinn move to other spots across Acts I to III of your own game. They never go to other
+players; the logic knows every spot, your quest log names each item's act, and the spoiler
+log lists them. `objects` uses chests, altars and quest objects; `objects_and_bosses` adds
+20 named monsters' drops. It needs a goal of Mephisto or later and Open Acts, and your
+character starts with Cain rescued. The full list of spots is in `CHECKS.md` in the
+repository. Checked in generated multiworlds and mods, not yet played in a room. Off by
+default; existing player files and rooms do not change.
+
 **0.10.0:** The Search for Cain is no longer a check in rooms generated with acts open from
 the start (the default). Leaving Act I before freeing Cain closes that quest, and with it an
 item another player may need. With Open Acts set to none it is still a check. Rooms already
