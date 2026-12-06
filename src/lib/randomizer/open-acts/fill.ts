@@ -64,6 +64,16 @@ export function sweep(
   return { owned, spheres };
 }
 
+/**
+ * With every act closed (pool 2 on), the Scroll of Inifuss stays on its tree: entering
+ * Lut Gholein closes Cain's quest, and the game then refuses the Scroll wherever it lies.
+ * Starters with acts open begin with Cain rescued, so they need no pin. Pool 1 keeps its
+ * old output for seeds and challenges made before the launch.
+ */
+export function scrollPinned(opts: OpenActsOptions): boolean {
+  return (opts.pool ?? 1) >= 2 && !(opts.openActs ?? [2, 3]).includes(2);
+}
+
 function pick<T>(rng: SeededRNG, xs: T[]): T {
   return xs[Math.floor(rng.next() * xs.length)];
 }
@@ -73,6 +83,10 @@ function attempt(rng: SeededRNG, opts: OpenActsOptions, modes: HostModes): Map<L
   const start: ItemCode[] = opts.startWithCube ? ['box'] : [];
   let keys = rng.shuffle(keyItems(opts));
   const placed = new Map<LocationId, ItemCode>();
+  if (scrollPinned(opts)) {
+    placed.set('inifuss-tree', 'bks');
+    keys = keys.filter(k => k !== 'bks');
+  }
 
   // With bosses in the pool, build the two-step chain up front instead of hoping the
   // fill finds one: a Horadric Staff part behind Tristram, and a Khalim organ on Duriel.
@@ -162,6 +176,7 @@ export function validatePlacement(
   }
   const missing = [...pool].filter(c => !seen.has(c));
   if (missing.length) return `not placed: ${missing.join(', ')}`;
+  if (scrollPinned(opts) && placed.get('inifuss-tree') !== 'bks') return 'with every act closed the Scroll of Inifuss stays on its tree';
   if (!beatable(placed as ReadonlyMap<LocationId, ItemCode>, opts)) return 'the shuffle cannot be finished';
   return null;
 }
