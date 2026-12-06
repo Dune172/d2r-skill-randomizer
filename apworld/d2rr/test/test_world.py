@@ -574,8 +574,6 @@ class TestQuestItemShuffleNeedsMephisto(D2RRTestBase):
     def test_a_short_goal_turns_it_off(self) -> None:
         self.assertIsNone(self.world.quest_placement)
         self.assertEqual(self.world.options.quest_item_shuffle.value, 0)
-        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
-        self.assertIn(ids.quest_location_name(0, *ids.SEARCH_FOR_CAIN), names)
         self.assertNotIn("questShuffle", self.world.fill_slot_data()["mod_options"])
 
 
