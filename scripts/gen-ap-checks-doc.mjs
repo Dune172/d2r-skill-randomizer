@@ -188,6 +188,7 @@ export function render() {
     else if (i.objectOnly) where.push('object spots only');
     if (i.needsOperatingMode) where.push('objects with an operating animation');
     if (i.code === 'box') where.push('left out when the slot starts with the Cube');
+    if (i.code === 'bks') where.push('stays on its tree on the Generate page when every act starts closed');
     line(`| ${i.name} | \`${i.code}\` | ${i.key ? 'key' : 'filler'} | ${ACT_NAMES[i.vanillaAct - 1]} | ${since(i.since)} | ${where.join('; ') || 'any spot'} |`);
   }
   line(

@@ -349,7 +349,7 @@ logic follows. The spoiler log lists where each one went ("Quest items (<player>
 |---|---|---|---|---|---|
 | Horadric Cube | `box` | key | Act II | 1 | left out when the slot starts with the Cube |
 | Staff of Kings | `msf` | key | Act II | 1 | any spot |
-| Scroll of Inifuss | `bks` | key | Act I | 1 | object spots only; objects with an operating animation |
+| Scroll of Inifuss | `bks` | key | Act I | 1 | object spots only; objects with an operating animation; stays on its tree on the Generate page when every act starts closed |
 | Khalim's Heart | `qhr` | key | Act III | 1 | any spot |
 | Khalim's Eye | `qey` | key | Act III | 1 | any spot |
 | Khalim's Brain | `qbr` | key | Act III | 1 | any spot |
