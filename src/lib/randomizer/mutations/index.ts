@@ -51,7 +51,7 @@ export interface MutationContext {
   magicsuffix:   { headers: string[]; rows: string[][] };
   levels:        { headers: string[]; rows: string[][] };
   hireling:      { headers: string[]; rows: string[][] };
-  /** monumod.txt and monprop.txt — loaded only when Cold Snap is active (empty otherwise). */
+  /** monumod.txt and monprop.txt (every mod ships both: generate-mod moves superunique auras into monprop). */
   monumod:       { headers: string[]; rows: string[][] };
   monprop:       { headers: string[]; rows: string[][] };
   /** cubemain.txt and itemtypes.txt — loaded only when Krampus Is Coming is active (the Wrapped Present's recipe). */

@@ -1,5 +1,6 @@
-// Mercenaries and monsters never perform a substituted skill row, and monster skills keep
-// their slots (AIs read them by slot: Duriel's Holy Freeze must stay in slot 4).
+// Mercenaries and monsters never perform a substituted skill row, monster skills keep
+// their slots (AIs read them by slot: Duriel's Holy Freeze must stay in slot 4), and every
+// monster aura (Duriel, superuniques, Krampus, Act II mercenaries) is a real aura.
 // Run: node --test scripts/verify-merc-monster-skills.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -82,11 +83,33 @@ async function check(seed, opts, label) {
       r[col(skills, c)] !== vByName.get(n)[col(vSkills, c)])).map(([n]) => n));
 
   const bad = [];
+  let auraSubs = 0;
   for (const row of hireling.rows) for (let i = 1; i <= 6; i++) {
     const s = row[col(hireling, `Skill${i}`)];
+    // An aura slot may keep a substituted row that now holds an aura (it runs as one).
+    if (s && substituted.has(s) && row[col(hireling, `Mode${i}`)] === '1' && byName.get(s)[col(skills, 'aurastate')]) { auraSubs++; continue; }
     if (s && substituted.has(s)) bad.push(`${row[0]} Skill${i}=${s} [${MECHANICS.filter(c => col(vSkills, c) !== -1 && byName.get(s)[col(skills, c)] !== vByName.get(s)[col(vSkills, c)]).map(c => `${c}:${vByName.get(s)[col(vSkills, c)]}->${byName.get(s)[col(skills, c)]}`).join(" ")}]`);
   }
   assert.deepEqual(bad, [], `${label}: mercenary skills on substituted rows`);
+
+  // The game stops reading a mercenary's skills at the first empty slot (D2MOO
+  // MONSTERAI_InitHireling), so no skill may sit after an empty one.
+  const gaps = [];
+  for (const row of hireling.rows) {
+    let empty = 0;
+    for (let i = 1; i <= 6; i++) {
+      const s = row[col(hireling, `Skill${i}`)]?.trim();
+      if (!s) { empty ||= i; continue; }
+      if (empty) gaps.push(`${row[0]} ${row[1]} L${row[col(hireling, 'Level')]}: Skill${empty} empty before Skill${i}=${s}`);
+    }
+  }
+  assert.deepEqual(gaps, [], `${label}: mercenary skills after an empty slot`);
+
+  // Every Act II mercenary keeps an aura (Mode 1), whatever happens to Jab.
+  const auraless = hireling.rows.filter(r => r[col(hireling, 'Act')] === '2' && r[0] === 'Desert Mercenary' &&
+    ![1, 2, 3, 4, 5, 6].some(i => r[col(hireling, `Skill${i}`)]?.trim() && r[col(hireling, `Mode${i}`)] === '1'))
+    .map(r => `${r[1]} L${r[col(hireling, 'Level')]}`);
+  assert.deepEqual(auraless, [], `${label}: Act II mercenaries without an aura`);
 
   // Monster slots: each holds its vanilla skill (by name; ids remapped) or is blank.
   const vMonById = new Map(vMon.rows.map(r => [r[0], r]));
@@ -107,10 +130,51 @@ async function check(seed, opts, label) {
   const duriel = monstats.rows.find(r => r[0] === 'duriel');
   assert.equal(duriel[col(monstats, 'Skill4')], 'MonHolyFreeze', `${label}: Duriel's aura in slot 4`);
   assert.equal(duriel[col(monstats, 'Sk4mode')], 'NU');
+
+  // Aura Enchanted names its auras by fixed skill id, which the row reorder moves: random
+  // bosses can't roll it, and no superunique keeps it (monster-auras.ts).
+  const monumod = readTable(raw('monumod.txt'));
+  assert.equal(monumod.rows.find(r => r[col(monumod, 'id')] === '30')?.[col(monumod, 'enabled')], '0', `${label}: Aura Enchanted still rolls`);
+  const su = readTable(raw('superuniques.txt'));
+  const enchanted = su.rows.filter(r => ['Mod1', 'Mod2', 'Mod3'].some(c => r[col(su, c)] === '30')).map(r => r[0]);
+  assert.deepEqual(enchanted, [], `${label}: superuniques still Aura Enchanted`);
+
+  // Every monprop aura (superuniques, Krampus) names a real aura row this seed.
+  const monprop = readTable(raw('monprop.txt'));
+  const auraProps = new Map();
+  const badAuras = [];
+  for (const row of monprop.rows) for (const h of monprop.headers) {
+    if (!/^prop\d+/.test(h) || row[col(monprop, h)] !== 'aura') continue;
+    const par = row[col(monprop, h.replace('prop', 'par'))], target = skills.rows[Number(par)];
+    if (!target || target[col(skills, 'aura')] !== '1' || substituted.has(target[0])) badAuras.push(`${row[0]} ${h}: ${par} = ${target?.[0]}`);
+    (auraProps.get(row[0]) ?? auraProps.set(row[0], []).get(row[0])).push(target?.[0]);
+  }
+  assert.deepEqual(badAuras, [], `${label}: monprop auras that are not auras`);
+
+  // The superuniques that were Aura Enchanted carry an aura in every difficulty, unless
+  // Krampus took their slot. Bremm and De Seis on their own copy of their row (their rows
+  // are every Council member's and Oblivion Knight's); Hephasto on his (the Hellforge quest
+  // starts by his row).
+  const graphicsRaw = files.get(`${result.modName}.mpq/data/hd/character/monsters.json`)?.getData().toString('utf8');
+  const graphics = graphicsRaw ? JSON.parse(graphicsRaw.replace(/^﻿/, '')) : {};
+  for (const [boss, own] of [['Bremm Sparkfist', false], ['Lord De Seis', false], ['The Feature Creep', true]]) {
+    const s = su.rows.find(r => r[0] === boss), cls = s[col(su, 'Class')];
+    if (cls.startsWith('d2rr_krampus')) continue;
+    const mon = monstats.rows.find(r => r[0] === cls);
+    if (own) assert.equal(cls, 'hephasto', `${label}: ${boss} keeps his row`);
+    else {
+      assert.ok(cls.startsWith('d2rr_aura_'), `${label}: ${boss} has no copy of his row (${cls})`);
+      assert.ok(graphics[cls], `${label}: ${boss}'s copy ${cls} has no HD token`);
+    }
+    const auras = auraProps.get(mon[col(monstats, 'MonProp')]) ?? [];
+    assert.equal(auras.length, 3, `${label}: ${boss} has ${auras.length} aura props (one per difficulty)`);
+    if (boss === 'Lord De Seis') assert.deepEqual(auras, ['Fanaticism', 'Fanaticism', 'Fanaticism'], `${label}: De Seis's aura`);
+  }
+  if (auraSubs) console.log(`${label}: ${auraSubs} aura slots keep a substituted aura row`);
   return substituted;
 }
 
-test('challenge 18: substituted Jab and Inferno leave the mercenaries; Duriel keeps Holy Freeze', async () => {
+test('challenge 18: substituted Jab and Inferno leave the mercenaries; Duriel, Krampus and the superuniques keep their auras', async () => {
   const substituted = await check(24066, CHALLENGE_18, 'challenge 18');
   assert.ok(substituted.has('Jab') && substituted.has('Inferno'), 'seed 24066 still substitutes Jab and Inferno');
 });

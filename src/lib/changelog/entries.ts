@@ -18,7 +18,7 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: 'v0.357',
+    version: 'v0.358',
     date: 'January 2027',
     // Hidden until the bigger pool goes live (QUEST_SHUFFLE_LAUNCH), so merging early reveals nothing.
     publishAt: '2027-01-01T08:00:00Z',
@@ -30,6 +30,18 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Hints and dialogue name the act of the Amulet and the Gidbinn when they move',
       'With every act closed (your own new character), the Scroll of Inifuss now stays on its tree in the Dark Wood. Leaving Act I before freeing Cain closes his quest, and the game would then refuse the Scroll anywhere else, leaving Tristram shut',
       'Seeds you download from today shuffle differently, including links made before. A run you have started keeps the files it has. Challenges keep the shuffle they started with',
+    ],
+  },
+  {
+    version: 'v0.357',
+    date: 'December 2026',
+    tagline: 'The Act II mercenary has its aura again, and so do Lord De Seis, Bremm Sparkfist and Hephasto',
+    notes: [
+      'The Act II mercenary has its aura again. The v0.356 fix took Jab away on seeds that replaced it, and the game then ignored every skill after it, so the mercenary had no aura and no skills in its panel. Its aura now moves up into Jab’s place',
+      'On some Generate seeds a mercenary had lost an aura that worked fine. It is back',
+      'Lord De Seis, Bremm Sparkfist and The Feature Creep have real auras again: Fanaticism for De Seis, as in the original game, and a seed-picked Paladin aura for the other two. The game hands out the Aura Enchanted modifier’s auras by a fixed position in the skill list, which the shuffle moves, so they had been getting a random skill instead',
+      'Random bosses no longer roll Aura Enchanted, for the same reason: they get another modifier rather than a random skill. In Archipelago games De Seis and Bremm stay as before, so their kill checks still count',
+      'Krampusnacht: download the challenge again to get these. Only monsters and mercenaries change: your skills, items and characters are the same, and a mercenary you already have picks it up the next time you load the game',
     ],
   },
   {
