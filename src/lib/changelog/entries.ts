@@ -18,7 +18,7 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: 'v0.358',
+    version: 'v0.359',
     date: 'January 2027',
     // Hidden until the bigger pool goes live (QUEST_SHUFFLE_LAUNCH), so merging early reveals nothing.
     publishAt: '2027-01-01T08:00:00Z',
@@ -30,7 +30,15 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Hints and dialogue name the act of the Amulet and the Gidbinn when they move',
       'With every act closed (your own new character), the Scroll of Inifuss now stays on its tree in the Dark Wood. Leaving Act I before freeing Cain closes his quest, and the game would then refuse the Scroll anywhere else, leaving Tristram shut',
       'Seeds you download from today shuffle differently, including links made before. A run you have started keeps the files it has. Challenges keep the shuffle they started with',
-      'Archipelago: new experimental option Quest item shuffle moves the same quest items inside your own world. They never go to other players, and the logic knows every spot. It needs a goal of Mephisto or later and Open Acts, and your character starts with Cain rescued. This needs the new apworld (0.11.0) and a new player file. Rooms already running do not change',
+    ],
+  },
+  {
+    version: 'v0.358',
+    date: 'December 2026',
+    tagline: 'Archipelago: quest items can move inside your own world',
+    notes: [
+      'New experimental Archipelago option Quest item shuffle: the Horadric Cube (unless you start with it), the Staff of Kings, the Amulet of the Viper, the Scroll of Inifuss, Khalim’s Eye, Brain and Heart, the Horadric Malus, Lam Esen’s Tome, Wirt’s Leg and, with bosses on, the Gidbinn move to other spots across Acts I to III. They stay in your own world, the logic knows every spot, and your quest log names each item’s act',
+      'It needs a goal of Mephisto or later and Open Acts, and your character starts with Cain rescued. Get the new apworld (0.11.0) and make a new player file. Rooms already running do not change',
     ],
   },
   {

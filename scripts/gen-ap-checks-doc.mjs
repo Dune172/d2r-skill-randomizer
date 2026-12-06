@@ -163,7 +163,7 @@ export function render() {
   line(
     '## Quest items shuffled inside your world',
     '',
-    'Option `quest_item_shuffle` (experimental, off by default; from January 1, 2027): `objects`',
+    'Option `quest_item_shuffle` (experimental, off by default; since apworld 0.11.0): `objects`',
     'or `objects_and_bosses`. The Generate page\'s Open Acts shuffle uses the same pool. Quest',
     'items never leave your world and are not checks: each spot holds a locked event the',
     'logic follows. The spoiler log lists where each one went ("Quest items (<player>)").',

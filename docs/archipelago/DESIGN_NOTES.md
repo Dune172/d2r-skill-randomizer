@@ -281,7 +281,7 @@ without leaving town).
   - Not done: sending the check when the game closes the quest. One waypoint click would
     pay it out.
 - **Quest-item shuffle inside the world** (apworld 0.11.0, `quest_item_shuffle`,
-  experimental; Andrew's choice 2026-12, released 2027-01-01). The Generate page's Open
+  experimental; Andrew's choice, released 2026-12-06). The Generate page's Open
   Acts shuffle, with the items kept in the player's own world: no new ids, and the logic
   knows every spot.
   - The world picks the spots, not the site, so its logic and the mod agree: a port of the
