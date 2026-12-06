@@ -91,4 +91,10 @@
 // and froze: Jab and Inferno on challenge 18), and monster skills removed for the same reason
 // leave their slot empty instead of packing the rest forward (AIs read skills by slot, so
 // Duriel lost Holy Freeze on seeds that substitute Jab). Monsters and mercenaries only.
-export const PIPELINE_VERSION = 77;
+// v78: mercenary skills left after a substituted one is removed move up a slot (the game
+// stops reading them at the first empty slot, so v77 left the Act II mercenary with no
+// aura on challenge 18), and an aura slot keeps a substituted row that holds an aura.
+// Aura Enchanted (fixed skill ids the row reorder moves) is off for random bosses; De Seis,
+// Bremm and Hephasto carry a monprop aura instead (copies of the first two's rows). Every
+// mod ships monumod.txt and monprop.txt. Monsters and mercenaries only.
+export const PIPELINE_VERSION = 78;

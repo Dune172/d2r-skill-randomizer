@@ -97,9 +97,19 @@ export function stripSubstitutedMonsterSkills(
  * this seed. hireling.txt names skills, and a substituted row keeps the name but holds
  * another skill's mechanics (Jab carrying Concentration, Inferno carrying Strafe on
  * challenge 18), which the mercenary then performs under its own attack or cast mode
- * and freezes. The slot is blanked in place, as for monsters (AIs read skills by slot
- * and skip empty ones), so the mercenary's other skills keep their slots. A mercenary
- * whose only attack skill goes (the Act II Jab) uses its normal attack.
+ * and freezes. A mercenary whose only attack skill goes (the Act II Jab) uses its
+ * normal attack.
+ *
+ * Unlike monsters, the surviving skills are PACKED FORWARD (each slot's six columns move
+ * together) and the freed slots blanked at the end. The game stops reading a mercenary's
+ * skills at the first empty slot: D2MOO MONSTERAI_InitHireling returns there when it
+ * grants skills, and the hireling AI think breaks there when it rolls one. Until v78 the
+ * slot was blanked in place, so a substituted Jab in Skill1 took the Act II aura in
+ * Skill2 with it and the mercenary had no skills at all. Mercenary AIs choose by the
+ * Chance columns, not by slot, so moving a skill up a slot changes nothing else.
+ *
+ * `keep` spares a substituted skill in one slot: generate-mod keeps an aura slot (Mode 1)
+ * whose row now holds a Paladin aura, which the mercenary runs like any other aura.
  *
  * Returns how many slots were removed.
  */
@@ -107,6 +117,7 @@ export function stripSubstitutedHirelingSkills(
   headers: string[],
   rows: string[][],
   substitutedSkillNames: ReadonlySet<string>,
+  keep: (skill: string, mode: string) => boolean = () => false,
 ): number {
   const fields = ['Skill', 'Mode', 'Chance', 'ChancePerLvl', 'Level', 'LvlPerLvl'];
   const slots: number[][] = [];
@@ -117,12 +128,17 @@ export function stripSubstitutedHirelingSkills(
   }
   let removed = 0;
   for (const row of rows) {
+    const kept: string[][] = [];
+    let rowRemoved = 0;
     for (const cols of slots) {
       const name = row[cols[0]]?.trim();
-      if (!name || !substitutedSkillNames.has(name)) continue;
-      for (const c of cols) row[c] = '';
-      removed++;
+      if (!name) continue;
+      if (substitutedSkillNames.has(name) && !keep(name, row[cols[1]]?.trim() ?? '')) { rowRemoved++; continue; }
+      kept.push(cols.map(c => row[c]));
     }
+    if (rowRemoved === 0) continue;
+    slots.forEach((cols, i) => cols.forEach((c, f) => { row[c] = kept[i]?.[f] ?? ''; }));
+    removed += rowRemoved;
   }
   return removed;
 }
