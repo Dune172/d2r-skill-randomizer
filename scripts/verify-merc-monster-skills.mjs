@@ -160,12 +160,25 @@ async function check(seed, opts, label) {
   // Monster slots: each holds its vanilla skill (by name; ids remapped) or is blank.
   const vMonById = new Map(vMon.rows.map(r => [r[0], r]));
   const name = (t, v) => /^\d+$/.test(v) ? t.rows[Number(v)]?.[0] : v;
+  // A mercenary's own row (hireling.txt Class is its index) names the copy its hireling
+  // slots use instead, keeping the slot's sequence and level: the game takes a
+  // sequence-mode skill's animation from there (act2hire Jab: seq_act2guardjab).
+  const mercRows = new Set(hireling.rows.map(r => Number(r[col(hireling, 'Class')])));
+  const mercSkills = new Set(hireling.rows.flatMap(r => [1, 2, 3, 4, 5, 6].map(i => r[col(hireling, `Skill${i}`)])));
   const shifted = [];
-  for (const row of monstats.rows) {
+  for (const [index, row] of monstats.rows.entries()) {
     const v = vMonById.get(row[0]);
     if (!v) continue;
     for (let i = 1; i <= 8; i++) {
       const now = row[col(monstats, `Skill${i}`)], was = v[col(vMon, `Skill${i}`)];
+      const copy = `Mercenary ${name(vSkills, was)}`;
+      if (mercRows.has(index) && was && mercSkills.has(copy)) {
+        if (now !== copy) shifted.push(`${row[0]} Skill${i}: ${was} -> ${now || '(empty)'}, not ${copy}`);
+        for (const c of [`Sk${i}mode`, `Sk${i}lvl`]) {
+          if (row[col(monstats, c)] !== v[col(vMon, c)]) shifted.push(`${row[0]} ${c}: ${v[col(vMon, c)]} -> ${row[col(monstats, c)]}`);
+        }
+        continue;
+      }
       if (!now) continue;
       if (name(skills, now) !== name(vSkills, was)) shifted.push(`${row[0]} Skill${i}: ${was} -> ${now}`);
       if (substituted.has(name(skills, now))) shifted.push(`${row[0]} Skill${i}: substituted ${now}`);
@@ -217,15 +230,18 @@ async function check(seed, opts, label) {
     if (boss === 'Lord De Seis') assert.deepEqual(auras, ['Fanaticism', 'Fanaticism', 'Fanaticism'], `${label}: De Seis's aura`);
   }
   if (auraSubs) console.log(`${label}: ${auraSubs} aura slots keep a substituted aura row`);
-  return { substituted, hireling };
+  return { substituted, hireling, monstats };
 }
 
 test('challenge 18: mercenaries keep Jab and Inferno through copies; Duriel, Krampus and the superuniques keep their auras', async () => {
-  const { substituted, hireling } = await check(24066, CHALLENGE_18, 'challenge 18');
+  const { substituted, hireling, monstats } = await check(24066, CHALLENGE_18, 'challenge 18');
   assert.ok(substituted.has('Jab') && substituted.has('Inferno'), 'seed 24066 still substitutes Jab and Inferno');
   const act2 = hireling.rows.filter(r => r[0] === 'Desert Mercenary');
   const s1 = hireling.headers.indexOf('Skill1');
   assert.ok(act2.length && act2.every(r => r[s1] === 'Mercenary Jab'), 'every Act II mercenary jabs with the copy');
+  assert.ok(act2.every(r => r[hireling.headers.indexOf('Mode1')] === '14'), 'the Act II mercenary jabs in sequence mode');
+  assert.equal(monstats.rows.find(r => r[0] === 'act2hire')[monstats.headers.indexOf('Skill1')], 'Mercenary Jab',
+    'act2hire names the copy, so the jab has its sequence (seq_act2guardjab)');
 });
 
 test('Generate seeds, with and without mercenary auras', async () => {

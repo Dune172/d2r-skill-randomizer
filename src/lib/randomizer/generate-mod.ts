@@ -34,7 +34,7 @@ import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
-import { addMercenarySkillCopies } from '@/lib/randomizer/merc-skill-copies';
+import { addMercenarySkillCopies, pointMercenaryMonstatsAtCopies, type MercSkillCopy } from '@/lib/randomizer/merc-skill-copies';
 import type { SkillPlacement } from '@/lib/randomizer/types';
 import { applySuperuniqueAuras, auraMonsterId } from '@/lib/randomizer/monster-auras';
 import { applyTeleportStaffUnique, applyBloodRavenQuestDrop, applyHoradricCube } from '@/lib/randomizer/starting-items';
@@ -742,14 +742,16 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // substitutes included): the mercenary runs it like any aura. A skill a challenge rule
   // bans (No Guard's Iron Skin) is taken out instead, which hireling.txt only survives
   // packed forward: the game stops reading a mercenary's skills at the first empty slot.
+  let mercCopies: MercSkillCopy[] = [];
+  let mercHireling: { headers: string[]; rows: string[][] } | null = null;
   {
     const substituted = new Set(substitutes.map(s => s.droppedSkill.skill));
     const auraStateCol = skillsTxt.headers.indexOf('aurastate');
     const isAuraRow = (name: string) =>
       auraStateCol !== -1 && !!skillsTxt.rows.find(r => r[0] === name)?.[auraStateCol]?.trim();
     const keep = (name: string, mode: string) => hirelingAura && mode === '1' && isAuraRow(name);
-    const file = hirelingTxtFile ?? txt('hireling.txt');
-    const copies = addMercenarySkillCopies({
+    const file = mercHireling = hirelingTxtFile ?? txt('hireling.txt');
+    const copies = mercCopies = addMercenarySkillCopies({
       hireling: file, skills: skillsTxt, skilldesc: skillDescTxt,
       vanillaSkills: txt('skills.txt'), vanillaSkilldesc: txt('skilldesc.txt'),
       substituted, exclude: getMutationExcludedSkillsFor(mutationIds, weekNumber), keep,
@@ -815,6 +817,9 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // Whirlwind, Duriel/Jab, Shadow summons/claws). Purely monster-side: player
   // skill trees are unchanged. Skills that kept their mechanics are left in.
   const substitutedSkillNames = new Set(substitutes.map(s => s.droppedSkill.skill));
+  // A mercenary's own monstats slot gives its sequence-mode skill (the Act II Jab) its
+  // animation: point it at the mercenary's copy, which the strip leaves alone.
+  if (mercHireling) pointMercenaryMonstatsAtCopies({ headers: monstatsSrc.headers, rows: scaledMonRows }, mercHireling, mercCopies);
   scaledMonRows = stripSubstitutedMonsterSkills(monstatsSrc.headers, scaledMonRows, substitutedSkillNames);
   if (playersEnabled && playersCount > 1)
     scaledMonRows = scaleMonstats(monstatsSrc.headers, scaledMonRows, playersCount, playersActs, summonIds, enemies?.destinationActs);

@@ -104,4 +104,8 @@
 // mercenaries get the aura in a new slot after their vanilla skills instead of over the
 // last attack skill, and a roll on Holy Shield (not an aura) takes a real aura from the
 // same pool. Mercenaries only.
-export const PIPELINE_VERSION = 79;
+// v80: a mercenary's own monstats.txt row names the copy its hireling slots use (act2hire:
+// Skill1 Mercenary Jab, Sk1mode seq_act2guardjab) instead of losing the slot to the strip of
+// substituted monster skills. The game takes a sequence-mode skill's animation from that slot,
+// so on v79 the Act II mercenary picked its Jab copy and stood still. Mercenaries only.
+export const PIPELINE_VERSION = 80;

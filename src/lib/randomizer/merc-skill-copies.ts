@@ -14,6 +14,12 @@
  * sees it, and it sits after every existing row, so no skill id moves. The
  * mercenary panel draws it with HireableIconCel, which the caller points at the
  * vanilla icon.
+ *
+ * A skill a mercenary uses in sequence mode (hireling Mode 14: the Act II Jab) also
+ * needs its animation sequence, which the game takes from the mercenary monster's own
+ * monstats.txt slot for that skill (act2hire: Skill1 Jab, Sk1mode seq_act2guardjab).
+ * With no slot for the skill, the mercenary picks it and then stands still (v0.360).
+ * pointMercenaryMonstatsAtCopies renames that slot to the copy.
  */
 
 type Table = { headers: string[]; rows: string[][] };
@@ -109,4 +115,33 @@ export function addMercenarySkillCopies(args: {
     }
   }
   return [...copies.values()];
+}
+
+/**
+ * Renames, in each mercenary's monstats.txt row (hireling.txt Class is the row index),
+ * every Skill1-8 slot naming a copied skill to the copy, keeping its Sk*mode sequence
+ * and Sk*lvl. Without it the strip of substituted monster skills blanks the slot and
+ * a sequence-mode skill has no animation to run. Returns the slots renamed.
+ */
+export function pointMercenaryMonstatsAtCopies(
+  monstats: Table,
+  hireling: Table,
+  copies: readonly MercSkillCopy[],
+): number {
+  if (copies.length === 0) return 0;
+  const copyOf = new Map(copies.map(c => [c.skill, c.copy]));
+  const classCol = hireling.headers.indexOf('Class');
+  if (classCol === -1) return 0;
+  const mercRows = new Set(hireling.rows.map(r => Number(r[classCol])).filter(n => Number.isInteger(n) && n >= 0));
+  const skillCols = [1, 2, 3, 4, 5, 6, 7, 8].map(i => monstats.headers.indexOf(`Skill${i}`)).filter(c => c !== -1);
+  let renamed = 0;
+  for (const index of mercRows) {
+    const row = monstats.rows[index];
+    if (!row) continue;
+    for (const c of skillCols) {
+      const copy = copyOf.get(row[c]?.trim() ?? '');
+      if (copy) { row[c] = copy; renamed++; }
+    }
+  }
+  return renamed;
 }
