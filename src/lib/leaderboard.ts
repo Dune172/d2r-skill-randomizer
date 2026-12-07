@@ -170,6 +170,45 @@ export async function addOrReplace(
   return result;
 }
 
+export type ProofUrlUpdate = {
+  entry: Submission;
+  previousProofUrl: string;
+  difficulty: Difficulty;
+};
+
+/**
+ * Replaces the video link on one submission, found by id on either board.
+ * Leaves everything else (time, rank, submittedAt) alone. Returns null when no
+ * submission has that id. Used by the admin route to fix wrong proof links.
+ */
+export async function updateProofUrl(id: string, proofUrl: string): Promise<ProofUrlUpdate | null> {
+  let result: ProofUrlUpdate | null = null;
+
+  const next = writeLock.then(() => {
+    const data = readFromDisk();
+    const boards: [Difficulty, Record<string, Submission[]> | undefined][] = [
+      ['normal', data.byWeek],
+      ['hell', data.byWeekHell],
+    ];
+    for (const [difficulty, board] of boards) {
+      if (!board) continue;
+      for (const week of Object.keys(board)) {
+        const entry = board[week].find((e) => e.id === id);
+        if (!entry) continue;
+        const previousProofUrl = entry.proofUrl;
+        entry.proofUrl = proofUrl;
+        writeToDisk(data);
+        result = { entry, previousProofUrl, difficulty };
+        return;
+      }
+    }
+  });
+
+  writeLock = next.catch(() => {});
+  await next;
+  return result;
+}
+
 export async function deleteById(id: string): Promise<boolean> {
   let deleted = false;
 
