@@ -112,4 +112,9 @@
 // copy, so Mercenary Inferno's flames no longer read the substituted Inferno row; a
 // copy's formulas name the copies of the other skills the mercenary holds as copies.
 // missiles.txt now ships whenever a copy fires missiles. Mercenaries only.
-export const PIPELINE_VERSION = 80;
+// v81: Dead Reckoning gives regular monsters' treasure classes (monstats TreasureClass,
+// (N), (H) rows with no Unique/Set/Rare value and no valued row below them) 683 on all
+// three, about 3x base-game odds, for Generate picks and challenges from 19 on. Until now
+// it raised only rows that had a value, so regular monsters kept base-game odds.
+// Challenges 1-18 keep theirs.
+export const PIPELINE_VERSION = 81;
