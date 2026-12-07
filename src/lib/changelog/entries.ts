@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.363',
+    date: 'December 2026',
+    tagline: 'Krampusnacht gets Dead Reckoning’s better loot from every monster',
+    notes: [
+      'Krampusnacht now has the v0.362 Dead Reckoning fix too: regular monsters drop uniques, set items and rares about three times as often as in the base game, like champions. Until now only champions, unique monsters and bosses got better odds there',
+      'Krampusnacht: download the challenge again to get this. Only loot changes: your skills, monsters and characters are the same, and characters you already have keep playing on the new download',
+    ],
+  },
+  {
     version: 'v0.362',
     date: 'December 2026',
     tagline: 'Dead Reckoning’s better loot now comes from every monster, not just champions and uniques',
