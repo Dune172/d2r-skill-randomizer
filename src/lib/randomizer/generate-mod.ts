@@ -34,6 +34,8 @@ import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
+import { addMercenarySkillCopies } from '@/lib/randomizer/merc-skill-copies';
+import type { SkillPlacement } from '@/lib/randomizer/types';
 import { applySuperuniqueAuras, auraMonsterId } from '@/lib/randomizer/monster-auras';
 import { applyTeleportStaffUnique, applyBloodRavenQuestDrop, applyHoradricCube } from '@/lib/randomizer/starting-items';
 import { writeHirelingRows } from '@/lib/randomizer/hireling-writer';
@@ -733,6 +735,36 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // Build skill-name → placement lookup for hireable sprite
   const skillToPlacement = new Map(placements.map(p => [p.skill.skill, p]));
 
+  // A mercenary skill whose row was substituted this seed would perform the substitute's
+  // mechanics and freeze the mercenary: point it at a vanilla copy appended to skills.txt
+  // instead (merc-skill-copies.ts). An aura slot (Mode 1) the aura randomizer filled keeps
+  // a substituted row that now holds a Paladin aura (the aura pool draws from placements,
+  // substitutes included): the mercenary runs it like any aura. A skill a challenge rule
+  // bans (No Guard's Iron Skin) is taken out instead, which hireling.txt only survives
+  // packed forward: the game stops reading a mercenary's skills at the first empty slot.
+  {
+    const substituted = new Set(substitutes.map(s => s.droppedSkill.skill));
+    const auraStateCol = skillsTxt.headers.indexOf('aurastate');
+    const isAuraRow = (name: string) =>
+      auraStateCol !== -1 && !!skillsTxt.rows.find(r => r[0] === name)?.[auraStateCol]?.trim();
+    const keep = (name: string, mode: string) => hirelingAura && mode === '1' && isAuraRow(name);
+    const file = hirelingTxtFile ?? txt('hireling.txt');
+    const copies = addMercenarySkillCopies({
+      hireling: file, skills: skillsTxt, skilldesc: skillDescTxt,
+      vanillaSkills: txt('skills.txt'), vanillaSkilldesc: txt('skilldesc.txt'),
+      substituted, exclude: getMutationExcludedSkillsFor(mutationIds, weekNumber), keep,
+    });
+    const removed = stripSubstitutedHirelingSkills(file.headers, file.rows, substituted, keep);
+    if (copies.length > 0 || removed > 0) hirelingTxtFile = file;
+    if (copies.length > 0) skillsTxtContent = serializeTxtFile(skillsTxt.headers, skillsTxt.rows);
+    for (const c of copies) {
+      // The rebuilt hireable sprite draws the copy with the vanilla skill's icon.
+      skillDescIconCels.set(c.copyDesc, skillDescs.get(c.skilldesc)?.IconCel ?? 0);
+      skillToPlacement.set(c.copy, { skill: { charclass: c.charclass, skilldesc: c.copyDesc } } as SkillPlacement);
+      if (assignedHirelingSkills.size > 0) assignedHirelingSkills.add(c.copy);
+    }
+  }
+
   // Build hireable sprite and collect HireableIconCel values
   let hireableSprite: Buffer | undefined;
   let hireableIconCelMap = new Map<string, number>();
@@ -934,22 +966,6 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     if (auras.some(a => a.monster === auraMonsterId(a.superunique))) monsterGraphics = graphics;
     monumodTxt = serializeTxtFile(monumodSrc.headers, monumodSrc.rows);
     monpropTxt = serializeTxtFile(monpropSrc.headers, monpropSrc.rows);
-  }
-
-  // A mercenary skill whose row was substituted this seed would perform the substitute's
-  // mechanics and freeze the mercenary: take it out of hireling.txt, shipping the file
-  // for that even when nothing else changed it. An aura slot (Mode 1) keeps a substituted
-  // row that now holds a Paladin aura (the aura pool draws from placements, substitutes
-  // included): the mercenary runs it like any aura.
-  {
-    const substituted = new Set(substitutes.map(s => s.droppedSkill.skill));
-    const auraStateCol = skillsTxt.headers.indexOf('aurastate');
-    const isAuraRow = (name: string) =>
-      auraStateCol !== -1 && !!skillsTxt.rows.find(r => r[0] === name)?.[auraStateCol]?.trim();
-    const file = hirelingTxtFile ?? txt('hireling.txt');
-    const removed = stripSubstitutedHirelingSkills(file.headers, file.rows, substituted,
-      (name, mode) => mode === '1' && isAuraRow(name));
-    if (removed > 0) hirelingTxtFile = file;
   }
 
   // Serialized here rather than at write time so it captures both the hireling

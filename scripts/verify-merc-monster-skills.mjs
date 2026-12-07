@@ -1,4 +1,5 @@
-// Mercenaries and monsters never perform a substituted skill row, monster skills keep
+// Mercenaries and monsters never perform a substituted skill row (a mercenary keeps the
+// skill through a vanilla copy), monster skills keep
 // their slots (AIs read them by slot: Duriel's Holy Freeze must stay in slot 4), and every
 // monster aura (Duriel, superuniques, Krampus, Act II mercenaries) is a real aura.
 // Run: node --test scripts/verify-merc-monster-skills.mjs
@@ -36,6 +37,7 @@ function load(name) {
 
 const { generateMod } = load('src/lib/randomizer/generate-mod.ts');
 const { DEFAULT_OPEN_ACTS, normalizeOpenActs } = load('src/lib/randomizer/open-acts/options.ts');
+const { getMutationExcludedSkillsFor } = load('src/lib/randomizer/mutations/index.ts');
 
 const OPTS = {
   classBuild: null, weeklyEnabled: false, weekNumber: 0, forgottenArts: false, enablePrereqs: true,
@@ -105,6 +107,50 @@ async function check(seed, opts, label) {
   }
   assert.deepEqual(gaps, [], `${label}: mercenary skills after an empty slot`);
 
+  // A mercenary keeps every skill it has in vanilla: a substituted one through a vanilla
+  // copy appended to skills.txt (merc-skill-copies.ts). Only a skill a challenge rule bans
+  // everywhere (No Guard's Iron Skin) is taken out.
+  const vHireling = vanilla('hireling.txt');
+  const banned = getMutationExcludedSkillsFor(opts.mutationIds, opts.weekNumber);
+  const slotsOf = (t, r) => [1, 2, 3, 4, 5, 6].map(i => r[col(t, `Skill${i}`)]?.trim()).filter(Boolean);
+  // With mercenary auras on, every mercenary also has exactly one aura (Mode 1) on a real
+  // aura row: the Act II mercenary in place of its vanilla one, the others after all their
+  // vanilla skills (hireling-writer.ts).
+  const lost = [], auras = [];
+  const nonAura = (t, r) => [1, 2, 3, 4, 5, 6].filter(i => r[col(t, `Skill${i}`)]?.trim() && r[col(t, `Mode${i}`)] !== '1')
+    .map(i => r[col(t, `Skill${i}`)].trim());
+  hireling.rows.forEach((r, n) => {
+    const v = vHireling.rows[n], where = `${r[0]} ${r[1]} L${r[col(hireling, 'Level')]}`;
+    const want = nonAura(vHireling, v).filter(s => !banned.has(s)).join(', ');
+    const have = nonAura(hireling, r).map(s => s.replace(/^Mercenary /, '')).join(', ');
+    if (have !== want) lost.push(`${where}: ${have} (vanilla ${nonAura(vHireling, v).join(', ')})`);
+    if (!opts.hirelingAura) return;
+    const mode1 = [1, 2, 3, 4, 5, 6].filter(i => r[col(hireling, `Skill${i}`)]?.trim() && r[col(hireling, `Mode${i}`)] === '1')
+      .map(i => r[col(hireling, `Skill${i}`)].trim());
+    if (mode1.length !== 1 || !byName.get(mode1[0])?.[col(skills, 'aurastate')]?.trim()) auras.push(`${where}: ${mode1.join(', ') || 'no aura'}`);
+  });
+  assert.deepEqual(lost, [], `${label}: mercenaries missing skills`);
+  assert.deepEqual(auras, [], `${label}: mercenaries without exactly one real aura`);
+  const skilldesc = readTable(raw('skilldesc.txt'));
+  const vSkilldesc = vanilla('skilldesc.txt');
+  const copies = new Set(hireling.rows.flatMap(r => slotsOf(hireling, r)).filter(s => s.startsWith('Mercenary ')));
+  for (const copy of copies) {
+    const orig = copy.slice('Mercenary '.length), v = vByName.get(orig), at = skills.rows.findIndex(r => r[0] === copy);
+    assert.ok(v && substituted.has(orig), `${label}: ${copy} copies a skill that was not substituted`);
+    assert.ok(at >= vSkills.rows.length, `${label}: ${copy} is not appended after every skill row (row ${at})`);
+    const row = skills.rows[at];
+    assert.equal(row[col(skills, 'charclass')], '', `${label}: ${copy} has a class`);
+    for (const c of MECHANICS) if (col(vSkills, c) !== -1) assert.equal(row[col(skills, c)], v[col(vSkills, c)], `${label}: ${copy} ${c}`);
+    const desc = skilldesc.rows.find(r => r[0] === row[col(skills, 'skilldesc')]);
+    const vDesc = vSkilldesc.rows.find(r => r[0] === v[col(vSkills, 'skilldesc')]);
+    assert.ok(desc, `${label}: ${copy} has no skilldesc row`);
+    assert.equal(desc[col(skilldesc, 'str name')], vDesc[col(vSkilldesc, 'str name')], `${label}: ${copy} name`);
+    const cel = desc[col(skilldesc, 'HireableIconCel')];
+    if (raw('hireling.txt') && opts.hirelingAura) assert.match(cel, /^\d*[02468]$/, `${label}: ${copy} icon cel`);
+    else assert.equal(cel, vDesc[col(vSkilldesc, 'HireableIconCel')], `${label}: ${copy} icon cel`);
+  }
+  if (copies.size) console.log(`${label}: mercenary copies ${[...copies].join(', ')}`);
+
   // Every Act II mercenary keeps an aura (Mode 1), whatever happens to Jab.
   const auraless = hireling.rows.filter(r => r[col(hireling, 'Act')] === '2' && r[0] === 'Desert Mercenary' &&
     ![1, 2, 3, 4, 5, 6].some(i => r[col(hireling, `Skill${i}`)]?.trim() && r[col(hireling, `Mode${i}`)] === '1'))
@@ -171,19 +217,22 @@ async function check(seed, opts, label) {
     if (boss === 'Lord De Seis') assert.deepEqual(auras, ['Fanaticism', 'Fanaticism', 'Fanaticism'], `${label}: De Seis's aura`);
   }
   if (auraSubs) console.log(`${label}: ${auraSubs} aura slots keep a substituted aura row`);
-  return substituted;
+  return { substituted, hireling };
 }
 
-test('challenge 18: substituted Jab and Inferno leave the mercenaries; Duriel, Krampus and the superuniques keep their auras', async () => {
-  const substituted = await check(24066, CHALLENGE_18, 'challenge 18');
+test('challenge 18: mercenaries keep Jab and Inferno through copies; Duriel, Krampus and the superuniques keep their auras', async () => {
+  const { substituted, hireling } = await check(24066, CHALLENGE_18, 'challenge 18');
   assert.ok(substituted.has('Jab') && substituted.has('Inferno'), 'seed 24066 still substitutes Jab and Inferno');
+  const act2 = hireling.rows.filter(r => r[0] === 'Desert Mercenary');
+  const s1 = hireling.headers.indexOf('Skill1');
+  assert.ok(act2.length && act2.every(r => r[s1] === 'Mercenary Jab'), 'every Act II mercenary jabs with the copy');
 });
 
 test('Generate seeds, with and without mercenary auras', async () => {
   let jab = 0;
   for (const seed of [1, 7, 42, 1337, 9001, 31337, 555, 2024]) {
     for (const hirelingAura of [true, false]) {
-      const s = await check(seed, { ...OPTS, hirelingAura }, `seed ${seed} aura ${hirelingAura}`);
+      const { substituted: s } = await check(seed, { ...OPTS, hirelingAura }, `seed ${seed} aura ${hirelingAura}`);
       if (s.has('Jab')) jab++;
     }
   }

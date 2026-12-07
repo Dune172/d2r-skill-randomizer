@@ -94,7 +94,8 @@ export function stripSubstitutedMonsterSkills(
 
 /**
  * Remove from hireling.txt every mercenary skill whose skills.txt row was substituted
- * this seed. hireling.txt names skills, and a substituted row keeps the name but holds
+ * this seed. Since v79 generate-mod first points such a slot at a vanilla copy
+ * (merc-skill-copies.ts), so only a skill a challenge rule bans reaches this. hireling.txt names skills, and a substituted row keeps the name but holds
  * another skill's mechanics (Jab carrying Concentration, Inferno carrying Strafe on
  * challenge 18), which the mercenary then performs under its own attack or cast mode
  * and freezes. A mercenary whose only attack skill goes (the Act II Jab) uses its

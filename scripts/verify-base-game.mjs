@@ -78,7 +78,12 @@ function checkMod(mod, label) {
   const skills = mod.table('skills.txt');
   const src = source('skills.txt');
   assert.equal(skills.headers.length, src.headers.length, `${label}: skills.txt columns`);
-  assert.equal(skills.rows.length, src.rows.length, `${label}: skills.txt rows`);
+  // Only mercenary copies of substituted skills (merc-skill-copies.ts) are added, after
+  // every base row, so no skill id moves.
+  const extra = skills.rows.slice(src.rows.length);
+  assert.ok(extra.every(r => r[0].startsWith('Mercenary ') && !r[skills.headers.indexOf('charclass')]),
+    `${label}: skills.txt rows added: ${extra.map(r => r[0]).join(', ')}`);
+  assert.ok(skills.rows.slice(0, src.rows.length).every(r => !r[0].startsWith('Mercenary ')), `${label}: skills.txt rows`);
   const cc = skills.headers.indexOf('charclass');
   // The game numbers skills by row. The Warlock block (rows 373-402) is never shuffled,
   // so it stays exactly as in the base table, in place.

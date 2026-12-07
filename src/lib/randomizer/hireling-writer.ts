@@ -21,9 +21,15 @@ import { SeededRNG } from './seed';
  *
  * Desert Mercenaries already have an aura in Skill2 (Mode=1); we replace it
  * in-place, preserving the existing Level and LvlPerLvl progression values.
- * All other hireling types have the aura replace their LAST filled attack slot,
- * keeping the total slot count identical to vanilla so the aura is always
- * within the hiring panel's visible range.
+ * Every other hireling keeps all its vanilla skills and gets the aura in the
+ * first empty slot after them (vanilla uses at most 3 of the 6). Until v79 the
+ * aura replaced the last attack skill (a Rogue lost Fire Arrow, a fire Iron Wolf
+ * Fire Ball, a Barbarian Frenzy or Stun). Only a row with all six slots filled
+ * would still give up its last attack slot.
+ *
+ * Holy Shield sets a state like an aura but is not one (skills.txt aura=0, and
+ * skills-writer.ts clears its aurastate): a roll that lands on it takes a real
+ * aura from the same pool instead, with no extra RNG draw, so other rolls stay put.
  *
  * Mode=5 (passive/utility) slots are never touched.
  *
@@ -126,8 +132,10 @@ export function writeHirelingRows(
   // Group by placement.row (1–6) — the row in the randomized skill tree.
 
   const byRow = new Map<number, string[]>(); // row → [skill names]
+  const notAura = new Set<string>(); // Holy Shield (and substitutes carrying it)
   for (const p of placements) {
     if (p.skill.charclass === 'pal' && p.skill.aurastate) {
+      if (p.skill.aurastate === 'holyshield') notAura.add(p.skill.skill);
       const row = p.row;
       if (!byRow.has(row)) byRow.set(row, []);
       byRow.get(row)!.push(p.skill.skill);
@@ -256,7 +264,13 @@ export function writeHirelingRows(
         auraPool = buildAuraPool(1, 2);      // Normal Acts 1–2: rows 1–2 (level req 1, 6)
       }
 
-      const auraName = auraPool[rng.randInt(0, auraPool.length - 1)];
+      const roll = rng.randInt(0, auraPool.length - 1);
+      let auraName = auraPool[roll];
+      if (notAura.has(auraName)) {
+        const real = auraPool.filter(n => !notAura.has(n));
+        const fallback = real.length > 0 ? real : poolAll.filter(n => !notAura.has(n));
+        if (fallback.length > 0) auraName = fallback[roll % fallback.length];
+      }
       assignedSkills.add(auraName);
 
       for (let gi = 0; gi < indices.length; gi++) {
@@ -282,9 +296,26 @@ export function writeHirelingRows(
           row[cols.skill] = auraName;
           // Mode, Chance, ChancePerLvl, Level and LvlPerLvl stay as-is
         } else {
-          // Find LAST filled attack slot (Mode ∈ {4,7,14}) in this row.
-          // Replacing the last attack slot keeps total slot count identical to
-          // vanilla, so the aura always lands within the panel's visible range.
+          // The first empty slot after the last filled one: the mercenary keeps every
+          // vanilla skill (the game stops reading skills at the first empty slot, so the
+          // aura must follow them without a gap).
+          let lastFilled = -1;
+          for (let s = 0; s < slotCols.length; s++) {
+            if (slotCols[s].skill !== -1 && row[slotCols[s].skill]) lastFilled = s;
+          }
+          const free = lastFilled + 1 < slotCols.length && slotCols[lastFilled + 1].skill !== -1
+            ? lastFilled + 1 : -1;
+          if (free !== -1 && lastFilled !== -1) {
+            const cols = slotCols[free];
+            row[cols.skill]        = auraName;
+            row[cols.mode]         = '1';
+            row[cols.chance]       = '10';
+            row[cols.chancePerLvl] = '0';
+            row[cols.level]        = String(Math.max(1, Math.floor(hiringLevel / 4)));
+            row[cols.lvlPerLvl]    = isLast ? '0' : '10'; // match vanilla Desert Merc LvlPerLvl=10
+            continue;
+          }
+          // All six slots filled: replace the LAST filled attack slot (Mode ∈ {4,7,14}).
           let lastAttackSlotIdx = -1;
           for (let s = slotCols.length - 1; s >= 0; s--) {
             const cols = slotCols[s];
