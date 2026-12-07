@@ -551,3 +551,37 @@ test('Dead Reckoning raises quality to 950 from challenge 18 (never lowering a r
   const u = ctx.treasureclass.headers.indexOf('Unique');
   assert.ok(ctx.treasureclass.rows.every(r => !(parseInt(r[u], 10) > 0) || Number(r[u]) <= 1024), 'challenge 18 has no value past 1024');
 });
+
+test('Dead Reckoning gives regular monsters 683 from challenge 19 and on Generate picks; Krampusnacht and earlier keep base odds', () => {
+  const dr = load('src/lib/randomizer/mutations/dead-reckoning.ts');
+  assert.equal(dr.deadReckoningBoostsRegular(0), true);
+  assert.equal(dr.deadReckoningBoostsRegular(18), false);
+  assert.equal(dr.deadReckoningBoostsRegular(19), true);
+  const cols = ['Unique', 'Set', 'Rare'];
+  const vanilla = base.treasureclass;
+  const idx = cols.map(c => vanilla.headers.indexOf(c));
+  const regular = dr.regularMonsterTcs(base.monstats, vanilla);
+  // Plain monster classes are in; anything leading to a boss or unique-item row is out.
+  for (const name of ['Act 1 H2H A', 'Act 3 (N) Cast B', 'Act 5 (H) H2H C', 'Act 2 (H) Miss C'])
+    assert.ok(regular.has(name), `${name} is a regular class`);
+  for (const name of ['Duriel', 'Duriel (H)', 'Smith', 'Griswold (N)', 'Act 1 Champ A', 'Andariel'])
+    assert.ok(!regular.has(name), `${name} is not a regular class`);
+  assert.ok(regular.size > 100, `found ${regular.size}`);
+
+  for (const week of [0, 19, 18, 13]) {
+    const ctx = freshCtx();
+    orchestrator.applyMutations([13], { ...ctx, weekNumber: week });
+    const boosted = week === 0 || week >= 19;
+    vanilla.rows.forEach((row, r) => idx.forEach(i => {
+      const v = parseInt(row[i], 10);
+      const got = ctx.treasureclass.rows[r][i];
+      if (regular.has(row[0])) {
+        assert.equal(got, boosted ? '683' : row[i], `week ${week} ${row[0]} ${vanilla.headers[i]}`);
+      } else if (!(v > 0)) {
+        assert.equal(got, row[i], `week ${week} ${row[0]} ${vanilla.headers[i]} stays blank`);
+      } else if (week !== 13) {
+        assert.equal(Number(got), Math.max(v, 950), `week ${week} ${row[0]} ${vanilla.headers[i]}`);
+      }
+    }));
+  }
+});

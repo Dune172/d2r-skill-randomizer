@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.362',
+    date: 'December 2026',
+    tagline: 'Dead Reckoning’s better loot now comes from every monster, not just champions and uniques',
+    notes: [
+      'Dead Reckoning’s quality boost now covers regular monsters. Until now only champions, unique monsters and bosses dropped uniques, set items and rares more often; regular monsters, which you kill the most, kept the base game’s odds and only dropped items more often. They now drop uniques, set items and rares about three times as often as in the base game, like champions. Bosses are unchanged',
+      'It applies when you pick Dead Reckoning on the Generate page and in challenges from January on. Krampusnacht and past challenges keep their loot tables, so every Krampusnacht run plays the same drops',
+    ],
+  },
+  {
     version: 'v0.361',
     date: 'December 2026',
     tagline: 'The Act II mercenary attacks again, and the Act III fire mercenary’s Inferno does damage again',
