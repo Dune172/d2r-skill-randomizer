@@ -117,4 +117,6 @@
 // three, about 3x base-game odds, for Generate picks and challenges from 19 on. Until now
 // it raised only rows that had a value, so regular monsters kept base-game odds.
 // Challenges 1-18 keep theirs.
-export const PIPELINE_VERSION = 81;
+// v82: the v81 regular-monster quality value (683) applies from challenge 18
+// (Krampusnacht) instead of 19. Challenges 1-17 keep theirs.
+export const PIPELINE_VERSION = 82;

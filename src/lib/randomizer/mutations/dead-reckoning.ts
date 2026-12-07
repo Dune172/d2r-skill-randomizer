@@ -28,7 +28,7 @@ export const DEAD_RECKONING_QUALITY_FROM_CHALLENGE = 18;
  * Only a class no chain below reaches a row with a value gets it (see regularMonsterTcs).
  */
 export const DEAD_RECKONING_REGULAR_QUALITY = 683;
-export const DEAD_RECKONING_REGULAR_FROM_CHALLENGE = 19;
+export const DEAD_RECKONING_REGULAR_FROM_CHALLENGE = 18;
 
 /** The quality value for a challenge number (0 = a Generate page pick). */
 export function deadReckoningQuality(weekNumber: number): number {
