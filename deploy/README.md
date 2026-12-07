@@ -68,6 +68,22 @@ Per-file overrides (`COUNTER_FILE`, `LEADERBOARD_FILE`, `TRAFFIC_STATS_FILE`,
 To restore the generation total after a loss:
 `STATE_DIR=/your/state/dir node scripts/set-counter.mjs 5679`
 
+## Fixing a leaderboard entry
+
+`/api/leaderboard/admin` takes the `x-admin-token` header, which must match the
+`ADMIN_TOKEN` environment variable (unset = the route answers 404). Find the
+entry's `id` in `GET /api/leaderboard?week=N&difficulty=normal|hell`.
+
+Replace a run's video link (keeps its time, rank and date):
+
+```
+curl -X PATCH https://d2rrandomizer.com/api/leaderboard/admin \
+  -H "x-admin-token: $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"id":"<entry id>","proofUrl":"https://youtu.be/<video>"}'
+```
+
+Remove a run: the same with `-X DELETE` and `-d '{"id":"<entry id>"}'`.
+
 ## CDN
 
 Use only one CDN. With Cloudflare in front, Hostinger's CDN must be off and Cloudflare
