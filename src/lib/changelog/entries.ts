@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.361',
+    date: 'December 2026',
+    tagline: 'The Act II mercenary attacks again, and the Act III fire mercenary’s Inferno does damage again',
+    notes: [
+      'The Act II mercenary attacks again. Since v0.360 it had its Jab back but stood still instead of using it: the game takes the mercenary’s jab animation from the mercenary’s own monster entry, and that entry still had no Jab. It now names the mercenary’s Jab, so the mercenary jabs as in the original game',
+      'The Act III fire mercenary’s Inferno does its own damage again. Since v0.360 its flames took their damage from whatever skill had replaced Inferno in the player trees. The same goes for any other mercenary spell or arrow the shuffle replaces',
+      'Krampusnacht: download the challenge again to get this. Only mercenaries change: your skills, items and characters are the same, and a mercenary you already have picks it up the next time you load the game',
+    ],
+  },
+  {
     version: 'v0.360',
     date: 'December 2026',
     tagline: 'Mercenaries keep all their original skills, plus an aura',
