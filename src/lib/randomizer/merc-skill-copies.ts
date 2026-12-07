@@ -114,6 +114,20 @@ export function addMercenarySkillCopies(args: {
       if (made) row[sCol] = made.copy;
     }
   }
+  // A copy's formulas (synergies such as Fire Ball's skill('Fire Bolt'.blvl)) read the
+  // mercenary's level in a named skill: where that skill is copied too, the mercenary
+  // holds the copy, so the formula names the copy.
+  const copyRows = new Set([...copies.values()].map(c => c.copy));
+  for (const row of skills.rows) {
+    if (!copyRows.has(row[0])) continue;
+    for (let i = 1; i < row.length; i++) {
+      if (!row[i]?.includes("skill('")) continue;
+      row[i] = row[i].replace(/skill\('([^']+)'\./g, (m, name: string) => {
+        const c = copies.get(name);
+        return c ? `skill('${c.copy}'.` : m;
+      });
+    }
+  }
   return [...copies.values()];
 }
 
@@ -144,4 +158,27 @@ export function pointMercenaryMonstatsAtCopies(
     }
   }
   return renamed;
+}
+
+/**
+ * Points every missiles.txt row whose Skill names a copied skill at the copy. A missile
+ * takes its damage from the skill its Skill column names, at the owner's level in that
+ * skill (race-mode.ts), so the copy's missiles would otherwise read the substituted row
+ * (another skill's damage) at a level the mercenary does not have: Mercenary Inferno's
+ * flames, Mercenary Fire Ball's fireball. The original skill was dropped, so no player
+ * skill fires these missiles any more; the monster skills that share them (MonFireArrow,
+ * Baal's lightning) took their numbers from the vanilla row, which the copy is. Returns
+ * the rows changed.
+ */
+export function pointMissilesAtCopies(missiles: Table, copies: readonly MercSkillCopy[]): number {
+  if (copies.length === 0) return 0;
+  const copyOf = new Map(copies.map(c => [c.skill, c.copy]));
+  const col = missiles.headers.indexOf('Skill');
+  if (col === -1) return 0;
+  let changed = 0;
+  for (const row of missiles.rows) {
+    const copy = copyOf.get(row[col]?.trim() ?? '');
+    if (copy) { row[col] = copy; changed++; }
+  }
+  return changed;
 }

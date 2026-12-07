@@ -34,7 +34,7 @@ import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
-import { addMercenarySkillCopies, pointMercenaryMonstatsAtCopies, type MercSkillCopy } from '@/lib/randomizer/merc-skill-copies';
+import { addMercenarySkillCopies, pointMercenaryMonstatsAtCopies, pointMissilesAtCopies, type MercSkillCopy } from '@/lib/randomizer/merc-skill-copies';
 import type { SkillPlacement } from '@/lib/randomizer/types';
 import { applySuperuniqueAuras, auraMonsterId } from '@/lib/randomizer/monster-auras';
 import { applyTeleportStaffUnique, applyBloodRavenQuestDrop, applyHoradricCube } from '@/lib/randomizer/starting-items';
@@ -1180,6 +1180,13 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     '\uFEFF' + JSON.stringify(obj, null, 4).replace(/\n/g, '\r\n');
   const dataVersionBuild = fs.readFileSync(path.join(DATA_DIR, 'dataversionbuild.txt'), 'utf-8').trim();
   const animAssets = loadPatchedAnimAssets();
+  // Missiles name the skill they take their damage from (missiles.txt Skill): a mercenary
+  // skill copy's missiles follow the copy (merc-skill-copies.ts). Monster shuffle's private
+  // projectiles ride in the same table.
+  const missilesTable = enemies?.manifest.projectiles.length ? enemies.missiles : txt('missiles.txt');
+  const missilesRepointed = pointMissilesAtCopies(missilesTable, mercCopies);
+  const missilesTxt = enemies?.manifest.projectiles.length || missilesRepointed > 0
+    ? serializeTxtFile(missilesTable.headers, missilesTable.rows) : undefined;
   const zipBuffer = buildZip({
     modName,
     seed,
@@ -1220,8 +1227,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     propertiesTxt,
     itemGraphicsJson,
     uniqueGraphicsJson,
-    missilesTxt: enemies?.manifest.projectiles.length
-      ? serializeTxtFile(enemies.missiles.headers, enemies.missiles.rows) : undefined,
+    missilesTxt,
     hireableSprite,
     chatPanelJson: disableChat ? formatUiJson(chatPanelRaw) : undefined,
     chatPanelHdJson: disableChat ? formatUiJson(chatPanelHdRaw) : undefined,

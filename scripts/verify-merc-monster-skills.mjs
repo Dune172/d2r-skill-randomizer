@@ -148,8 +148,33 @@ async function check(seed, opts, label) {
     const cel = desc[col(skilldesc, 'HireableIconCel')];
     if (raw('hireling.txt') && opts.hirelingAura) assert.match(cel, /^\d*[02468]$/, `${label}: ${copy} icon cel`);
     else assert.equal(cel, vDesc[col(vSkilldesc, 'HireableIconCel')], `${label}: ${copy} icon cel`);
+    // Formulas read the mercenary's level in a named skill: one it holds as a copy is
+    // named as the copy; everything else is vanilla.
+    for (const [i, h] of skills.headers.entries()) {
+      if (['skill', '*Id', 'charclass', 'skilldesc', 'reqskill1', 'reqskill2', 'reqskill3'].includes(h)) continue;
+      const want = (v[col(vSkills, h)] ?? '').replace(/skill\('([^']+)'\./g, (m, n) => copies.has(`Mercenary ${n}`) ? `skill('Mercenary ${n}'.` : m);
+      assert.equal(row[i] ?? '', want, `${label}: ${copy} ${h}`);
+    }
   }
   if (copies.size) console.log(`${label}: mercenary copies ${[...copies].join(', ')}`);
+
+  // A missile takes its damage from the skill its Skill column names, at the owner's
+  // level in it: a copied skill's missiles name the copy, and missiles.txt is otherwise
+  // vanilla (plus monster shuffle's d2rr_ projectiles).
+  const vMissiles = vanilla('missiles.txt');
+  const missiles = raw('missiles.txt') ? readTable(raw('missiles.txt')) : vMissiles;
+  const mSkill = col(missiles, 'Skill');
+  for (const [i, vr] of vMissiles.rows.entries()) {
+    const r = missiles.rows[i];
+    assert.equal(r[0], vr[0], `${label}: missiles.txt row ${i}`);
+    for (const [j] of missiles.headers.entries()) {
+      const want = j === mSkill && copies.has(`Mercenary ${vr[j]}`) ? `Mercenary ${vr[j]}` : vr[j] ?? '';
+      assert.equal(r[j] ?? '', want, `${label}: missiles.txt ${vr[0]} ${missiles.headers[j]}`);
+    }
+  }
+  for (const r of missiles.rows.slice(vMissiles.rows.length)) assert.ok(r[0].startsWith('d2rr_'), `${label}: missiles.txt row ${r[0]} added`);
+  if (!raw('missiles.txt')) assert.ok(![...copies].some(c => vMissiles.rows.some(r => r[mSkill] === c.slice('Mercenary '.length))),
+    `${label}: a copy fires missiles but missiles.txt was not shipped`);
 
   // Every Act II mercenary keeps an aura (Mode 1), whatever happens to Jab.
   const auraless = hireling.rows.filter(r => r[col(hireling, 'Act')] === '2' && r[0] === 'Desert Mercenary' &&
@@ -230,11 +255,11 @@ async function check(seed, opts, label) {
     if (boss === 'Lord De Seis') assert.deepEqual(auras, ['Fanaticism', 'Fanaticism', 'Fanaticism'], `${label}: De Seis's aura`);
   }
   if (auraSubs) console.log(`${label}: ${auraSubs} aura slots keep a substituted aura row`);
-  return { substituted, hireling, monstats };
+  return { substituted, hireling, monstats, missiles };
 }
 
 test('challenge 18: mercenaries keep Jab and Inferno through copies; Duriel, Krampus and the superuniques keep their auras', async () => {
-  const { substituted, hireling, monstats } = await check(24066, CHALLENGE_18, 'challenge 18');
+  const { substituted, hireling, monstats, missiles } = await check(24066, CHALLENGE_18, 'challenge 18');
   assert.ok(substituted.has('Jab') && substituted.has('Inferno'), 'seed 24066 still substitutes Jab and Inferno');
   const act2 = hireling.rows.filter(r => r[0] === 'Desert Mercenary');
   const s1 = hireling.headers.indexOf('Skill1');
@@ -242,6 +267,9 @@ test('challenge 18: mercenaries keep Jab and Inferno through copies; Duriel, Kra
   assert.ok(act2.every(r => r[hireling.headers.indexOf('Mode1')] === '14'), 'the Act II mercenary jabs in sequence mode');
   assert.equal(monstats.rows.find(r => r[0] === 'act2hire')[monstats.headers.indexOf('Skill1')], 'Mercenary Jab',
     'act2hire names the copy, so the jab has its sequence (seq_act2guardjab)');
+  assert.ok(hireling.rows.some(r => r[0] === 'Eastern Sorceror' && r[s1] === 'Mercenary Inferno'), 'the Act III fire mercenary casts the Inferno copy');
+  assert.deepEqual(missiles.rows.filter(r => /^infernoflame\d$/.test(r[0])).map(r => r[missiles.headers.indexOf('Skill')]),
+    ['Mercenary Inferno', 'Mercenary Inferno', 'Mercenary Inferno'], 'Inferno\'s flames take their damage from the copy');
 });
 
 test('Generate seeds, with and without mercenary auras', async () => {

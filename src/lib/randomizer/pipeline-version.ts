@@ -107,5 +107,9 @@
 // v80: a mercenary's own monstats.txt row names the copy its hireling slots use (act2hire:
 // Skill1 Mercenary Jab, Sk1mode seq_act2guardjab) instead of losing the slot to the strip of
 // substituted monster skills. The game takes a sequence-mode skill's animation from that slot,
-// so on v79 the Act II mercenary picked its Jab copy and stood still. Mercenaries only.
+// so on v79 the Act II mercenary picked its Jab copy and stood still. missiles.txt rows
+// whose Skill (the skill a missile takes its damage from) names a copied skill name the
+// copy, so Mercenary Inferno's flames no longer read the substituted Inferno row; a
+// copy's formulas name the copies of the other skills the mercenary holds as copies.
+// missiles.txt now ships whenever a copy fires missiles. Mercenaries only.
 export const PIPELINE_VERSION = 80;
