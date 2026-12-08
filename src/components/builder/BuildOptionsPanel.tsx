@@ -9,6 +9,7 @@ import MutationPicker from '../mutations/MutationPicker';
 import { mutationName, mutationOptionConflict } from '@/lib/mutations/custom';
 import { baseGameConflict } from '@/lib/base-game';
 import { ITEM_RANDO_LABELS, ITEM_RANDO_LEVELS, normalizeItemRando } from '@/lib/item-rando';
+import { STAT_POINT_CHOICES, normalizeStatPoints } from '@/lib/qol';
 
 const SELECT_CLASS =
   'appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-1.5 text-sm text-[#e8d5a0] ' +
@@ -65,6 +66,9 @@ export default function BuildOptionsPanel({
     value.playersEnabled && value.playersCount > 1 && `players ${value.playersCount}`,
     value.xpMultiplier > 1 && `${value.xpMultiplier}× XP`,
     value.skillPoints > 1 && `${value.skillPoints} skill points/level`,
+    value.statPoints !== 5 && `${value.statPoints} stat points/level`,
+    value.townSkills && 'skills in town',
+    value.leftClick && 'any skill on left click',
     value.startingItems.teleportStaff && 'teleport staff',
     value.startingItems.horadricCube && 'cube',
     !value.hirelingAura && 'no merc aura',
@@ -174,6 +178,13 @@ export default function BuildOptionsPanel({
                   />
                 </>
               )}
+            </div>
+          </div>
+
+          <SectionDivider label="Quality of life" />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-3">
               <div className="flex items-center gap-2.5">
                 <label htmlFor="b-skillPoints" className="text-sm text-[#c8a870] whitespace-nowrap flex items-center">
                   Skill points
@@ -183,6 +194,31 @@ export default function BuildOptionsPanel({
                   {[1, 2, 3].map(n => <option key={n} value={n}>{n} per level</option>)}
                 </Select>
               </div>
+              <div className="flex items-center gap-2.5">
+                <label htmlFor="b-statPoints" className="text-sm text-[#c8a870] whitespace-nowrap flex items-center">
+                  Stat points
+                  <Tip text="Stat points you get each time you level up (vanilla is 5). More points make the game easier." />
+                </label>
+                <Select id="b-statPoints" value={value.statPoints} onChange={v => set('statPoints', normalizeStatPoints(v))}>
+                  {STAT_POINT_CHOICES.map(n => <option key={n} value={n}>{n} per level</option>)}
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-3">
+              <Checkbox
+                id="b-townSkills"
+                checked={value.townSkills}
+                onChange={v => set('townSkills', v)}
+                label="Skills usable in town"
+                tooltip="Lets you cast every class skill in town: armors, buffs, summons, Teleport and the rest. Monsters never come to town, so it changes no fight."
+              />
+              <Checkbox
+                id="b-leftClick"
+                checked={value.leftClick}
+                onChange={v => set('leftClick', v)}
+                label="Any skill on left click"
+                tooltip="Every skill that isn't an aura or a passive can go on left click, also on its own class. Shuffled skills on another class already can. Auras stay right click only, because putting them on left click breaks the controller aura toggle."
+              />
             </div>
           </div>
 

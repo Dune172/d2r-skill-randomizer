@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.365',
+    date: 'December 2026',
+    tagline: 'Quality of life options: more stat points, skills in town and any skill on left click',
+    notes: [
+      'New Quality of life section on the Generate page and in the Class Builder. Skill points per level moved there',
+      'Stat points: 5 (the normal amount), 7 or 10 per level',
+      'Skills usable in town: cast armors, buffs, summons, Teleport and every other class skill in town',
+      'Any skill on left click: every skill that isn’t an aura or a passive can go on left click, also on its own class. Shuffled skills on another class already could. Auras stay right click only, so the controller aura toggle keeps working',
+      'All three are off by default, so every existing seed and share link makes exactly the same mod. Challenges keep the normal rules',
+    ],
+  },
+  {
     version: 'v0.364',
     date: 'December 2026',
     tagline: 'Choose how many of its own skills each class keeps, and leave whole classes out of the shuffle',
