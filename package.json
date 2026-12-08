@@ -12,6 +12,7 @@
     "test:mutations": "node --test scripts/verify-custom-mutations.mjs",
     "test:options": "node --test scripts/verify-quick-options.mjs",
     "test:builder": "node --test scripts/verify-class-build.mjs",
+    "test:skillmix": "node --test scripts/verify-skill-mix.mjs",
     "test:levels": "node --test scripts/verify-level-balance.mjs",
     "test:download": "node --test scripts/verify-cached-download.mjs",
     "test:base": "node --test scripts/verify-base-game.mjs",

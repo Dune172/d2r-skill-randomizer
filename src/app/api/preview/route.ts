@@ -3,6 +3,7 @@ import { seedFromString } from '@/lib/randomizer/seed';
 
 export const maxDuration = 30;
 import { normalizeShuffleAmount, shuffleShareOf } from '@/lib/shuffle-amount';
+import { normalizeLeftOutClasses, normalizeOwnClassSkills } from '@/lib/skill-mix';
 import { BuildRequestError, buildUsesWarlock, resolveClassBuild } from '@/lib/builder/class-build-server';
 import { baseGameConflict, normalizeBaseGame } from '@/lib/base-game';
 import { hasMutation } from '@/lib/randomizer/mutations';
@@ -57,6 +58,11 @@ export async function POST(request: NextRequest) {
       weekNumber,
       // Same guard as /api/randomize: challenges and builds always shuffle fully.
       shuffleShare: classBuild || weekNumber > 0 ? undefined : shuffleShareOf(normalizeShuffleAmount(body.shuffleAmount)),
+      // Same guards as /api/randomize (placement ignores own-class skills with a partial shuffle).
+      ...(classBuild || weekNumber > 0 ? {} : {
+        ownClassCount: normalizeOwnClassSkills(body.ownClassSkills),
+        leftOutClasses: normalizeLeftOutClasses(body.leftOutClasses, baseGame),
+      }),
     });
 
     return NextResponse.json(preview);

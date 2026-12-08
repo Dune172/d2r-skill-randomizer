@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.364',
+    date: 'December 2026',
+    tagline: 'Choose how many of its own skills each class keeps, and leave whole classes out of the shuffle',
+    notes: [
+      'New Generate page option, Own-class skills: each class keeps at least this many of its own skills (5 to 30), and the rest come from other classes. Unlike Shuffle amount, the kept skills are mixed into new tree pages with the borrowed ones, so 10 gives a class a familiar core and 20 new skills to build around',
+      'New Generate page option, Leave out skills from: pick up to three classes, and none of their skills appear on any class. Their slots get copies of other classes’ skills, spread evenly over every class. Tired of Amazon skills? Leave them out',
+      'Both are off by default, so every existing seed and share link makes exactly the same mod. Challenges and the Class Builder don’t use them yet',
+    ],
+  },
+  {
     version: 'v0.363',
     date: 'December 2026',
     tagline: 'Krampusnacht gets Dead Reckoning’s better loot from every monster',

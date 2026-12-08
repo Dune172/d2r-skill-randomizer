@@ -35,7 +35,7 @@ import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
 import { addMercenarySkillCopies, pointMercenaryMonstatsAtCopies, pointMissilesAtCopies, type MercSkillCopy } from '@/lib/randomizer/merc-skill-copies';
-import type { SkillPlacement } from '@/lib/randomizer/types';
+import type { ClassCode, SkillPlacement } from '@/lib/randomizer/types';
 import { applySuperuniqueAuras, auraMonsterId } from '@/lib/randomizer/monster-auras';
 import { applyTeleportStaffUnique, applyBloodRavenQuestDrop, applyHoradricCube } from '@/lib/randomizer/starting-items';
 import { writeHirelingRows } from '@/lib/randomizer/hireling-writer';
@@ -100,6 +100,10 @@ export interface GenerateModOptions {
   skillPoints?: number;
   /** Shuffle amount 100/50/25 (src/lib/shuffle-amount.ts); absent is a full shuffle. Never with a build. */
   shuffleAmount?: number;
+  /** Own-class skills 0–30 (src/lib/skill-mix.ts); absent or 0 is a normal shuffle. Never with a build or partial shuffle. */
+  ownClassCount?: number;
+  /** Left-out classes (src/lib/skill-mix.ts); absent or empty is none. Never with a build. */
+  leftOutClasses?: readonly ClassCode[];
   /** Seasonal decorations and open class items (src/lib/mod-extras.ts); absent is the default. */
   extras?: ModExtras;
   raceMode: boolean;
@@ -169,6 +173,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     xpDifficulties,
     skillPoints = 1,
     shuffleAmount = 100,
+    ownClassCount = 0,
+    leftOutClasses = [],
     extras = DEFAULT_MOD_EXTRAS,
     raceMode,
     enemyShuffle,
@@ -237,6 +243,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     shuffleShare: shuffleShareOf(shuffleAmount),
     ...(baseGame ? { classes: classDefs } : {}),
     levelBalance: levelBalancedPlacement(weekNumber, ap !== undefined),
+    ownClassCount,
+    leftOutClasses,
   });
   const treeAssignments = placed.treeAssignments;
   const droppedSkillNames = placed.droppedSkillNames;

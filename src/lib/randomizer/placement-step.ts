@@ -33,6 +33,10 @@ export function runPlacement(
     classes?: readonly ClassDef[];
     /** Keep skills near their vanilla level (levelBalancedPlacement). */
     levelBalance?: boolean;
+    /** Own-class skills (src/lib/skill-mix.ts); absent or 0 is a normal shuffle. */
+    ownClassCount?: number;
+    /** Left-out classes (src/lib/skill-mix.ts); absent or empty is none. */
+    leftOutClasses?: readonly ClassCode[];
   },
 ) {
   const partial = input.shuffleShare !== undefined && input.shuffleShare < 1;
@@ -54,6 +58,8 @@ export function runPlacement(
     ...(partial ? { shuffleShare: input.shuffleShare } : {}),
     ...(subset ? { classes } : {}),
     ...(input.levelBalance ? { levelBalance: true } : {}),
+    ...(input.ownClassCount && !partial ? { ownClassCount: input.ownClassCount } : {}),
+    ...(input.leftOutClasses && input.leftOutClasses.length > 0 ? { leftOutClasses: input.leftOutClasses } : {}),
   };
   const skills = subset ? input.skills.filter(s => active.has(s.charclass)) : input.skills;
   const placed = placeSkills(rng, skills, treeAssignments, Object.keys(opts).length > 0 ? opts : undefined);
