@@ -160,6 +160,8 @@ export function writeSkillsRows(
   rows: string[][],
   placements: SkillPlacement[],
   prereqAssignments: Map<string, PrereqAssignment>,
+  /** QoL "any skill on left click" (src/lib/qol.ts): the left-click rule below covers native-class skills too. */
+  opts: { allLeftClick?: boolean } = {},
 ): void {
   // Build lookup: skill name → placement
   const skillToPlacement = new Map<string, SkillPlacement>();
@@ -289,7 +291,7 @@ export function writeSkillsRows(
     // controller, breaking the hotkey toggle — the comment that used to live
     // here documented that incident). rightskill is left untouched; vanilla
     // rightskill=1 already covers almost every castable skill.
-    if (leftskillIdx >= 0 && !isNativeClass) {
+    if (leftskillIdx >= 0 && (!isNativeClass || opts.allLeftClick)) {
       const isAura = !!placement.skill.aurastate || getSkillCategory(placement.skill) === 'aura';
       const isPassive = placement.skill.passive === 1 || !!placement.skill.passiveitype;
       if (!isAura && !isPassive) {

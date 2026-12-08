@@ -10,6 +10,7 @@ import RotwSwitch from './RotwSwitch';
 import { ITEM_RANDO_LABELS, ITEM_RANDO_LEVELS, normalizeItemRando, type ItemRandoLevel } from '@/lib/item-rando';
 import { CLASS_DEFS } from '@/lib/randomizer/config';
 import { MAX_LEFT_OUT } from '@/lib/skill-mix';
+import { STAT_POINT_CHOICES, normalizeStatPoints } from '@/lib/qol';
 
 type Preset = 'custom' | 'season1race' | 'turbo' | 'openacts';
 
@@ -33,6 +34,9 @@ interface FormState {
   leftOutClasses: string[];
   seasonal: boolean;
   anyClassItems: boolean;
+  statPoints: number;
+  townSkills: boolean;
+  leftClick: boolean;
   itemRando: ItemRandoLevel;
   raceMode: boolean;
   enemyShuffle: boolean;
@@ -61,6 +65,9 @@ const SEASON1_PRESET: FormState = {
   leftOutClasses: [],
   seasonal: true,
   anyClassItems: false,
+  statPoints: 5,
+  townSkills: false,
+  leftClick: false,
   itemRando: 0,
   raceMode: true,
   enemyShuffle: true,
@@ -89,6 +96,9 @@ const TURBO_PRESET: FormState = {
   leftOutClasses: [],
   seasonal: true,
   anyClassItems: false,
+  statPoints: 5,
+  townSkills: false,
+  leftClick: false,
   itemRando: 0,
   raceMode: false,
   enemyShuffle: false,
@@ -119,6 +129,9 @@ const OPEN_ACTS_PRESET: FormState = {
   leftOutClasses: [],
   seasonal: true,
   anyClassItems: false,
+  statPoints: 5,
+  townSkills: false,
+  leftClick: false,
   itemRando: 0,
   raceMode: false,
   enemyShuffle: false,
@@ -147,6 +160,9 @@ const DEFAULT_STATE: FormState = {
   leftOutClasses: [],
   seasonal: true,
   anyClassItems: false,
+  statPoints: 5,
+  townSkills: false,
+  leftClick: false,
   itemRando: 0,
   raceMode: true,
   enemyShuffle: false,
@@ -156,8 +172,8 @@ const DEFAULT_STATE: FormState = {
 };
 
 interface RandomizerFormProps {
-  initialOptions?: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints?: number; shuffleAmount?: number; ownClassSkills?: number; leftOutClasses?: string[]; seasonal?: boolean; anyClassItems?: boolean; itemRando?: ItemRandoLevel; baseGame?: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs?: OpenActsSettings; mutations?: number[] };
-  onGenerate: (seed: string, options: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints: number; shuffleAmount: number; ownClassSkills: number; leftOutClasses: string[]; seasonal: boolean; anyClassItems: boolean; itemRando: ItemRandoLevel; baseGame: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs: OpenActsSettings; mutations: number[] }) => void;
+  initialOptions?: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints?: number; shuffleAmount?: number; ownClassSkills?: number; leftOutClasses?: string[]; seasonal?: boolean; anyClassItems?: boolean; statPoints?: number; townSkills?: boolean; leftClick?: boolean; itemRando?: ItemRandoLevel; baseGame?: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs?: OpenActsSettings; mutations?: number[] };
+  onGenerate: (seed: string, options: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints: number; shuffleAmount: number; ownClassSkills: number; leftOutClasses: string[]; seasonal: boolean; anyClassItems: boolean; statPoints: number; townSkills: boolean; leftClick: boolean; itemRando: ItemRandoLevel; baseGame: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs: OpenActsSettings; mutations: number[] }) => void;
   isLoading: boolean;
   seed: string;
   onSeedChange: (s: string) => void;
@@ -321,6 +337,9 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
   const [leftOutClasses, setLeftOutClasses] = useState<string[]>(initialOptions?.leftOutClasses ?? SEASON1_PRESET.leftOutClasses);
   const [seasonal, setSeasonal] = useState(initialOptions?.seasonal ?? SEASON1_PRESET.seasonal);
   const [anyClassItems, setAnyClassItems] = useState(initialOptions?.anyClassItems ?? SEASON1_PRESET.anyClassItems);
+  const [statPoints, setStatPoints] = useState(initialOptions?.statPoints ?? SEASON1_PRESET.statPoints);
+  const [townSkills, setTownSkills] = useState(initialOptions?.townSkills ?? SEASON1_PRESET.townSkills);
+  const [leftClick, setLeftClick] = useState(initialOptions?.leftClick ?? SEASON1_PRESET.leftClick);
   const [itemRando, setItemRando] = useState<ItemRandoLevel>(initialOptions?.itemRando ?? SEASON1_PRESET.itemRando);
   const [raceMode, setRaceMode] = useState(initialOptions?.raceMode ?? SEASON1_PRESET.raceMode);
   // Forgotten Arts is challenge-only; the standard generator never enables it.
@@ -367,6 +386,9 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       setLeftOutClasses(src.leftOutClasses);
       setSeasonal(src.seasonal);
       setAnyClassItems(src.anyClassItems);
+      setStatPoints(src.statPoints);
+      setTownSkills(src.townSkills);
+      setLeftClick(src.leftClick);
       setItemRando(src.itemRando);
       setRaceMode(src.raceMode);
       setEnemyShuffle(src.enemyShuffle);
@@ -423,6 +445,9 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       leftOutClasses: leftOutClasses.filter(c => !(baseGame && c === 'war')),
       seasonal,
       anyClassItems,
+      statPoints,
+      townSkills,
+      leftClick,
       itemRando,
       baseGame,
       raceMode: forgottenArts ? false : raceMode,
@@ -557,28 +582,6 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
               )}
             </div>
             <div className="flex items-center gap-2.5">
-              <label htmlFor="skillPoints" className="text-sm text-[#c8a870] whitespace-nowrap flex items-center">
-                Skill points
-                <Tip text="Skill points you get each time you level up. Quest rewards are unchanged. More points let you use more of your shuffled skills, so the game gets easier." />
-              </label>
-              <div className="relative">
-                <select
-                  id="skillPoints"
-                  value={skillPoints}
-                  onChange={e => { setPreset('custom'); setSkillPoints(Number(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
-                    text-sm text-[#e8d5a0]
-                    focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
-                    transition-colors cursor-pointer"
-                >
-                  <option value={1}>1 per level</option>
-                  <option value={2}>2 per level</option>
-                  <option value={3}>3 per level</option>
-                </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2.5">
               <label htmlFor="shuffleAmount" className="text-sm text-[#c8a870] whitespace-nowrap flex items-center">
                 Shuffle amount
                 <Tip text="How much of each class's skill tree gets shuffled. At 50% or 25%, every class keeps its own tree pages and the rest of its skills stay in their normal spots." />
@@ -629,6 +632,74 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
               </span>
               <ClassPillRow selected={leftOutClasses} onToggle={toggleLeftOut} baseGame={baseGame} />
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Quality of life section */}
+      <div className="space-y-3 pt-1 pb-2">
+        <SectionDivider label="Quality of life" />
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          <div className="flex flex-col justify-start gap-3">
+            <div className="flex items-center gap-2.5">
+              <label htmlFor="skillPoints" className="text-sm text-[#c8a870] whitespace-nowrap flex items-center">
+                Skill points
+                <Tip text="Skill points you get each time you level up. Quest rewards are unchanged. More points let you use more of your shuffled skills, so the game gets easier." />
+              </label>
+              <div className="relative">
+                <select
+                  id="skillPoints"
+                  value={skillPoints}
+                  onChange={e => { setPreset('custom'); setSkillPoints(Number(e.target.value)); }}
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                    text-sm text-[#e8d5a0]
+                    focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
+                    transition-colors cursor-pointer"
+                >
+                  <option value={1}>1 per level</option>
+                  <option value={2}>2 per level</option>
+                  <option value={3}>3 per level</option>
+                </select>
+                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <label htmlFor="statPoints" className="text-sm text-[#c8a870] whitespace-nowrap flex items-center">
+                Stat points
+                <Tip text="Stat points you get each time you level up (vanilla is 5). More points make the game easier." />
+              </label>
+              <div className="relative">
+                <select
+                  id="statPoints"
+                  value={statPoints}
+                  onChange={e => { setPreset('custom'); setStatPoints(normalizeStatPoints(e.target.value)); }}
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                    text-sm text-[#e8d5a0]
+                    focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
+                    transition-colors cursor-pointer"
+                >
+                  {STAT_POINT_CHOICES.map(n => <option key={n} value={n}>{n} per level</option>)}
+                </select>
+                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-col justify-start gap-3">
+            <Checkbox
+              id="townSkills"
+              checked={townSkills}
+              onChange={field(setTownSkills)}
+              label="Skills usable in town"
+              tooltip="Lets you cast every class skill in town: armors, buffs, summons, Teleport and the rest. Monsters never come to town, so it changes no fight."
+            />
+            <Checkbox
+              id="leftClick"
+              checked={leftClick}
+              onChange={field(setLeftClick)}
+              label="Any skill on left click"
+              tooltip="Every skill that isn't an aura or a passive can go on left click, also on its own class. Shuffled skills on another class already can. Auras stay right click only, because putting them on left click breaks the controller aura toggle."
+            />
           </div>
         </div>
       </div>

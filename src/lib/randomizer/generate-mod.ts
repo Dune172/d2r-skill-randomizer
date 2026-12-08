@@ -47,6 +47,7 @@ import {
 import { activeClassDefs } from '@/lib/randomizer/config';
 import { baseGameModName, baseGameSavepath, BASE_GAME_README } from '@/lib/base-game';
 import { applySkillPoints } from '@/lib/skill-points';
+import { DEFAULT_QOL, applyStatPoints, applyTownSkills, type QolOptions } from '@/lib/qol';
 import { shuffleShareOf } from '@/lib/shuffle-amount';
 import { DEFAULT_MOD_EXTRAS, openClassItems, type ModExtras } from '@/lib/mod-extras';
 import { scaleExperienceRows } from '@/lib/randomizer/experience-scaler';
@@ -106,6 +107,8 @@ export interface GenerateModOptions {
   leftOutClasses?: readonly ClassCode[];
   /** Seasonal decorations and open class items (src/lib/mod-extras.ts); absent is the default. */
   extras?: ModExtras;
+  /** Stat points, town skills, left click (src/lib/qol.ts); absent is vanilla. Challenges and AP never set it. */
+  qol?: QolOptions;
   raceMode: boolean;
   enemyShuffle: boolean;
   /**
@@ -176,6 +179,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     ownClassCount = 0,
     leftOutClasses = [],
     extras = DEFAULT_MOD_EXTRAS,
+    qol: qolOpt = DEFAULT_QOL,
     raceMode,
     enemyShuffle,
     baseGame = false,
@@ -423,7 +427,11 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     : new Map();
 
   // Step 8: Write modified txt files
-  writeSkillsRows(skillsTxt.headers, skillsTxt.rows, placements, prereqAssignments);
+  // Archipelago keeps vanilla QoL whatever it is handed.
+  const qol = ap ? DEFAULT_QOL : qolOpt;
+  writeSkillsRows(skillsTxt.headers, skillsTxt.rows, placements, prereqAssignments,
+    qol.leftClick ? { allLeftClick: true } : {});
+  if (qol.townSkills) applyTownSkills(skillsTxt.headers, skillsTxt.rows);
 
   // Race Mode: a merc skill left on a filler class keeps its real mechanics, so make it
   // unlearnable there. Mercs ignore reqlevel and still cast it.
@@ -712,6 +720,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     // Consumes no RNG, so a seed keeps its trees whatever the setting. Before the mutations,
     // so one that rewrites SkillsPerLevel (Forgotten Arts) still has the last word.
     if (!ap) applySkillPoints(charstats.headers, charstats.rows, skillPoints);
+    applyStatPoints(charstats.headers, charstats.rows, qol.statPoints);
 
     // Archipelago: after the StartSkill pick above, which would hand out a free skill.
     if (ap) applyApCharstats(charstats.headers, charstats.rows, ap);

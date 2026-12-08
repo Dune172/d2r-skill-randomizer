@@ -12,6 +12,7 @@ import { DEFAULT_OPEN_ACTS, normalizeOpenActs, openActsFromParams, openActsToPar
 import { encodeMutationParam, normalizeMutationIds, parseMutationParam } from '@/lib/mutations/custom';
 import { normalizeSkillPoints, parseSkillPoints, skillPointsParam } from '@/lib/skill-points';
 import { DEFAULT_MOD_EXTRAS, modExtrasFromParams, modExtrasParams } from '@/lib/mod-extras';
+import { DEFAULT_QOL, normalizeStatPoints, qolFromParams, qolParams } from '@/lib/qol';
 import { baseGameFromParams, baseGameParams } from '@/lib/base-game';
 import { itemRandoParam, normalizeItemRando, parseItemRando, type ItemRandoLevel } from '@/lib/item-rando';
 
@@ -38,6 +39,12 @@ export interface ModOptions {
   seasonal: boolean;
   /** Every class can equip class-only items. */
   anyClassItems: boolean;
+  /** Stat points per level: 5, 7 or 10 (src/lib/qol.ts). */
+  statPoints: number;
+  /** Every class skill usable in town. */
+  townSkills: boolean;
+  /** Every non-aura, non-passive skill can go on left click. */
+  leftClick: boolean;
   /** Built for players without Reign of the Warlock (src/lib/base-game.ts). */
   baseGame: boolean;
   /** Unique, set and runeword properties: 0 vanilla, 1 partly, 2 fully random (src/lib/item-rando.ts). */
@@ -67,6 +74,7 @@ export const DEFAULT_MOD_OPTIONS: ModOptions = {
   xpDifficulties: [1, 2, 3],
   skillPoints: 1,
   ...DEFAULT_MOD_EXTRAS,
+  ...DEFAULT_QOL,
   baseGame: false,
   itemRando: 0,
   enemyShuffle: false,
@@ -112,6 +120,7 @@ export function optionParams(opts: ModOptions): string {
     boosted && `xpDifficulties=${sorted(opts.xpDifficulties)}`,
     skillPointsParam(opts.skillPoints),
     ...modExtrasParams(opts),
+    ...qolParams(opts),
     ...baseGameParams(opts.baseGame),
     itemRandoParam(opts.itemRando),
     opts.enemyShuffle && 'enemyShuffle=1',
@@ -148,6 +157,7 @@ export function parseModOptions(p: URLSearchParams): ModOptions {
     xpDifficulties: list('xpDifficulties', 3, [1, 2, 3]),
     skillPoints: parseSkillPoints(p.get('skillPoints')),
     ...modExtrasFromParams(name => p.get(name)),
+    ...qolFromParams(name => p.get(name)),
     baseGame: baseGameFromParams(name => p.get(name)),
     itemRando: parseItemRando(p.get('items')),
     enemyShuffle: p.get('enemyShuffle') === '1',
@@ -173,6 +183,9 @@ export function buildRandomizeBody(code: string, opts: ModOptions): string {
     skillPoints: normalizeSkillPoints(opts.skillPoints),
     seasonal: opts.seasonal,
     anyClassItems: opts.anyClassItems,
+    statPoints: normalizeStatPoints(opts.statPoints),
+    townSkills: opts.townSkills,
+    leftClick: opts.leftClick,
     baseGame: opts.baseGame,
     itemRando: normalizeItemRando(opts.itemRando),
     enemyShuffle: opts.enemyShuffle,
