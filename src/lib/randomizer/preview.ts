@@ -17,7 +17,7 @@ import { getMutationExcludedSkillsFor, hasMutation } from './mutations';
 import { getMutationIds } from '@/lib/mutations/registry';
 import { getWeekSeed } from '@/lib/challenge/week';
 import type { ResolvedClassBuild } from '@/lib/builder/class-build-server';
-import type { PreviewData, SkillEntry } from './types';
+import type { ClassCode, PreviewData, SkillEntry } from './types';
 
 export type PreviewInput = {
   seed: number;
@@ -30,6 +30,10 @@ export type PreviewInput = {
   shuffleShare?: number;
   /** The challenge number, or 0 (getMutationExcludedSkillsFor). */
   weekNumber?: number;
+  /** Own-class skills (src/lib/skill-mix.ts); absent or 0 is a normal shuffle. */
+  ownClassCount?: number;
+  /** Left-out classes (src/lib/skill-mix.ts). */
+  leftOutClasses?: readonly ClassCode[];
 };
 
 /** Forgotten Arts disables skill trees, so there is no layout to show. */
@@ -55,6 +59,8 @@ export function buildPreview(input: PreviewInput): PreviewData | ForgottenArtsPr
     shuffleShare: input.shuffleShare,
     ...(baseGame ? { classes: classDefs } : {}),
     levelBalance: levelBalancedPlacement(input.weekNumber ?? 0),
+    ownClassCount: input.ownClassCount,
+    leftOutClasses: input.leftOutClasses,
   });
   const placementsByClass = groupByClass(placements);
 

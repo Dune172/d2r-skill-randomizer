@@ -135,6 +135,12 @@ export const HARDCODED_CLASS_SKILLS: Readonly<Record<string, ClassCode>> = {
 //
 // Fury and Shock Wave are NOT here — they're pinned via HARDCODED_CLASS_SKILLS
 // because their cltdofunc handlers are class-gated by the engine.
+/** Pinned form attacks dropped when their form skill leaves the Druid (see placeSkills). */
+const FORM_GATED_PINS: ReadonlyArray<{ skill: string; anchor: string }> = [
+  { skill: 'Fury', anchor: 'Wearwolf' },
+  { skill: 'Shock Wave', anchor: 'Wearbear' },
+];
+
 export const COIN_FLIP_DROP_SKILLS: ReadonlySet<string> = new Set([
   // Werewolf-only attacks
   'Feral Rage', 'Rabies',
@@ -202,6 +208,18 @@ export function placeSkills(
     excludeSkills?: Set<string>; fixed?: FixedClass | readonly FixedClass[]; shuffleShare?: number; classes?: readonly ClassDef[];
     /** Keep skills near their vanilla level (levelBalancedPlacement). Uses no RNG. */
     levelBalance?: boolean;
+    /**
+     * Own-class skills (src/lib/skill-mix.ts): each class keeps at least this many of
+     * its own skills, pinned ones included, sorted into its random pages with the rest.
+     * Ignored with a partial shuffle. Absent or 0 draws exactly the same RNG as before.
+     */
+    ownClassCount?: number;
+    /**
+     * Left-out classes (src/lib/skill-mix.ts): none of their skills is placed; every
+     * slot they free gets a substitute, spread evenly over the classes. Absent or empty
+     * draws exactly the same RNG as before.
+     */
+    leftOutClasses?: readonly ClassCode[];
   },
 ): { placements: SkillPlacement[]; droppedSkillNames: Set<string>; substitutes: SkillSubstitute[] } {
   // Drop categorization: a skill is dropped if (a) the user explicitly excluded it
@@ -249,6 +267,11 @@ export function placeSkills(
     if (!droppedSkillsByClass.has(cls)) droppedSkillsByClass.set(cls, []);
     droppedSkillsByClass.get(cls)!.push(skill);
   };
+  // Left-out classes: their skills skip the coin flips (no RNG) and are homed on the
+  // class with the fewest such drops once slot counts are known.
+  const leftOutSet = new Set<ClassCode>(opts?.leftOutClasses ?? []);
+  const leftOut = leftOutSet.size > 0;
+  const spreadDrops: SkillEntry[] = [];
   const keptSkills: SkillEntry[] = [];
   for (const skill of skills) {
     if (fixed) {
@@ -261,6 +284,11 @@ export function placeSkills(
     }
     if (excludeSkills?.has(skill.skill)) {
       dropOn((HARDCODED_CLASS_SKILLS[skill.skill] ?? skill.charclass) as ClassCode, skill);
+      continue;
+    }
+    if (leftOut && leftOutSet.has(skill.charclass as ClassCode)) {
+      droppedSkillNames.add(skill.skill);
+      spreadDrops.push(skill);
       continue;
     }
     const hardcodedClass = HARDCODED_CLASS_SKILLS[skill.skill];
@@ -311,6 +339,45 @@ export function placeSkills(
     movingPool = shufflePool.filter(s => moving.has(s));
   }
 
+  // Own-class skills (see src/lib/skill-mix.ts): each class keeps a seeded set of its
+  // own movable skills, topping its pinned ones up to ownClassCount. They are dealt to
+  // the class like pinned skills (sorted into its random pages by level), and nothing
+  // later moves them to another class. A co-placement key (Maul, Skeleton Mastery...)
+  // is kept only with one of its peers, or resolveCoplacements would send it away.
+  // Gated so a normal seed draws exactly the same RNG.
+  const ownCount = opts?.ownClassCount ?? 0;
+  const ownMix = ownCount > 0 && !partial;
+  const ownByClass = new Map<ClassCode, SkillEntry[]>();
+  // Skills that must stay on their own class (swaps and level balancing skip them).
+  const stayHome = new Set<string>();
+  if (ownMix) {
+    const kept = new Set<SkillEntry>();
+    for (const def of classDefs) {
+      if (isFixed(def.code) || leftOutSet.has(def.code)) continue;
+      // Fury and Shock Wave may still be dropped below (FORM_GATED_PINS), so they don't count.
+      const surePinned = (pinnedByClass.get(def.code) ?? []).filter(s => !FORM_GATED_PINS.some(g => g.skill === s.skill)).length;
+      const want = Math.max(0, ownCount - surePinned);
+      const mine = rng.shuffle(shufflePool.filter(s => s.charclass === def.code));
+      const chosen: SkillEntry[] = [];
+      const chosenNames = new Set<string>();
+      const take = (s: SkillEntry) => { chosen.push(s); chosenNames.add(s.skill); };
+      const hasPeer = (s: SkillEntry) => COPACEMENT_REQUIRES[s.skill].some(peer => chosenNames.has(peer));
+      const deferred: SkillEntry[] = [];
+      for (const s of mine) {
+        if (chosen.length >= want) break;
+        if (s.skill in COPACEMENT_REQUIRES && !hasPeer(s)) deferred.push(s);
+        else take(s);
+      }
+      for (const s of deferred) {
+        if (chosen.length >= want) break;
+        if (hasPeer(s)) take(s);
+      }
+      chosen.forEach(s => { kept.add(s); stayHome.add(s.skill); });
+      ownByClass.set(def.code, chosen);
+    }
+    movingPool = shufflePool.filter(s => !kept.has(s));
+  }
+
   // Shuffle the remaining skills
   const shuffled = rng.shuffle(movingPool);
   const placements: SkillPlacement[] = [];
@@ -339,6 +406,29 @@ export function placeSkills(
             - (droppedSkillsByClass.get(code)?.length ?? 0) > 0);
       if (open.length === 0) throw new Error(`No class has room for the substitute of ${skill.skill}`);
       const { code } = open[rng.randInt(0, open.length - 1)];
+      if (!droppedSkillsByClass.has(code)) droppedSkillsByClass.set(code, []);
+      droppedSkillsByClass.get(code)!.push(skill);
+    }
+  }
+
+  // Home each left-out skill's substitute on a class with room, always one of those
+  // with the fewest so far, so the copies spread evenly (a left-out class is dealt
+  // borrowed skills like any other, so it takes its share too).
+  if (leftOut) {
+    const spreadCount = new Map<ClassCode, number>();
+    const room = (code: ClassCode, ci: number) => classSlotsCount[ci]
+      - (pinnedByClass.get(code)?.length ?? 0)
+      - (ownByClass.get(code)?.length ?? 0)
+      - (droppedSkillsByClass.get(code)?.length ?? 0);
+    for (const skill of spreadDrops) {
+      const open = classDefs
+        .map((def, ci) => ({ code: def.code, ci }))
+        .filter(({ code, ci }) => !isFixed(code) && room(code, ci) > 0);
+      if (open.length === 0) throw new Error(`No class has room for the substitute of ${skill.skill}`);
+      const fewest = Math.min(...open.map(({ code }) => spreadCount.get(code) ?? 0));
+      const least = open.filter(({ code }) => (spreadCount.get(code) ?? 0) === fewest);
+      const { code } = least[rng.randInt(0, least.length - 1)];
+      spreadCount.set(code, fewest + 1);
       if (!droppedSkillsByClass.has(code)) droppedSkillsByClass.set(code, []);
       droppedSkillsByClass.get(code)!.push(skill);
     }
@@ -404,8 +494,11 @@ export function placeSkills(
       continue;
     }
 
-    // Pinned skills for this class stay here; fill remaining slots from the shuffle pool
-    const pinned = pinnedByClass.get(classCode) || [];
+    // Pinned skills for this class stay here; fill remaining slots from the shuffle pool.
+    // Own-class skills kept at home are dealt here the same way.
+    const pinned = ownMix
+      ? [...(pinnedByClass.get(classCode) || []), ...(ownByClass.get(classCode) || [])]
+      : pinnedByClass.get(classCode) || [];
     const dropCount = (droppedSkillsByClass.get(classCode) || []).length;
     if (pinned.length + dropCount > slotCount) {
       console.error(`Class ${classCode}: ${pinned.length} pinned + ${dropCount} drops exceeds ${slotCount} slots`);
@@ -469,10 +562,6 @@ export function placeSkills(
   // the pinned attack would be a dead skill on Druid — drop it so the slot
   // gets a substitute instead. (This runs before substitute injection so the
   // existing substitute logic picks up the new vacated slots uniformly.)
-  const FORM_GATED_PINS: ReadonlyArray<{ skill: string; anchor: string }> = [
-    { skill: 'Fury', anchor: 'Wearwolf' },
-    { skill: 'Shock Wave', anchor: 'Wearbear' },
-  ];
   for (const { skill: gatedSkill, anchor } of FORM_GATED_PINS) {
     const gatedIdx = placements.findIndex(p => p.skill.skill === gatedSkill);
     if (gatedIdx === -1) continue; // already dropped (HARDCODED coin-flip or excluded)
@@ -550,17 +639,17 @@ export function placeSkills(
   }
 
   const levelBalance = opts?.levelBalance === true;
-  resolveExclusions(placements, isFixed, levelBalance);
-  resolveCoplacements(placements, droppedSkillNames, isFixed, levelBalance);
+  resolveExclusions(placements, isFixed, levelBalance, stayHome);
+  resolveCoplacements(placements, droppedSkillNames, isFixed, levelBalance, stayHome);
   if (levelBalance) {
     const locked = (p: SkillPlacement) => isFixed(p.targetClass) || partialLocked.has(p.skill.skill);
-    balanceLevels(placements, substitutes, p => locked(p) || droppedSkillNames.has(p.skill.skill));
+    balanceLevels(placements, substitutes, p => locked(p) || droppedSkillNames.has(p.skill.skill), stayHome);
     // Again with the substitutes, which were dealt each class's last slots whatever their
     // level (a Teleport copy at level 30): sort them in with the rest of their class. Skills
     // are traded with other classes only where that leaves something out of range, so most
     // classes keep the skills the first pass gave them. Challenge 18 was live when this was
     // added and all of its classes do, so characters already started keep their skills.
-    balanceLevels(placements, substitutes, locked);
+    balanceLevels(placements, substitutes, locked, stayHome);
   }
 
   // reorderSkillsRows (skills-writer.ts) lays skills.txt out in contiguous
@@ -587,7 +676,9 @@ export function placeSkills(
  * placement where X is allowed on the partner's class and the partner's skill
  * is allowed on C. Swaps just the skill entries, leaving slot geometry intact.
  */
-function resolveExclusions(placements: SkillPlacement[], isFixed: (cls: ClassCode) => boolean, levelAware = false): void {
+function resolveExclusions(
+  placements: SkillPlacement[], isFixed: (cls: ClassCode) => boolean, levelAware = false, stayHome: ReadonlySet<string> = new Set(),
+): void {
   for (let i = 0; i < placements.length; i++) {
     const p = placements[i];
     // Hand-built classes are validated before they get here and are never touched.
@@ -612,6 +703,8 @@ function resolveExclusions(placements: SkillPlacement[], isFixed: (cls: ClassCod
 
       // Can't pull a pinned skill off its native class.
       if (partner.skill.skill in HARDCODED_CLASS_SKILLS) continue;
+      // Nor an own-class skill kept at home (src/lib/skill-mix.ts).
+      if (stayHome.has(partner.skill.skill)) continue;
 
       candidates.push(j);
       if (!levelAware) break;
@@ -662,6 +755,7 @@ function resolveCoplacements(
   droppedSkillNames: Set<string>,
   isFixed: (cls: ClassCode) => boolean,
   levelAware = false,
+  stayHome: ReadonlySet<string> = new Set(),
 ): void {
   // Build skill name → placement index for quick lookup
   const bySkill = new Map<string, number>();
@@ -722,6 +816,8 @@ function resolveCoplacements(
       if (peerSet.has(partner.skill.skill)) continue; // don't displace the peer itself
       // Can't pull a pinned skill off its native class.
       if (partner.skill.skill in HARDCODED_CLASS_SKILLS) continue;
+      // Nor an own-class skill kept at home (src/lib/skill-mix.ts).
+      if (stayHome.has(partner.skill.skill)) continue;
       // Can't use another coplacement-key skill as a partner (would undo its swap).
       if (COPACEMENT_KEYS.has(partner.skill.skill)) continue;
       // Can't move a peer anchor (would orphan other constraints that depend on it).
@@ -790,12 +886,14 @@ function balanceLevels(
   placements: SkillPlacement[],
   substitutes: readonly SkillSubstitute[],
   locked: (p: SkillPlacement) => boolean,
+  stayHome: ReadonlySet<string> = new Set(),
 ): void {
   const coplacement = new Set([...Object.keys(COPACEMENT_REQUIRES), ...Object.values(COPACEMENT_REQUIRES).flat()]);
   const shownAsSubstitute = new Set(substitutes.map(s => `${s.targetClass}:${s.sourceSkill.skill}`));
   const substituteNames = new Set(substitutes.map(s => s.droppedSkill.skill));
   const mobile = (skill: SkillEntry) =>
-    !(skill.skill in HARDCODED_CLASS_SKILLS) && !coplacement.has(skill.skill) && !substituteNames.has(skill.skill);
+    !(skill.skill in HARDCODED_CLASS_SKILLS) && !coplacement.has(skill.skill) && !substituteNames.has(skill.skill)
+    && !stayHome.has(skill.skill);
   const canLiveOn = (skill: SkillEntry, cls: ClassCode) =>
     !SKILL_CLASS_EXCLUSIONS[cls]?.has(skill.skill) && !shownAsSubstitute.has(`${cls}:${skill.skill}`);
   const open = placements.map((_, i) => i).filter(i => !locked(placements[i]));

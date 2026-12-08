@@ -10,6 +10,7 @@ import { DEFAULT_OPEN_ACTS, openActsCacheSegment, openActsFromParams, withLaunch
 import { mutationCacheSegment, parseMutationParam } from '@/lib/mutations/custom';
 import { parseSkillPoints, skillPointsCacheSegment } from '@/lib/skill-points';
 import { parseShuffleAmount, shuffleAmountCacheSegment } from '@/lib/shuffle-amount';
+import { leftOutCacheSegment, ownClassSkillsCacheSegment, parseLeftOutClasses, parseOwnClassSkills } from '@/lib/skill-mix';
 import { DEFAULT_MOD_EXTRAS, modExtrasCacheSegment, modExtrasFromParams } from '@/lib/mod-extras';
 import { baseGameCacheSegment, baseGameFromParams, baseGameModName } from '@/lib/base-game';
 import { itemRandoCacheSegment, parseItemRando } from '@/lib/item-rando';
@@ -102,11 +103,16 @@ export async function GET(request: NextRequest) {
     const baseGame = weeklyParam || forgottenArts ? false : baseGameFromParams(name => searchParams.get(name));
     // Same guard as /api/randomize: a challenge plays its own item stats setting.
     const itemRando = weeklyParam ? challengeItemRando(weeklyKey) : forgottenArts ? 0 : parseItemRando(searchParams.get('items'));
+    // Same guards as /api/randomize: Generate page only; own-class skills need a full shuffle.
+    const mixOff = !!classBuild || weeklyParam || forgottenArts;
+    const ownClassSkills = mixOff || shuffleAmount < 100 ? 0 : parseOwnClassSkills(searchParams.get('own'));
+    const leftOutClasses = mixOff ? [] : parseLeftOutClasses(searchParams.get('leaveOut'), baseGame);
     const cacheKey = withBuildSegment(
       makeCacheKey(seed, playersCount, teleportStaffLevel, playersActs, hirelingAura, dropSourceParam, disableChat, horadricCube, enablePrereqs, xpMultiplier, xpActs, xpDifficulties, weeklyKey, teleportStaffSpeed, false, raceMode, enemyShuffle, forgottenArts)
         + openActsCacheSegment(openActs) + mutationCacheSegment(customMutations) + skillPointsCacheSegment(skillPoints)
         + shuffleAmountCacheSegment(shuffleAmount) + modExtrasCacheSegment(extras) + baseGameCacheSegment(baseGame)
-        + itemRandoCacheSegment(itemRando) + startingPresentsCacheSegment(startingPresents),
+        + itemRandoCacheSegment(itemRando) + startingPresentsCacheSegment(startingPresents)
+        + ownClassSkillsCacheSegment(ownClassSkills) + leftOutCacheSegment(leftOutClasses),
       classBuild?.code,
     );
     const zipBuffer = getCached(cacheKey);

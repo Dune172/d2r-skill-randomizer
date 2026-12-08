@@ -8,6 +8,8 @@ import { mutationOptionConflict } from '@/lib/mutations/custom';
 import { baseGameConflict } from '@/lib/base-game';
 import RotwSwitch from './RotwSwitch';
 import { ITEM_RANDO_LABELS, ITEM_RANDO_LEVELS, normalizeItemRando, type ItemRandoLevel } from '@/lib/item-rando';
+import { CLASS_DEFS } from '@/lib/randomizer/config';
+import { MAX_LEFT_OUT } from '@/lib/skill-mix';
 
 type Preset = 'custom' | 'season1race' | 'turbo' | 'openacts';
 
@@ -27,6 +29,8 @@ interface FormState {
   xpDifficulties: number[];
   skillPoints: number;
   shuffleAmount: number;
+  ownClassSkills: number;
+  leftOutClasses: string[];
   seasonal: boolean;
   anyClassItems: boolean;
   itemRando: ItemRandoLevel;
@@ -53,6 +57,8 @@ const SEASON1_PRESET: FormState = {
   xpDifficulties: [1],
   skillPoints: 1,
   shuffleAmount: 100,
+  ownClassSkills: 0,
+  leftOutClasses: [],
   seasonal: true,
   anyClassItems: false,
   itemRando: 0,
@@ -79,6 +85,8 @@ const TURBO_PRESET: FormState = {
   xpDifficulties: [1, 2, 3],
   skillPoints: 1,
   shuffleAmount: 100,
+  ownClassSkills: 0,
+  leftOutClasses: [],
   seasonal: true,
   anyClassItems: false,
   itemRando: 0,
@@ -107,6 +115,8 @@ const OPEN_ACTS_PRESET: FormState = {
   xpDifficulties: [1],
   skillPoints: 1,
   shuffleAmount: 100,
+  ownClassSkills: 0,
+  leftOutClasses: [],
   seasonal: true,
   anyClassItems: false,
   itemRando: 0,
@@ -133,6 +143,8 @@ const DEFAULT_STATE: FormState = {
   xpDifficulties: [1],
   skillPoints: 1,
   shuffleAmount: 100,
+  ownClassSkills: 0,
+  leftOutClasses: [],
   seasonal: true,
   anyClassItems: false,
   itemRando: 0,
@@ -144,8 +156,8 @@ const DEFAULT_STATE: FormState = {
 };
 
 interface RandomizerFormProps {
-  initialOptions?: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints?: number; shuffleAmount?: number; seasonal?: boolean; anyClassItems?: boolean; itemRando?: ItemRandoLevel; baseGame?: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs?: OpenActsSettings; mutations?: number[] };
-  onGenerate: (seed: string, options: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints: number; shuffleAmount: number; seasonal: boolean; anyClassItems: boolean; itemRando: ItemRandoLevel; baseGame: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs: OpenActsSettings; mutations: number[] }) => void;
+  initialOptions?: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints?: number; shuffleAmount?: number; ownClassSkills?: number; leftOutClasses?: string[]; seasonal?: boolean; anyClassItems?: boolean; itemRando?: ItemRandoLevel; baseGame?: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs?: OpenActsSettings; mutations?: number[] };
+  onGenerate: (seed: string, options: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints: number; shuffleAmount: number; ownClassSkills: number; leftOutClasses: string[]; seasonal: boolean; anyClassItems: boolean; itemRando: ItemRandoLevel; baseGame: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs: OpenActsSettings; mutations: number[] }) => void;
   isLoading: boolean;
   seed: string;
   onSeedChange: (s: string) => void;
@@ -248,6 +260,36 @@ function ActPillRow({
   );
 }
 
+/** Toggle pills for "Leave out skills from": at most MAX_LEFT_OUT classes. */
+function ClassPillRow({ selected, onToggle, baseGame }: { selected: string[]; onToggle: (code: string) => void; baseGame: boolean }) {
+  const full = selected.length >= MAX_LEFT_OUT;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {CLASS_DEFS.filter(def => !(baseGame && def.code === 'war')).map(def => {
+        const active = selected.includes(def.code);
+        const disabled = !active && full;
+        return (
+          <button
+            key={def.code}
+            type="button"
+            aria-pressed={active}
+            disabled={disabled}
+            title={disabled ? `Leave out at most ${MAX_LEFT_OUT} classes` : undefined}
+            onClick={() => onToggle(def.code)}
+            className={
+              active
+                ? 'px-2 py-0.5 rounded text-xs font-cinzel tracking-wide border border-[#8b2820] bg-[#3a0808] text-[#f0c040] transition-all duration-150 select-none line-through'
+                : `px-2 py-0.5 rounded text-xs font-cinzel tracking-wide border border-[#3a1510] bg-[#090203] text-[#7a5030] transition-all duration-150 select-none ${disabled ? 'opacity-40 cursor-not-allowed' : 'hover:border-[#5c2218] hover:text-[#c8a870]'}`
+            }
+          >
+            {def.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function SectionDivider({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3">
@@ -275,6 +317,8 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
   const [xpDifficulties, setXpDifficulties] = useState<number[]>(initialOptions?.xpDifficulties ?? SEASON1_PRESET.xpDifficulties);
   const [skillPoints, setSkillPoints] = useState(initialOptions?.skillPoints ?? SEASON1_PRESET.skillPoints);
   const [shuffleAmount, setShuffleAmount] = useState(initialOptions?.shuffleAmount ?? SEASON1_PRESET.shuffleAmount);
+  const [ownClassSkills, setOwnClassSkills] = useState(initialOptions?.ownClassSkills ?? SEASON1_PRESET.ownClassSkills);
+  const [leftOutClasses, setLeftOutClasses] = useState<string[]>(initialOptions?.leftOutClasses ?? SEASON1_PRESET.leftOutClasses);
   const [seasonal, setSeasonal] = useState(initialOptions?.seasonal ?? SEASON1_PRESET.seasonal);
   const [anyClassItems, setAnyClassItems] = useState(initialOptions?.anyClassItems ?? SEASON1_PRESET.anyClassItems);
   const [itemRando, setItemRando] = useState<ItemRandoLevel>(initialOptions?.itemRando ?? SEASON1_PRESET.itemRando);
@@ -319,6 +363,8 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       setXpDifficulties(src.xpDifficulties);
       setSkillPoints(src.skillPoints);
       setShuffleAmount(src.shuffleAmount);
+      setOwnClassSkills(src.ownClassSkills);
+      setLeftOutClasses(src.leftOutClasses);
       setSeasonal(src.seasonal);
       setAnyClassItems(src.anyClassItems);
       setItemRando(src.itemRando);
@@ -337,6 +383,12 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
   const toggleAct = (act: number) => {
     setPreset('custom');
     setPlayersActs(prev => prev.includes(act) ? prev.filter(a => a !== act) : [...prev, act]);
+  };
+
+  const toggleLeftOut = (code: string) => {
+    setPreset('custom');
+    setLeftOutClasses(prev => prev.includes(code) ? prev.filter(c => c !== code)
+      : prev.length >= MAX_LEFT_OUT ? prev : [...prev, code]);
   };
 
   const toggleXpAct = (act: number) => {
@@ -366,6 +418,9 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       xpDifficulties,
       skillPoints,
       shuffleAmount,
+      // A partial shuffle keeps whole trees in place, so own-class skills don't apply.
+      ownClassSkills: shuffleAmount < 100 ? 0 : ownClassSkills,
+      leftOutClasses: leftOutClasses.filter(c => !(baseGame && c === 'war')),
       seasonal,
       anyClassItems,
       itemRando,
@@ -544,6 +599,35 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                 </select>
                 <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
               </div>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <label htmlFor="ownClassSkills" className="text-sm text-[#c8a870] whitespace-nowrap flex items-center">
+                Own-class skills
+                <Tip text="How many of its own skills each class keeps. The rest come from other classes, and all of them are mixed into new tree pages. 10 gives a class a familiar core with 20 borrowed skills. Only with a 100% shuffle." />
+              </label>
+              <div className="relative">
+                <select
+                  id="ownClassSkills"
+                  value={shuffleAmount < 100 ? 0 : ownClassSkills}
+                  disabled={shuffleAmount < 100}
+                  onChange={e => { setPreset('custom'); setOwnClassSkills(Number(e.target.value)); }}
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                    text-sm text-[#e8d5a0] disabled:opacity-50 disabled:cursor-not-allowed
+                    focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
+                    transition-colors cursor-pointer"
+                >
+                  <option value={0}>Any (full shuffle)</option>
+                  {[5, 10, 15, 20, 25, 30].map(n => <option key={n} value={n}>{n} of 30</option>)}
+                </select>
+                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <span className="text-sm text-[#c8a870] whitespace-nowrap flex items-center">
+                Leave out skills from
+                <Tip text={`None of these classes' skills appear on any class. Their slots get copies of other classes' skills, spread over every class. Up to ${MAX_LEFT_OUT}.`} />
+              </span>
+              <ClassPillRow selected={leftOutClasses} onToggle={toggleLeftOut} baseGame={baseGame} />
             </div>
           </div>
         </div>

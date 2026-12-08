@@ -16,6 +16,7 @@ import { getMutationIds } from '@/lib/mutations/registry';
 import { normalizeMutationIds, validateMutations, mutationCacheSegment, mutationFeatureKeys } from '@/lib/mutations/custom';
 import { normalizeSkillPoints, skillPointsCacheSegment } from '@/lib/skill-points';
 import { normalizeShuffleAmount, shuffleAmountCacheSegment } from '@/lib/shuffle-amount';
+import { leftOutCacheSegment, normalizeLeftOutClasses, normalizeOwnClassSkills, ownClassSkillsCacheSegment, skillMixFeatureKeys } from '@/lib/skill-mix';
 import { normalizeItemRando, itemRandoCacheSegment, itemRandoFeatureKeys } from '@/lib/item-rando';
 import { DEFAULT_MOD_EXTRAS, modExtrasCacheSegment, modExtrasFeatureKeys, normalizeModExtras } from '@/lib/mod-extras';
 import { DEFAULT_OPEN_ACTS, normalizeOpenActs, openActsCacheSegment, openActsFeatureKeys, withLaunchedPool } from '@/lib/randomizer/open-acts/options';
@@ -142,12 +143,18 @@ export async function POST(request: NextRequest) {
     });
     if (baseGameError) return NextResponse.json({ error: baseGameError }, { status: 400 });
     const mutationIds: readonly number[] = weeklyEnabled ? getMutationIds(weekNumber) : customMutations;
+    // Skill mix (src/lib/skill-mix.ts): Generate page only, like the shuffle amount. Own-class
+    // skills need a full shuffle. Mirrored in /api/download and /api/preview.
+    const mixOff = !!classBuild || weeklyEnabled || forgottenArts;
+    const ownClassSkills = mixOff || shuffleAmount < 100 ? 0 : normalizeOwnClassSkills(body.ownClassSkills);
+    const leftOutClasses = mixOff ? [] : normalizeLeftOutClasses(body.leftOutClasses, baseGame);
     const featureKeys = [
       ...openActsFeatureKeys(openActs, { raceMode, classBuild: !!classBuild }),
       ...mutationFeatureKeys(customMutations),
       ...(skillPoints > 1 ? [`skill-points:${skillPoints}`] : []),
       ...(shuffleAmount < 100 ? [`shuffle:${shuffleAmount}`] : []),
       ...modExtrasFeatureKeys(extras),
+      ...skillMixFeatureKeys(ownClassSkills, leftOutClasses),
       ...baseGameFeatureKeys(baseGame),
       ...(weeklyEnabled ? [] : itemRandoFeatureKeys(itemRando)), // counts players' picks
     ];
@@ -167,7 +174,8 @@ export async function POST(request: NextRequest) {
       makeCacheKey(seed, effectivePlayers, teleportStaffLevel, effectiveActs, hirelingAura, teleportStaffDropSource, disableChat, startingHoradricCube, enablePrereqs, xpMultiplier, effectiveXpActs, effectiveXpDifficulties, weekNumber, startingTeleportStaff && teleportStaffSpeed, false, raceMode, enemyShuffle, forgottenArts)
         + openActsCacheSegment(openActs) + mutationCacheSegment(customMutations) + skillPointsCacheSegment(skillPoints)
         + shuffleAmountCacheSegment(shuffleAmount) + modExtrasCacheSegment(extras) + baseGameCacheSegment(baseGame)
-        + itemRandoCacheSegment(itemRando) + startingPresentsCacheSegment(startingPresents),
+        + itemRandoCacheSegment(itemRando) + startingPresentsCacheSegment(startingPresents)
+        + ownClassSkillsCacheSegment(ownClassSkills) + leftOutCacheSegment(leftOutClasses),
       classBuild?.code,
     );
     const ready = { seed, status: 'ready', ...(classBuild ? { build: classBuild.code, modName: baseGameModName(classBuild.modName, baseGame) } : {}) };
@@ -236,6 +244,8 @@ export async function POST(request: NextRequest) {
       xpDifficulties,
       skillPoints,
       shuffleAmount,
+      ownClassCount: ownClassSkills,
+      leftOutClasses,
       extras,
       raceMode,
       enemyShuffle,

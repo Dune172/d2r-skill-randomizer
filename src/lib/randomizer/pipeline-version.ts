@@ -119,4 +119,8 @@
 // Challenges 1-18 keep theirs.
 // v82: the v81 regular-monster quality value (683) applies from challenge 18
 // (Krampusnacht) instead of 19. Challenges 1-17 keep theirs.
-export const PIPELINE_VERSION = 82;
+// v83: Generate page options "Own-class skills" (each class keeps at least N of its own
+// skills, mixed into random pages) and "Leave out skills from" (up to three classes'
+// skills placed nowhere, their slots filled with copies spread over every class).
+// Both off by default; default mods are byte-identical to v82.
+export const PIPELINE_VERSION = 83;

@@ -16,6 +16,7 @@ const REAL = new Set([
   '@/lib/mutations/custom', '@/lib/mutations/registry', '@/lib/skill-points',
   '@/lib/shuffle-amount', '@/lib/mod-extras', '@/lib/base-game', '@/lib/item-rando',
   '@/lib/randomizer/open-acts/options', '@/lib/challenge/early-presents', '@/lib/challenge/week',
+  '@/lib/skill-mix', '@/lib/randomizer/config',
 ]);
 function load(file, dependencies = {}) {
   const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -223,6 +224,66 @@ test('generation and download agree on the item randomization key', async () => 
     assert.equal((await download.GET(new Request(`http://localhost/api/download?seed=42${query ? `&${query}` : ''}`))).status, 200);
     assert.equal(generatedKey, downloadKey, `level ${level}`);
   }
+});
+
+test('generation and download agree on the skill mix key, and challenges ignore it', async () => {
+  const mix = load('src/lib/skill-mix.ts');
+  const cases = [
+    {}, { ownClassSkills: 10 }, { ownClassSkills: 99 }, { leftOutClasses: ['sor', 'ama'] },
+    { ownClassSkills: 10, leftOutClasses: ['war'] }, { ownClassSkills: 10, shuffleAmount: 50 },
+  ];
+  const keys = new Set();
+  for (const body of cases) {
+    let generatedKey, downloadKey;
+    const route = load('src/app/api/randomize/route.ts', {
+      '@/lib/randomizer/open-acts/options': openActsOptions,
+      '@/lib/challenge/week': { getCurrentWeekNumber: () => 20 },
+      '@/lib/challenge/rules': challengeRules,
+      '@/lib/zip-cache': {
+        makeCacheKey: (...args) => JSON.stringify(args),
+        withBuildSegment: key => key,
+        hasCached: key => { generatedKey = key; return true; },
+      },
+      '@/lib/randomizer/mutations': { isMutationActiveForWeek: () => false },
+      '@/lib/feature-stats': { recordFeatures() {} },
+    });
+    const response = await route.POST(new Request('http://localhost/api/randomize', {
+      method: 'POST', body: JSON.stringify({ seed: 42, ...body }),
+    }));
+    assert.equal(response.status, 200, JSON.stringify(body));
+    const query = [
+      body.shuffleAmount ? `shuffle=${body.shuffleAmount}` : '',
+      mix.ownClassSkillsParam(mix.normalizeOwnClassSkills(body.ownClassSkills)),
+      mix.leftOutParam(mix.normalizeLeftOutClasses(body.leftOutClasses)),
+    ].filter(Boolean).map(p => `&${p}`).join('');
+    const download = downloadRoute(key => { downloadKey = key; return Buffer.from('cached'); });
+    assert.equal((await download.GET(new Request(`http://localhost/api/download?seed=42${query}`))).status, 200);
+    assert.equal(generatedKey, downloadKey, JSON.stringify(body));
+    keys.add(generatedKey);
+  }
+  assert.ok(!keys.has(undefined));
+  // Distinct keys for distinct mods; a partial shuffle drops own-class skills.
+  assert.equal(keys.size, 6);
+
+  // A challenge ignores the mix whatever is sent.
+  let challengeKey;
+  const route = load('src/app/api/randomize/route.ts', {
+    '@/lib/randomizer/open-acts/options': openActsOptions,
+    '@/lib/challenge/week': { getCurrentWeekNumber: () => 20 },
+    '@/lib/challenge/rules': challengeRules,
+    '@/lib/zip-cache': {
+      makeCacheKey: (...args) => JSON.stringify(args),
+      withBuildSegment: key => key,
+      hasCached: key => { challengeKey = key; return true; },
+    },
+    '@/lib/randomizer/mutations': { isMutationActiveForWeek: () => false },
+    '@/lib/feature-stats': { recordFeatures() {} },
+  });
+  await route.POST(new Request('http://localhost/api/randomize', {
+    method: 'POST',
+    body: JSON.stringify({ seed: 42, ownClassSkills: 10, leftOutClasses: ['dru'], weeklyChallenge: { enabled: true } }),
+  }));
+  assert.ok(challengeKey && !/:own|:out-/.test(challengeKey), challengeKey);
 });
 
 test('challenge 15 starts September 21; rollout follows absolute challenge number across rotations', () => {
