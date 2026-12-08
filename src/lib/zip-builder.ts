@@ -53,6 +53,7 @@ export interface ZipContents {
   levelsTxt?: string;               // levels.txt modified by weekly mutations (monster density / special pack counts)
   monumodTxt?: string;              // monumod.txt — Aura Enchanted off; Cold Snap's Cold Enchanted weights
   monpropTxt?: string;              // monprop.txt — superunique auras; Cold Snap, Krampus
+  monpetTxt?: string;               // monpet.txt — Bind Demon rows for the shuffle's and the aura copies
   monsterStringsJson?: string;      // monsters string table with Krampus's name
   mutationAssets?: Map<string, Buffer>; // mutation HD files (Krampus unit), paths under data/
   gambleTxt?: string;               // gamble.txt — comprehensive gamble pool (House Always Wins only)
@@ -179,6 +180,9 @@ export function buildZip(contents: ZipContents): Buffer {
   }
   if (contents.monpropTxt) {
     zip.addFile(`${d}/data/${xl}/monprop.txt`, str(contents.monpropTxt));
+  }
+  if (contents.monpetTxt) {
+    zip.addFile(`${d}/data/${xl}/monpet.txt`, str(contents.monpetTxt));
   }
   if (contents.monsterStringsJson) {
     zip.addFile(`${d}/data/local/lng/strings/monsters.json`, str(contents.monsterStringsJson));
