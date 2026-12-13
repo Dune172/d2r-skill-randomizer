@@ -32,6 +32,9 @@ func (a *app) applySlotData(slotData map[string]any) (deathLink bool) {
 		a.goalType, a.goalPercent = kind, percent
 		a.mu.Unlock()
 		logf("goal: %s", goalText(kind, int(v), act, percent))
+		if kind != goalCheckPercentage {
+			logf("  The kill is read from your save file, so it counts once the game has saved (Save and Exit saves).")
+		}
 	}
 	// Optional check groups. Defaulting to ON matches the apworld defaults; a
 	// room that disabled them says so explicitly.

@@ -115,12 +115,19 @@ func (a *app) useManifest(man *manifest.Manifest) error {
 	if err != nil {
 		return err
 	}
+	names := map[int]string{}
+	if slots, err := man.Slots(); err == nil {
+		for _, sl := range slots {
+			names[sl.SkillID] = sl.SkillName
+		}
+	}
 
 	a.mu.Lock()
 	a.man = man
 	a.class = man.CharacterClass
 	a.saveDir = saveDir
 	a.classSkillIDs = classIDs
+	a.classSkillNames = names
 	a.mu.Unlock()
 
 	logf("manifest: seed %d, class %s, savepath %s",

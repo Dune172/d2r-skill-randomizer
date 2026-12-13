@@ -94,6 +94,8 @@ type app struct {
 	// innate skills and anything granted by charstats sit in the list at level 1 and
 	// were never paid for, so counting them would swallow points the player is owed.
 	classSkillIDs map[int]bool
+	// Their names, for messages the player has to act on.
+	classSkillNames map[int]string
 
 	gc       *game.Client
 	attached bool

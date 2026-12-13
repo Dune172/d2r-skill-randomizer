@@ -3,7 +3,10 @@
 package main
 
 import (
+	"encoding/hex"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Dune172/d2r-skill-randomizer/tools/ap-client/internal/game"
@@ -33,6 +36,25 @@ func (a *app) recomputeDesired() {
 	}
 }
 
+// ambiguousSkillMessage says which skill stopped the point count and what to do about
+// it, and logs the skill's raw nodes once, so a report shows what tells them apart.
+func (a *app) ambiguousSkillMessage(amb *game.AmbiguousSkillError) string {
+	a.mu.Lock()
+	name := a.classSkillNames[int(amb.ID)]
+	a.mu.Unlock()
+	if name == "" {
+		name = fmt.Sprintf("skill %d", amb.ID)
+	}
+	var dump strings.Builder
+	fmt.Fprintf(&dump, "skill node diagnostics for %s (id %d):", name, amb.ID)
+	for i, n := range amb.Nodes {
+		fmt.Fprintf(&dump, "\n  node %d: level %d, charges %d, raw %s", i, n.Level, n.Charges, hex.EncodeToString(n.Raw))
+	}
+	a.note(fmt.Sprintf("skilldump:%d", amb.ID), dump.String())
+	return fmt.Sprintf("skill points paused: %s shows up twice in your skill list, probably from an item that gives +skills to it. "+
+		"Take that item off for a moment so the count can settle, or send the log to the developer.", name)
+}
+
 // applySkillPoints holds unspent skill points at (sent by Archipelago) − (already spent).
 //
 // Expressed as a target rather than an increment on purpose. Points are recomputed from
@@ -55,6 +77,11 @@ func (a *app) applySkillPoints(player uintptr) {
 	spent, err := a.view().SpentSkillPoints(player, classIDs)
 	if err != nil {
 		a.pointSampleOK = false
+		var amb *game.AmbiguousSkillError
+		if errors.As(err, &amb) {
+			a.warnAttach(a.ambiguousSkillMessage(amb))
+			return
+		}
 		a.warnAttach("point accounting paused: " + err.Error())
 		return
 	}
