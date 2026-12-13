@@ -144,6 +144,31 @@ func TestGoalIsTheQuestThatRecordsTheBossOnTheGoalDifficulty(t *testing.T) {
 	}
 }
 
+func TestBaalKillThatIsNotTheGoalIsExplained(t *testing.T) {
+	baal := func(ds ...int) *save.State {
+		st := &save.State{}
+		for _, d := range ds {
+			st.CompletedQuests = append(st.CompletedQuests, save.Quest{Difficulty: d, Act: 4, Index: 5})
+		}
+		return st
+	}
+	// Nightmare Baal on a Hell-goal room says so.
+	if got := goalNotYet(baal(0, 1), goalBoss, 2, 4); !strings.Contains(got, "Baal is dead on Nightmare") || !strings.Contains(got, "kill Baal on Hell") {
+		t.Fatalf("hell goal: %q", got)
+	}
+	// All bosses: Baal down on the goal difficulty names the bosses still alive.
+	st := baal(1)
+	st.CompletedQuests = append(st.CompletedQuests, save.Quest{Difficulty: 1, Act: 0, Index: 5})
+	got := goalNotYet(st, goalAllBosses, 1, 4)
+	if !strings.Contains(got, "Duriel, Mephisto, Diablo") || strings.Contains(got, "Andariel") {
+		t.Fatalf("all bosses: %q", got)
+	}
+	// Nothing to explain: no Baal kill, or a goal that is not about bosses.
+	if goalNotYet(&save.State{}, goalBoss, 1, 4) != "" || goalNotYet(baal(0), goalCheckPercentage, 1, 4) != "" {
+		t.Fatal("explained a goal that needed no explaining")
+	}
+}
+
 func TestChecksTheRoomDoesNotHaveAreNeverRecorded(t *testing.T) {
 	session, err := apc.NewSession(t.TempDir(), "room", "slot")
 	if err != nil {

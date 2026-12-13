@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Dune172/d2r-skill-randomizer/tools/ap-client/internal/game"
 	"github.com/hectorgimenez/d2go/pkg/data/stat"
 )
 
@@ -115,6 +116,20 @@ func TestSkillPointsNeedTheClassSkillsAndAReadableList(t *testing.T) {
 	pollPoints(a)
 	if char.writes != 0 || a.pointSampleOK {
 		t.Fatalf("an unreadable skill list must pause and reset the sample (writes %d)", char.writes)
+	}
+}
+
+// A skill the client cannot count is named, so the player knows which item to take off.
+func TestAmbiguousSkillPauseNamesTheSkill(t *testing.T) {
+	a, char := pointsApp(t, 5, 0)
+	a.classSkillNames = map[int]string{6: "Ice Blast"}
+	char.skillsErr = &game.AmbiguousSkillError{ID: 6, Nodes: []game.SkillNode{{ID: 6, Level: 3}, {ID: 6, Level: 1}}}
+	pollPoints(a)
+	if char.writes != 0 || a.pointSampleOK || !strings.Contains(a.lastAttachWarn, "Ice Blast") {
+		t.Fatalf("writes %d, warn %q", char.writes, a.lastAttachWarn)
+	}
+	if !strings.Contains(a.notes["skilldump:6"], "node 1: level 1") {
+		t.Fatalf("diagnostics not logged: %q", a.notes["skilldump:6"])
 	}
 }
 

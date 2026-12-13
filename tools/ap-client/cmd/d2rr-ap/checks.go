@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Dune172/d2r-skill-randomizer/tools/ap-client/internal/game"
 	"github.com/Dune172/d2r-skill-randomizer/tools/ap-client/internal/ids"
@@ -388,7 +389,35 @@ func (a *app) maybeReportGoal(ctx context.Context, st *save.State) {
 	}
 	if goalReached(st, kind, goal, act) {
 		a.reportGoal(ctx, goalText(kind, goal, act, 0))
+		return
 	}
+	a.note("goalhint", goalNotYet(st, kind, goal, act))
+}
+
+// goalNotYet explains a Baal kill that did not finish the slot: the goal is on a later
+// difficulty, or other bosses are still alive. Empty when there is nothing to explain.
+func goalNotYet(st *save.State, kind, goal, act int) string {
+	baal := len(ids.GoalQuestIndex) - 1
+	if kind == goalCheckPercentage || kind == goalCowKing {
+		return ""
+	}
+	for d := goal - 1; d >= 0; d-- {
+		if bossDead(st, d, baal) {
+			return fmt.Sprintf("Baal is dead on %s, but this room's goal is to %s, so the slot is not finished yet.",
+				difficultyName(d), goalText(kind, goal, act, 0))
+		}
+	}
+	if kind == goalAllBosses && bossDead(st, goal, baal) {
+		var alive []string
+		for boss := range ids.GoalQuestIndex {
+			if !bossDead(st, goal, boss) {
+				alive = append(alive, goalBossNames[boss])
+			}
+		}
+		return fmt.Sprintf("Baal is dead on %s; the goal also needs %s dead on %s.",
+			difficultyName(goal), strings.Join(alive, ", "), difficultyName(goal))
+	}
+	return ""
 }
 
 // maybeReportCheckGoal is the Check Percentage goal: the room's own count of this slot's
@@ -421,6 +450,9 @@ func (a *app) reportGoal(ctx context.Context, what string) {
 		return
 	}
 	logf("GOAL COMPLETE: %s", what)
+	// Whether the rest of this slot's items go out now is the room's release setting
+	// (archipelago.gg asks when the room is generated), not the client's.
+	logf("  If your remaining items are not sent out on their own, type !release here.")
 }
 
 // goalReached reports whether the save records what the goal asks for: the goal boss's
