@@ -12,6 +12,7 @@ import { parseSkillPoints, skillPointsCacheSegment } from '@/lib/skill-points';
 import { parseShuffleAmount, shuffleAmountCacheSegment } from '@/lib/shuffle-amount';
 import { leftOutCacheSegment, ownClassSkillsCacheSegment, parseLeftOutClasses, parseOwnClassSkills } from '@/lib/skill-mix';
 import { DEFAULT_MOD_EXTRAS, modExtrasCacheSegment, modExtrasFromParams } from '@/lib/mod-extras';
+import { DEFAULT_QOL, qolCacheSegment, qolFromParams } from '@/lib/qol';
 import { baseGameCacheSegment, baseGameFromParams, baseGameModName } from '@/lib/base-game';
 import { itemRandoCacheSegment, parseItemRando } from '@/lib/item-rando';
 import { resolveStartingPresents, startingPresentsCacheSegment } from '@/lib/challenge/early-presents';
@@ -99,6 +100,8 @@ export async function GET(request: NextRequest) {
     // Same guard as /api/randomize: full shuffle for challenges and builds.
     const shuffleAmount = classBuild || weeklyParam || forgottenArts ? 100 : parseShuffleAmount(searchParams.get('shuffle'));
     const extras = weeklyParam || forgottenArts ? DEFAULT_MOD_EXTRAS : modExtrasFromParams(name => searchParams.get(name));
+    // Same guard as /api/randomize: challenges keep vanilla quality-of-life settings.
+    const qol = weeklyParam || forgottenArts ? DEFAULT_QOL : qolFromParams(name => searchParams.get(name));
     // Same guard as /api/randomize: challenges are always Reign of the Warlock.
     const baseGame = weeklyParam || forgottenArts ? false : baseGameFromParams(name => searchParams.get(name));
     // Same guard as /api/randomize: a challenge plays its own item stats setting.
@@ -112,7 +115,7 @@ export async function GET(request: NextRequest) {
         + openActsCacheSegment(openActs) + mutationCacheSegment(customMutations) + skillPointsCacheSegment(skillPoints)
         + shuffleAmountCacheSegment(shuffleAmount) + modExtrasCacheSegment(extras) + baseGameCacheSegment(baseGame)
         + itemRandoCacheSegment(itemRando) + startingPresentsCacheSegment(startingPresents)
-        + ownClassSkillsCacheSegment(ownClassSkills) + leftOutCacheSegment(leftOutClasses),
+        + ownClassSkillsCacheSegment(ownClassSkills) + leftOutCacheSegment(leftOutClasses) + qolCacheSegment(qol),
       classBuild?.code,
     );
     const zipBuffer = getCached(cacheKey);

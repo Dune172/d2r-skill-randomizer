@@ -129,9 +129,9 @@ await check('Open Acts on a build: shuffle, starters with Acts II–V, hardcore,
   assert.equal(status, 200, 'download key mismatch');
   const m = body.modName;
   const names = zip.getEntries().map(e => e.entryName);
-  const saves = names.filter(n => n.startsWith(`${m}/starter-saves/`) && n.endsWith('.d2s'));
+  const saves = names.filter(n => n.startsWith('starter-saves/') && n.endsWith('.d2s'));
   assert.equal(saves.length, 8, `starters: ${saves}`);
-  assert.ok(saves.includes(`${m}/starter-saves/Tester-Druid.d2s`), `names: ${saves}`);
+  assert.ok(saves.includes('starter-saves/Tester-Druid.d2s'), `names: ${saves}`);
   assert.ok(names.some(n => n.endsWith('/data/local/lng/strings/quests.json')), 'quests.json');
   assert.ok(names.some(n => n.endsWith('/data/global/excel/objects.txt')), 'objects.txt');
   const modinfo = JSON.parse(zip.getEntries().find(e => e.entryName.endsWith('modinfo.json')).getData().toString('utf8'));

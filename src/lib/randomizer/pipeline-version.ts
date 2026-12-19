@@ -128,4 +128,8 @@
 // copied from, so Bind Demon can take it. Until now the copies had no row, and the only
 // demons left to bind after the shuffle were the ones it never replaces (Fallen Shamans,
 // Stygian Hags). Every mod with monster shuffle on, challenges included.
-export const PIPELINE_VERSION = 84;
+// v85: Generate page and Class Builder "Quality of life" options: stat points per level
+// (5/7/10, charstats StatPerLevel), skills usable in town (InTown=1 on class skills) and
+// any skill on left click (leftskill=1 on own-class non-aura, non-passive skills too).
+// All off by default; default mods are byte-identical to v84.
+export const PIPELINE_VERSION = 85;
