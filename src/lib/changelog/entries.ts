@@ -18,7 +18,7 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: 'v0.365',
+    version: 'v0.366',
     date: 'December 2026',
     tagline: 'Quality of life options: more stat points, skills in town and any skill on left click',
     notes: [
@@ -27,6 +27,16 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Skills usable in town: cast armors, buffs, summons, Teleport and every other class skill in town',
       'Any skill on left click: every skill that isn’t an aura or a passive can go on left click, also on its own class. Shuffled skills on another class already could. Auras stay right click only, so the controller aura toggle keeps working',
       'All three are off by default, so every existing seed and share link makes exactly the same mod. Challenges keep the normal rules',
+    ],
+  },
+  {
+    version: 'v0.365',
+    date: 'December 2026',
+    tagline: 'Bind Demon works on shuffled monsters again',
+    notes: [
+      'Bind Demon can bind the demons Monster Shuffle brings in. The shuffle spawns its own copies of each monster, and the game didn’t count those copies as bindable, so Fallen, Goatmen, Corrupt Rogues, Fetishes and the rest couldn’t be bound, and only Fallen Shamans and Stygian Hags could. Each copy now binds like the monster it was copied from, with the same chances and the same skill-level rules for champions and uniques',
+      'Krampusnacht: download the challenge again to get this. Only Bind Demon changes: your skills, monsters and characters are the same',
+      'Known: at 20 points Bind Demon would give a bound demon the Aura Enchanted modifier, which every mod switches off because the skill shuffle scrambles its auras. Bound demons get no aura',
     ],
   },
   {

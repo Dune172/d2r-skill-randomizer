@@ -26,6 +26,9 @@ const (
 	nodeSize  = 0x50
 	nodeNext  = 0x08 // pNextSkill
 	nodeLevel = 0x38 // u16 hard points
+	// u16 charges left on an item-granted copy of the skill (0 on the character's own).
+	// From d2go pkg/memory/player.go, which reads it at the same offset on D2R.
+	nodeCharges = 0x48
 
 	// A D2 character caps at 20 hard points per skill.
 	MaxSkillLevel = 20
@@ -33,8 +36,11 @@ const (
 
 // SkillNode is one entry in the player's skill list.
 type SkillNode struct {
-	ID    uint16
-	Level uint16
+	ID      uint16
+	Level   uint16
+	Charges uint16
+	// Raw is the node as read, kept for diagnostics when a snapshot is ambiguous.
+	Raw []byte
 }
 
 // Client is an attached D2R process.

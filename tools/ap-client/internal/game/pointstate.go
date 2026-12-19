@@ -56,7 +56,12 @@ func readSkills(read memoryRead, player uintptr) ([]SkillNode, error) {
 		if e != nil {
 			return nil, e
 		}
-		nodes = append(nodes, SkillNode{ID: uint16(id), Level: binary.LittleEndian.Uint16(raw[nodeLevel:])})
+		nodes = append(nodes, SkillNode{
+			ID:      uint16(id),
+			Level:   binary.LittleEndian.Uint16(raw[nodeLevel:]),
+			Charges: binary.LittleEndian.Uint16(raw[nodeCharges:]),
+			Raw:     raw,
+		})
 		node = uintptr(binary.LittleEndian.Uint64(raw[nodeNext:]))
 	}
 	return nodes, nil
@@ -84,6 +89,18 @@ func Balance(received, spent int) (PointBalance, error) {
 	}
 	return PointBalance{received, spent, want, received - available, debt}, nil
 }
+
+// AmbiguousSkillError is a snapshot whose hard points for one skill cannot be told apart
+// from equipment. Nodes holds every node the list has for that skill.
+type AmbiguousSkillError struct {
+	ID    uint16
+	Nodes []SkillNode
+}
+
+func (e *AmbiguousSkillError) Error() string {
+	return fmt.Sprintf("ambiguous hard points for skill %d; inspect equipment and node diagnostics", e.ID)
+}
+
 func CountHardPoints(nodes []SkillNode, classIDs map[int]bool) (int, error) {
 	if len(classIDs) != 30 {
 		return 0, fmt.Errorf("expected 30 unique class skills")
@@ -91,18 +108,30 @@ func CountHardPoints(nodes []SkillNode, classIDs map[int]bool) (int, error) {
 	total := 0
 	seen := map[uint16]bool{}
 	for _, n := range nodes {
-		if !classIDs[int(n.ID)] {
+		// An item with charges adds its own node for the skill, next to the
+		// character's: it holds no hard points, so it is not counted (as d2go does).
+		if !classIDs[int(n.ID)] || n.Charges > 0 {
 			continue
 		}
-		// Item-provided duplicates cannot be distinguished safely yet. Refuse the
-		// ambiguous snapshot rather than charging the player for equipment bonuses.
+		// Any other duplicate cannot be told apart safely yet. Refuse the ambiguous
+		// snapshot rather than charging the player for equipment bonuses.
 		if seen[n.ID] || n.Level > MaxSkillLevel {
-			return 0, fmt.Errorf("ambiguous hard points for skill %d; inspect equipment and node diagnostics", n.ID)
+			return 0, &AmbiguousSkillError{ID: n.ID, Nodes: nodesFor(nodes, n.ID)}
 		}
 		seen[n.ID] = true
 		total += int(n.Level)
 	}
 	return total, nil
+}
+
+func nodesFor(nodes []SkillNode, id uint16) []SkillNode {
+	var out []SkillNode
+	for _, n := range nodes {
+		if n.ID == id {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func (c *Client) PID() uint32 { return c.proc.GetPID() }

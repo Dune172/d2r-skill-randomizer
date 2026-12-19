@@ -4,6 +4,7 @@ package game
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"github.com/hectorgimenez/d2go/pkg/data/stat"
 	"os"
@@ -68,6 +69,43 @@ func TestHardPointAccountingRefusesEquipmentAmbiguity(t *testing.T) {
 		}
 	}
 }
+func TestChargedSkillNodesAreNotHardPoints(t *testing.T) {
+	// The character's own node plus an item's charged copy of the same skill.
+	nodes := []SkillNode{{ID: 100, Level: 4}, {ID: 100, Level: 12, Charges: 30}, {ID: 101, Level: 2}}
+	if total, e := CountHardPoints(nodes, classIDs()); e != nil || total != 6 {
+		t.Fatalf("charged duplicate: %d %v", total, e)
+	}
+	// Charges alone, on a skill the character never put a point in; a charged level
+	// above 20 must not trip the cap either.
+	nodes = []SkillNode{{ID: 102, Level: 25, Charges: 5}, {ID: 101, Level: 2}}
+	if total, e := CountHardPoints(nodes, classIDs()); e != nil || total != 2 {
+		t.Fatalf("charges only: %d %v", total, e)
+	}
+	// Two uncharged nodes for one skill are still refused, naming the skill.
+	nodes = []SkillNode{{ID: 100, Level: 4}, {ID: 100, Level: 1}, {ID: 100, Level: 9, Charges: 3}}
+	_, e := CountHardPoints(nodes, classIDs())
+	var amb *AmbiguousSkillError
+	if !errors.As(e, &amb) || amb.ID != 100 || len(amb.Nodes) != 3 {
+		t.Fatalf("uncharged duplicate: %v", e)
+	}
+}
+
+func TestSkillNodeReadsCharges(t *testing.T) {
+	m := fakeMemory{}
+	m.u64(0x10000+offSkillList, 0x20000)
+	m.u64(0x20000, 0x30000)
+	b := make([]byte, nodeSize)
+	binary.LittleEndian.PutUint64(b, 0x40000)
+	binary.LittleEndian.PutUint16(b[nodeLevel:], 7)
+	binary.LittleEndian.PutUint16(b[nodeCharges:], 40)
+	m.put(0x30000, b)
+	m.put(0x40000, []byte{100, 0})
+	n, e := readSkills(m.read, 0x10000)
+	if e != nil || len(n) != 1 || n[0].Level != 7 || n[0].Charges != 40 || len(n[0].Raw) != nodeSize {
+		t.Fatalf("%+v %v", n, e)
+	}
+}
+
 func TestSkillReadFailuresDoNotBecomeZeroPoints(t *testing.T) {
 	m := fakeMemory{}
 	m.u64(0x10000+offSkillList, 0x20000)
