@@ -246,6 +246,12 @@ export function buildZip(contents: ZipContents): Buffer {
   // Monster stats scaled for players simulation
   if (contents.monstatsTxt) {
     zip.addFile(`${d}/data/${xl}/monstats.txt`, str(contents.monstatsTxt));
+    // A base-game mod's added monster rows (the shuffle's d2rr_eN copies, superunique aura
+    // copies) were invisible in HD (2026-12-18 report): the game logic reads excel/base/, but
+    // HD art is found through the row number in global/excel/monstats.txt, which stayed
+    // vanilla and has no rows past 750 (confirmed in game: shipping this copy makes them show).
+    // Same columns in both, so ship the same file.
+    if (contents.baseGame) zip.addFile(`${d}/data/global/excel/monstats.txt`, str(contents.monstatsTxt));
   }
 
   // Unique items with Teleport Staff added

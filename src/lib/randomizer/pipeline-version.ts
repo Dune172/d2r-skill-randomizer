@@ -132,4 +132,8 @@
 // (5/7/10, charstats StatPerLevel), skills usable in town (InTown=1 on class skills) and
 // any skill on left click (leftskill=1 on own-class non-aura, non-passive skills too).
 // All off by default; default mods are byte-identical to v84.
-export const PIPELINE_VERSION = 85;
+// v86: base-game mods also ship their monstats.txt in
+// global/excel/, beside excel/base/. Their added rows (monster shuffle copies, superunique
+// aura copies) were invisible in HD, because the art is found through the row in
+// global/excel/monstats.txt, which stayed vanilla (confirmed in game). Base-game mods only.
+export const PIPELINE_VERSION = 86;

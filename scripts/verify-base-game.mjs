@@ -72,6 +72,8 @@ function checkMod(mod, label) {
   assert.ok(txt.length > 5, `${label}: no table files`);
   for (const n of txt) {
     if (n.endsWith('DataVersionBuild.txt')) continue;
+    // monstats.txt also goes to excel/ (zip-builder.ts): HD art for added monster rows.
+    if (n === `${mod.modName}.mpq/data/global/excel/monstats.txt`) continue;
     assert.match(n, /\/data\/global\/excel\/base\/[^/]+\.txt$/, `${label}: ${n} is not under excel/base/`);
   }
 
@@ -118,6 +120,13 @@ function checkMod(mod, label) {
 
   const monstats = mod.table('monstats.txt');
   assert.equal(monstats.headers.length, source('monstats.txt').headers.length, `${label}: monstats.txt columns`);
+  // The same table in excel/, or added rows (shuffle copies, aura copies) are invisible in
+  // HD: the art is found through the row in global/excel/monstats.txt (2026-12-18 report).
+  const rootMonstats = mod.files.get(`${mod.modName}.mpq/data/global/excel/monstats.txt`);
+  assert.ok(rootMonstats, `${label}: no global/excel/monstats.txt`);
+  assert.equal(rootMonstats.getData().toString('utf8'),
+    mod.files.get(`${mod.modName}.mpq/data/global/excel/base/monstats.txt`).getData().toString('utf8'),
+    `${label}: excel/ and excel/base/ monstats.txt differ`);
 
   // Shared art: no Warlock skill tree or icon sheet, since its trees are vanilla.
   assert.ok(!mod.files.has(`${mod.modName}.mpq/data/hd/global/ui/spells/skill_trees/waskilltree.sprite`), `${label}: Warlock tree sprite shipped`);
