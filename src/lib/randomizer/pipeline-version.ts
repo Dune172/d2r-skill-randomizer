@@ -123,4 +123,8 @@
 // skills, mixed into random pages) and "Leave out skills from" (up to three classes'
 // skills placed nowhere, their slots filled with copies spread over every class).
 // Both off by default; default mods are byte-identical to v82.
-export const PIPELINE_VERSION = 83;
+// v85 (v84 is taken by open PRs): base-game mods also ship their monstats.txt in
+// global/excel/, beside excel/base/. Their added rows (monster shuffle copies, superunique
+// aura copies) were invisible in HD, apparently because the art is found through the row in
+// global/excel/monstats.txt, which stayed vanilla. Base-game mods only; others unchanged.
+export const PIPELINE_VERSION = 85;

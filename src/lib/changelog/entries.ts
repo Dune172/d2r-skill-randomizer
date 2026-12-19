@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.366',
+    date: 'December 2026',
+    tagline: 'Monster shuffle’s monsters are visible again in mods for players without Reign of the Warlock',
+    notes: [
+      'With “I don’t own Reign of the Warlock” ticked, the monsters that monster shuffle moves to new areas were invisible in HD: you could fight them but not see them. Thanks to Jojozilla for the report',
+      'The same fix covers superuniques given an aura, such as Bremm Sparkfist, which use a copy of their monster',
+      'Download your seed again to get the fix. Your skills, monsters and characters stay the same. Mods for Reign of the Warlock players haven’t changed',
+    ],
+  },
+  {
     version: 'v0.364',
     date: 'December 2026',
     tagline: 'Choose how many of its own skills each class keeps, and leave whole classes out of the shuffle',
