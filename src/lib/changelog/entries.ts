@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.365',
+    date: 'December 2026',
+    tagline: 'Bind Demon works on shuffled monsters again',
+    notes: [
+      'Bind Demon can bind the demons Monster Shuffle brings in. The shuffle spawns its own copies of each monster, and the game didn’t count those copies as bindable, so Fallen, Goatmen, Corrupt Rogues, Fetishes and the rest couldn’t be bound, and only Fallen Shamans and Stygian Hags could. Each copy now binds like the monster it was copied from, with the same chances and the same skill-level rules for champions and uniques',
+      'Krampusnacht: download the challenge again to get this. Only Bind Demon changes: your skills, monsters and characters are the same',
+      'Known: at 20 points Bind Demon would give a bound demon the Aura Enchanted modifier, which every mod switches off because the skill shuffle scrambles its auras. Bound demons get no aura',
+    ],
+  },
+  {
     version: 'v0.364',
     date: 'December 2026',
     tagline: 'Choose how many of its own skills each class keeps, and leave whole classes out of the shuffle',

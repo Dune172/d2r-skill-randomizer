@@ -33,6 +33,7 @@ import { buildZip } from '@/lib/zip-builder';
 import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
+import { addMonsterCopyPetRows, type MonsterCopy } from '@/lib/randomizer/monster-pets';
 import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
 import { addMercenarySkillCopies, pointMercenaryMonstatsAtCopies, pointMissilesAtCopies, type MercSkillCopy } from '@/lib/randomizer/merc-skill-copies';
 import type { ClassCode, SkillPlacement } from '@/lib/randomizer/types';
@@ -862,6 +863,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let levelsTxt: string | undefined;
   let monumodTxt: string | undefined;
   let monpropTxt: string | undefined;
+  let monpetTxt: string | undefined;
   // Every mod ships both: Aura Enchanted is switched off and superunique auras move to
   // monprop (applySuperuniqueAuras below). Cold Snap and Krampus edit them too.
   const monumodSrc = txt('monumod.txt');
@@ -979,6 +981,18 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     if (auras.some(a => a.monster === auraMonsterId(a.superunique))) monsterGraphics = graphics;
     monumodTxt = serializeTxtFile(monumodSrc.headers, monumodSrc.rows);
     monpropTxt = serializeTxtFile(monpropSrc.headers, monpropSrc.rows);
+
+    // Bind Demon reads monpet.txt by monstats Id: the shuffle's copies and the aura copies
+    // take the row of the monster they were copied from, or no demon they replace could be
+    // bound (monster-pets.ts). Base-game tables have no bind rows, so nothing to add there.
+    const copies: MonsterCopy[] = [
+      ...(enemies?.manifest.profiles.map(p => ({ id: p.id, source: p.source })) ?? []),
+      ...auras.flatMap(a => a.copyOf ? [{ id: a.monster, source: a.copyOf }] : []),
+    ];
+    if (copies.length && !baseGame) {
+      const monpetSrc = txt('monpet.txt');
+      if (addMonsterCopyPetRows(monpetSrc, copies)) monpetTxt = serializeTxtFile(monpetSrc.headers, monpetSrc.rows);
+    }
   }
 
   // Serialized here rather than at write time so it captures both the hireling
@@ -1223,6 +1237,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     monsterGraphicsJson: monsterGraphics ? JSON.stringify(monsterGraphics, null, 2) : undefined,
     monumodTxt,
     monpropTxt,
+    monpetTxt,
     monsterStringsJson,
     mutationAssets,
     enemyManifestJson: enemies ? JSON.stringify(enemies.manifest, null, 2) : undefined,

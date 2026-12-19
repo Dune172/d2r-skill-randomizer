@@ -123,4 +123,9 @@
 // skills, mixed into random pages) and "Leave out skills from" (up to three classes'
 // skills placed nowhere, their slots filled with copies spread over every class).
 // Both off by default; default mods are byte-identical to v82.
-export const PIPELINE_VERSION = 83;
+// v84: monpet.txt ships whenever the enemy shuffle or the superunique auras copy a
+// monstats row: each copy (d2rr_eN, d2rr_aura_*) gets the monpet row of the monster it was
+// copied from, so Bind Demon can take it. Until now the copies had no row, and the only
+// demons left to bind after the shuffle were the ones it never replaces (Fallen Shamans,
+// Stygian Hags). Every mod with monster shuffle on, challenges included.
+export const PIPELINE_VERSION = 84;

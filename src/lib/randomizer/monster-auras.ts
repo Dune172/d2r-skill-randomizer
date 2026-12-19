@@ -52,7 +52,8 @@ const MOD_COLS = ['Mod1', 'Mod2', 'Mod3'];
 
 export const auraMonsterId = (superunique: string) => `d2rr_aura_${superunique.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
 
-export interface SuperuniqueAura { superunique: string; monster: string; aura: string; levels: number[] }
+/** `copyOf`: the monstats row the superunique's own copy was made from (none for OWN_ROW). */
+export interface SuperuniqueAura { superunique: string; monster: string; aura: string; levels: number[]; copyOf?: string }
 
 /**
  * Applies the above. Run after the mutations (Krampus takes over superunique slots) and
@@ -154,7 +155,7 @@ export function applySuperuniqueAuras(t: {
     });
     t.monprop.rows.push(row);
     target[mProp] = propId;
-    out.push({ superunique: name, monster: target[mId], aura: pick.skill, levels });
+    out.push({ superunique: name, monster: target[mId], aura: pick.skill, levels, ...(ownRow ? {} : { copyOf: classRow[mId] }) });
   }
   return out;
 }
