@@ -123,8 +123,17 @@
 // skills, mixed into random pages) and "Leave out skills from" (up to three classes'
 // skills placed nowhere, their slots filled with copies spread over every class).
 // Both off by default; default mods are byte-identical to v82.
-// v85 (v84 is taken by open PRs): base-game mods also ship their monstats.txt in
+// v84: monpet.txt ships whenever the enemy shuffle or the superunique auras copy a
+// monstats row: each copy (d2rr_eN, d2rr_aura_*) gets the monpet row of the monster it was
+// copied from, so Bind Demon can take it. Until now the copies had no row, and the only
+// demons left to bind after the shuffle were the ones it never replaces (Fallen Shamans,
+// Stygian Hags). Every mod with monster shuffle on, challenges included.
+// v85: Generate page and Class Builder "Quality of life" options: stat points per level
+// (5/7/10, charstats StatPerLevel), skills usable in town (InTown=1 on class skills) and
+// any skill on left click (leftskill=1 on own-class non-aura, non-passive skills too).
+// All off by default; default mods are byte-identical to v84.
+// v86: base-game mods also ship their monstats.txt in
 // global/excel/, beside excel/base/. Their added rows (monster shuffle copies, superunique
-// aura copies) were invisible in HD, apparently because the art is found through the row in
-// global/excel/monstats.txt, which stayed vanilla. Base-game mods only; others unchanged.
-export const PIPELINE_VERSION = 85;
+// aura copies) were invisible in HD, because the art is found through the row in
+// global/excel/monstats.txt, which stayed vanilla (confirmed in game). Base-game mods only.
+export const PIPELINE_VERSION = 86;

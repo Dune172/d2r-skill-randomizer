@@ -16,7 +16,7 @@ const REAL = new Set([
   '@/lib/mutations/custom', '@/lib/mutations/registry', '@/lib/skill-points',
   '@/lib/shuffle-amount', '@/lib/mod-extras', '@/lib/base-game', '@/lib/item-rando',
   '@/lib/randomizer/open-acts/options', '@/lib/challenge/early-presents', '@/lib/challenge/week',
-  '@/lib/skill-mix', '@/lib/randomizer/config',
+  '@/lib/skill-mix', '@/lib/randomizer/config', '@/lib/qol',
 ]);
 function load(file, dependencies = {}) {
   const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -284,6 +284,50 @@ test('generation and download agree on the skill mix key, and challenges ignore 
     body: JSON.stringify({ seed: 42, ownClassSkills: 10, leftOutClasses: ['dru'], weeklyChallenge: { enabled: true } }),
   }));
   assert.ok(challengeKey && !/:own|:out-/.test(challengeKey), challengeKey);
+});
+
+test('generation and download agree on the QoL key, and challenges ignore it', async () => {
+  const qol = load('src/lib/qol.ts');
+  const randomizeRoute = onKey => load('src/app/api/randomize/route.ts', {
+    '@/lib/randomizer/open-acts/options': openActsOptions,
+    '@/lib/challenge/week': { getCurrentWeekNumber: () => 20 },
+    '@/lib/challenge/rules': challengeRules,
+    '@/lib/zip-cache': {
+      makeCacheKey: (...args) => JSON.stringify(args),
+      withBuildSegment: key => key,
+      hasCached: key => { onKey(key); return true; },
+    },
+    '@/lib/randomizer/mutations': { isMutationActiveForWeek: () => false },
+    '@/lib/feature-stats': { recordFeatures() {} },
+  });
+  const cases = [
+    {}, { statPoints: 7 }, { statPoints: 10 }, { statPoints: 6 }, { townSkills: true }, { leftClick: true },
+    { statPoints: 10, townSkills: true, leftClick: true },
+  ];
+  const keys = new Set();
+  for (const body of cases) {
+    let generatedKey, downloadKey;
+    const route = randomizeRoute(key => { generatedKey = key; });
+    const response = await route.POST(new Request('http://localhost/api/randomize', {
+      method: 'POST', body: JSON.stringify({ seed: 42, ...body }),
+    }));
+    assert.equal(response.status, 200, JSON.stringify(body));
+    const query = qol.qolParams(qol.normalizeQol(body)).map(p => `&${p}`).join('');
+    const download = downloadRoute(key => { downloadKey = key; return Buffer.from('cached'); });
+    assert.equal((await download.GET(new Request(`http://localhost/api/download?seed=42${query}`))).status, 200);
+    assert.equal(generatedKey, downloadKey, JSON.stringify(body));
+    keys.add(generatedKey);
+  }
+  assert.ok(!keys.has(undefined));
+  // statPoints 6 is not a choice, so it is the default.
+  assert.equal(keys.size, 6);
+
+  let challengeKey;
+  await randomizeRoute(key => { challengeKey = key; }).POST(new Request('http://localhost/api/randomize', {
+    method: 'POST',
+    body: JSON.stringify({ seed: 42, statPoints: 10, townSkills: true, leftClick: true, weeklyChallenge: { enabled: true } }),
+  }));
+  assert.ok(challengeKey && !/:stat|:town|:lclick/.test(challengeKey), challengeKey);
 });
 
 test('challenge 15 starts September 21; rollout follows absolute challenge number across rotations', () => {

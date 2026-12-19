@@ -13,11 +13,13 @@
     "test:options": "node --test scripts/verify-quick-options.mjs",
     "test:builder": "node --test scripts/verify-class-build.mjs",
     "test:skillmix": "node --test scripts/verify-skill-mix.mjs",
+    "test:qol": "node --test scripts/verify-qol-options.mjs",
     "test:levels": "node --test scripts/verify-level-balance.mjs",
     "test:download": "node --test scripts/verify-cached-download.mjs",
     "test:base": "node --test scripts/verify-base-game.mjs",
     "test:items": "node --test scripts/verify-item-randomizer.mjs",
     "test:mercs": "node --test scripts/verify-merc-monster-skills.mjs",
+    "test:binddemon": "node --test scripts/verify-bind-demon.mjs",
     "start": "VIPS_CONCURRENCY=2 UV_THREADPOOL_SIZE=4 next start"
   },
   "dependencies": {
