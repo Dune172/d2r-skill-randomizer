@@ -7,7 +7,11 @@
  * sits on (weapon, armor, ring, ...) and that item's level band (1–19, 20–39, ...). Each
  * item then draws its new lines from the pool for its own kind and band, so a level-20
  * ring gets lines that some level-20 ring, amulet or set piece really had, with the same
- * value ranges. That keeps rerolled items roughly as strong as the items they replace.
+ * value ranges.
+ *
+ * With `matchStrength` each line is also swapped only for one of similar strength
+ * (item-line-strength.ts), so a small bonus never becomes the best line of a strong item,
+ * a strong one is not thrown away for nothing, and a drawback stays a drawback.
  *
  * Skill lines (+N to a skill, chance to cast, charges, auras, oskills) are drawn with their
  * VANILLA skill references. This step runs before the skill remap in item-skills-writer.ts,
@@ -27,6 +31,7 @@
  */
 import type { SeededRNG } from './seed';
 import { ROW_TO_LEVEL } from './skill-placer';
+import { lineStrength } from './item-line-strength';
 import type { ItemRandoLevel } from '@/lib/item-rando';
 import type { ClassCode, SkillEntry, SkillPlacement } from './types';
 
@@ -78,7 +83,7 @@ type Slot = 'weapon' | 'armor' | 'accessory' | 'ring' | 'amulet' | 'charm' | 'se
 
 interface PropLine { code: string; par: string; min: string; max: string }
 
-interface PoolEntry extends PropLine { bowOnly: boolean }
+interface PoolEntry extends PropLine { bowOnly: boolean; band: number; strength: number; key: string }
 
 /** One property slot in a table row: the four columns that hold a line. */
 interface PropCols { code: number; par: number; min: number; max: number }
@@ -108,6 +113,30 @@ const bandOf = (level: number): number => Math.max(0, Math.min(MAX_BAND, Math.fl
 
 /** A pool for one slot and band should offer at least this many lines before it borrows. */
 const MIN_POOL = 12;
+
+/** Strength matching: a new line is at most this much stronger than the one it replaces... */
+export const MAX_STRONGER = 1.5;
+/** ...or this many points stronger, so the weakest lines still have something to become. */
+export const MAX_STRONGER_POINTS = 2;
+/** The lowest share of the old line's strength to accept, relaxed in steps while choices are few. */
+const MIN_SHARES = [0.7, 0.5, 0.3];
+/** Different stats a line should have to choose from before the search stops widening. */
+const MIN_CHOICES = 8;
+
+/** Random item stats match strength on the Generate page and in challenges from this one on. */
+export const MATCH_STRENGTH_FROM_CHALLENGE = 19;
+
+/**
+ * Whether a mod's rerolled lines are matched by strength. Challenge 18 launched without it,
+ * and an Archipelago room keeps the items it was made with for as long as it runs.
+ */
+export function matchesItemStrength(weekNumber: number, archipelago = false): boolean {
+  if (archipelago) return false;
+  return weekNumber === 0 || weekNumber >= MATCH_STRENGTH_FROM_CHALLENGE;
+}
+
+/** The strongest line that may replace one of strength `s` (both positive). */
+export const strengthCap = (s: number): number => Math.max(s * MAX_STRONGER, s + MAX_STRONGER_POINTS);
 
 function col(t: Table, name: string): number {
   return t.headers.indexOf(name);
@@ -257,6 +286,7 @@ export function randomizeItemProperties(
   level: ItemRandoLevel,
   rng: SeededRNG,
   skills: ItemRandoSkills,
+  matchStrength = false,
 ): ItemRandoReport {
   const report: ItemRandoReport = { items: 0, rerolled: 0, kept: 0, classSkills: [] };
   if (level === 0) return report;
@@ -272,6 +302,7 @@ export function randomizeItemProperties(
     vanillaSkill.set(s.skill.toLowerCase(), s);
   }
   const skillOf = (par: string) => vanillaSkill.get(par.trim().toLowerCase());
+  const strengthOf = (l: PropLine) => lineStrength(l, par => skillOf(par)?.skill ?? par) ?? 0;
   const classSkills = new Map<ClassCode, SkillPlacement[]>();
   for (const p of skills.placements) {
     (classSkills.get(p.targetClass) ?? classSkills.set(p.targetClass, []).get(p.targetClass)!).push(p);
@@ -409,7 +440,9 @@ export function randomizeItemProperties(
       const line = readLine(tg.row, c);
       if (!line.code || isFixed(line.code)) continue;
       const key = poolKey(tg.slot, tg.band);
-      (pools.get(key) ?? pools.set(key, []).get(key)!).push({ ...line, bowOnly: BOW_ONLY.has(line.code) });
+      (pools.get(key) ?? pools.set(key, []).get(key)!).push({
+        ...line, bowOnly: BOW_ONLY.has(line.code), band: tg.band, strength: strengthOf(line), key: lineKey(line),
+      });
     }
   }
 
@@ -427,6 +460,44 @@ export function randomizeItemProperties(
     }
     resolved.set(key, out);
     return out;
+  };
+
+  const slotPools = new Map<Slot, PoolEntry[]>();
+  for (const [key, entries] of pools) {
+    const slot = key.slice(0, key.indexOf(':')) as Slot;
+    (slotPools.get(slot) ?? slotPools.set(slot, []).get(slot)!).push(...entries);
+  }
+  /**
+   * The lines that may replace `line`: the same kind of item, a similar strength, from the
+   * item's own level band if that offers enough different stats. If not, the search widens
+   * to lower bands, then to weaker lines. It never goes above the strength cap, and only looks
+   * a band up when the item's band and those below hold almost nothing. Drawbacks only become
+   * drawbacks, no worse than the cap.
+   */
+  const matching = (line: PropLine, tg: Target): PoolEntry[] => {
+    const old = strengthOf(line);
+    const size = Math.abs(old);
+    const enough = (list: PoolEntry[]) => new Set(list.map(e => e.code)).size >= MIN_CHOICES;
+    const cap = strengthCap(size);
+    const key = lineKey(line);
+    const upTo = (band: number) => (slotPools.get(tg.slot) ?? []).filter(e =>
+      e.band <= band && Math.abs(e.strength) <= cap && (old < 0) === (e.strength < 0)
+      && (tg.bow || !e.bowOnly) && e.key !== key);
+    let usable = upTo(tg.band);
+    if (!enough(usable)) usable = upTo(tg.band + 1);
+    for (const share of MIN_SHARES) {
+      for (const reach of [0, 1, MAX_BAND]) {
+        const list = usable.filter(e => Math.abs(e.strength) >= size * share && Math.abs(e.band - tg.band) <= reach);
+        if (enough(list)) return list;
+      }
+    }
+    // Hardly anything is this strong: the closest lines there are.
+    const closest: PoolEntry[] = [];
+    for (const e of [...usable].sort((a, b) => Math.abs(b.strength) - Math.abs(a.strength))) {
+      closest.push(e);
+      if (enough(closest)) break;
+    }
+    return closest;
   };
 
   const keepChance = level === 1 ? 0.5 : 0;
@@ -461,7 +532,7 @@ export function randomizeItemProperties(
     if (!rerollable.some(Boolean)) continue;
     report.items++;
 
-    const pool = poolFor(tg.slot, tg.band).filter(e => tg.bow || !e.bowOnly);
+    const bandPool = matchStrength ? [] : poolFor(tg.slot, tg.band).filter(e => tg.bow || !e.bowOnly);
     // Decide which lines go first, so the lines an item keeps are known before any draw
     // and a draw never duplicates one of them.
     const { cls } = tg;
@@ -496,14 +567,17 @@ export function randomizeItemProperties(
       else report.rerolled++;
     });
 
-    lines.forEach((_, i) => {
+    lines.forEach((line, i) => {
       if (!replace[i]) return;
+      const pool = matchStrength ? matching(line, tg) : bandPool;
+      // A line still waiting its turn may find no match and stay, so don't draw its stat.
+      const waiting = new Set(matchStrength ? lines.filter((_, j) => j > i && replace[j]).map(lineKey) : []);
       // A few attempts at a line the item does not already have; otherwise leave the
       // vanilla line, which is always valid on this item.
       for (let attempt = 0; attempt < 8 && pool.length; attempt++) {
         const drawn = pool[rng.randInt(0, pool.length - 1)];
         const pick = cls && isClassLine(drawn.code) ? forClass(drawn, cls, taken) : drawn;
-        if (!pick || taken.has(lineKey(pick))) continue;
+        if (!pick || taken.has(lineKey(pick)) || waiting.has(lineKey(pick))) continue;
         if (ONE_PER_ITEM.has(pick.code) && takenCodes.has(pick.code)) continue;
         write(i, pick);
         report.rerolled++;
