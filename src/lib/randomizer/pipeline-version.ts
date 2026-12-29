@@ -136,4 +136,8 @@
 // global/excel/, beside excel/base/. Their added rows (monster shuffle copies, superunique
 // aura copies) were invisible in HD, because the art is found through the row in
 // global/excel/monstats.txt, which stayed vanilla (confirmed in game). Base-game mods only.
-export const PIPELINE_VERSION = 86;
+// v87: random item stats swap each line for one of similar strength (item-line-strength.ts)
+// from the item's level band or below, for Generate page and Class Builder mods and
+// challenges from 19 on. Challenge 18 and Archipelago rooms keep the old draw. Mods with
+// vanilla items are unchanged.
+export const PIPELINE_VERSION = 87;

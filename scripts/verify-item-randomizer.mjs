@@ -207,6 +207,16 @@ test('every skill line names a real skill, procs cast something', async () => {
 
 test('kept charges and procs follow their skill through the shuffle', async () => {
   const vanillaSkills = source('skills.txt');
+  // Vanilla lines as "code|skill|min|max": a swap can land on another one with the same numbers.
+  const vanillaLines = new Set();
+  for (const name of ['uniqueitems.txt', 'setitems.txt', 'sets.txt', 'runes.txt']) {
+    const t = source(name);
+    for (const row of t.rows) for (const [c, p, mi, ma] of lines(t, SLOTS[name])) {
+      if (!row[c] || !row[p]) continue;
+      const skill = /^[0-9]+$/.test(row[p]) ? vanillaSkills.rows[Number(row[p])]?.[0] : row[p];
+      vanillaLines.add([row[c], skill, row[mi], row[ma]].join('|'));
+    }
+  }
   let checked = 0;
   for (const seed of [5, 6, 7, 8]) {
     const mod = await build(seed, { itemRando: 1 });
@@ -224,6 +234,7 @@ test('kept charges and procs follow their skill through the shuffle', async () =
           const before = vanillaSkills.rows[Number(src.rows[i][p])];
           const after = skills.rows[Number(out.rows[i][p])];
           if (after[0] !== before[0]) {
+            if (vanillaLines.has([code, after[0], src.rows[i][mi], src.rows[i][ma]].join('|'))) continue; // swapped
             // Re-rolled only when the skill's row now holds an aura or passive (a substitute).
             const now = skills.rows.find(r => r[0] === before[0]);
             assert.ok(now[passive] === '1' || now[skills.headers.indexOf('aurastate')],
@@ -363,6 +374,93 @@ test('Krampusnacht plays fully random item stats; other challenges refuse them',
   await assert.rejects(build(24066, { ...dec, itemRando: 1 }), /challenge/);
 });
 
+// Direct access to the item step, without building whole mods.
+const strength = load('src/lib/randomizer/item-line-strength.ts');
+const loaders = load('src/lib/data-loader.ts');
+const { runPlacement } = load('src/lib/randomizer/placement-step.ts');
+const { createRNG } = load('src/lib/randomizer/seed.ts');
+const TABLES = {
+  uniqueitems: [ir.UNIQUE_PROP_NAMES],
+  setitems: [ir.SETITEM_PROP_NAMES, ir.SETITEM_APROP_NAMES],
+  sets: [[...ir.SET_PARTIAL_NAMES, ...ir.SET_FULL_NAMES]],
+  runes: [ir.RUNEWORD_PROP_NAMES],
+};
+const vanillaSkills = loaders.loadSkills();
+const skillNames = new Map(vanillaSkills.map(s => [String(s.id), s.skill]));
+const strengthOf = l => strength.lineStrength(l, par => skillNames.get(par.trim()) ?? par);
+const itemTables = (data = 'rotw') => Object.fromEntries(['uniqueitems', 'setitems', 'sets', 'runes', 'armor', 'weapons', 'misc', 'itemtypes']
+  .map(n => [n, loaders.loadTxtFile(`${n}.txt`, data)]));
+const readLines = (t, row, names) => lines(t, names).map(([c, p, mi, ma]) => ({ code: row[c] ?? '', par: row[p] ?? '', min: row[mi] ?? '', max: row[ma] ?? '' }));
+function rerollItems(seed, level, match) {
+  const tables = itemTables();
+  const { placements } = runPlacement(createRNG(seed), {
+    treePages: loaders.loadTreeGrid(), skills: vanillaSkills, excludeSkills: new Set(), levelBalance: true });
+  const report = ir.randomizeItemProperties(tables, level, createRNG(seed ^ 0x4954454d), { vanilla: vanillaSkills, placements }, match);
+  return { tables, report };
+}
+
+test('every line that can move has a strength', () => {
+  const FIXED_CODE = /^(\*.*|sock|ethereal|indestruct|dur|rep-dur|rep-quant|stack|randclassskill|skilltab-war|state|fade|eternity-update|charge-noconsume|roguesbow-affix1|skill-rand|magdam-rand|reanimate|.*-Affix\d+|pierce-immunity-.*)$/i;
+  for (const data of ['rotw', 'base']) {
+    const tables = itemTables(data);
+    for (const [name, groups] of Object.entries(TABLES)) for (const row of tables[name].rows) for (const names of groups) {
+      for (const l of readLines(tables[name], row, names)) {
+        if (!l.code || FIXED_CODE.test(l.code)) continue;
+        assert.ok(Number.isFinite(strengthOf(l)), `${data} ${name} ${row[0]}: no strength for ${JSON.stringify(l)}`);
+      }
+    }
+  }
+});
+
+test('strength matching: no line outgrows the one it replaces, and drawbacks stay drawbacks', () => {
+  const vanilla = itemTables();
+  for (const seed of [1, 42, 777, 2026, 24066, 31337]) for (const level of [1, 2]) {
+    const { tables, report } = rerollItems(seed, level, true);
+    if (level === 2) assert.ok(report.rerolled > report.kept * 4, `seed ${seed}: rerolled ${report.rerolled}, kept ${report.kept}`);
+    let sumOld = 0, sumNew = 0;
+    for (const [name, groups] of Object.entries(TABLES)) for (const [i, row] of tables[name].rows.entries()) for (const names of groups) {
+      const was = readLines(vanilla[name], vanilla[name].rows[i], names);
+      readLines(tables[name], row, names).forEach((l, k) => {
+        if (!l.code) return;
+        const a = strengthOf(was[k]), b = strengthOf(l);
+        if (a === undefined) return; // a fixed line
+        const label = `seed ${seed} L${level} ${name} ${row[name === 'runes' ? 1 : 0]}: ${JSON.stringify(was[k])} (${a}) -> ${JSON.stringify(l)} (${b})`;
+        assert.equal(b < 0, a < 0, label);
+        assert.ok(Math.abs(b) <= ir.strengthCap(Math.abs(a)) + 1e-9, label);
+        sumOld += a; sumNew += b;
+      });
+    }
+    // Swaps go both ways, so the item pool as a whole is about as strong as vanilla's.
+    assert.ok(sumNew / sumOld > 0.85 && sumNew / sumOld < 1.1, `seed ${seed} L${level}: total strength x${(sumNew / sumOld).toFixed(2)}`);
+  }
+});
+
+test('strength matching: Leaf gets nothing beyond what low-level items carry', () => {
+  const vanilla = itemTables();
+  const leaf = vanilla.runes.rows.findIndex(r => r[1] === 'Leaf');
+  const total = t => readLines(t.runes, t.runes.rows[leaf], ir.RUNEWORD_PROP_NAMES).filter(l => l.code).reduce((n, l) => n + strengthOf(l), 0);
+  const before = total(vanilla);
+  const seen = new Set();
+  for (let seed = 1; seed <= 60; seed++) {
+    const { tables } = rerollItems(seed, 2, true);
+    assert.ok(total(tables) <= before * ir.MAX_STRONGER, `seed ${seed}: Leaf ${before} -> ${total(tables)}`);
+    for (const l of readLines(tables.runes, tables.runes.rows[leaf], ir.RUNEWORD_PROP_NAMES)) {
+      if (!l.code) continue;
+      seen.add(l.code);
+      if (l.code === 'allskills') assert.ok(Number(l.max) <= 1, `seed ${seed}: +${l.max} all skills on Leaf`);
+      if (l.code === 'res-all') assert.ok(Number(l.max) < 40, `seed ${seed}: +${l.max} all resistances on Leaf`);
+    }
+  }
+  assert.ok(seen.size > 15, `Leaf only ever gets ${[...seen].join(', ')}`);
+});
+
+test('strength matching applies to Generate mods and challenges from 19 on', () => {
+  assert.equal(ir.matchesItemStrength(0), true);
+  assert.equal(ir.matchesItemStrength(18), false); // Krampusnacht launched without it
+  assert.equal(ir.matchesItemStrength(19), true);
+  assert.equal(ir.matchesItemStrength(0, true), false); // a running Archipelago room
+});
+
 test('refused with other challenges and Forgotten Arts', async () => {
   await assert.rejects(build(1, { itemRando: 2, weeklyEnabled: true, weekNumber: 17 }), /Item randomization/);
   await assert.rejects(build(1, { itemRando: 2, forgottenArts: true }), /Item randomization/);
@@ -377,4 +475,18 @@ test('option helpers', () => {
   assert.equal(opt.itemRandoParam(0), '');
   assert.equal(opt.itemRandoParam(2), 'items=2');
   assert.equal(opt.itemRandoCacheSegment(0), '');
+});
+
+test('strength matching: no item gets the same stat twice', () => {
+  for (let seed = 1; seed <= 40; seed++) for (const level of [1, 2]) {
+    const vanilla = itemTables();
+    const { tables } = rerollItems(seed, level, true);
+    for (const [name, groups] of Object.entries(TABLES)) for (const [i, row] of tables[name].rows.entries()) for (const names of groups) {
+      const keys = rows => rows.filter(l => l.code && l.code !== 'state').map(l => `${l.code}|${l.par}`);
+      const now = keys(readLines(tables[name], row, names));
+      const was = keys(readLines(vanilla[name], vanilla[name].rows[i], names));
+      if (new Set(was).size < was.length) continue; // vanilla repeats one itself
+      assert.equal(new Set(now).size, now.length, `seed ${seed} L${level} ${name} ${row[0]}: ${now.join(', ')}`);
+    }
+  }
 });

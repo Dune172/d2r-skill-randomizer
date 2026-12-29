@@ -303,7 +303,7 @@ export default function BuildOptionsPanel({
               <div className="flex items-center gap-2.5">
                 <label htmlFor="b-itemRando" className="text-sm text-[#c8a870] whitespace-nowrap flex items-center">
                   Item stats
-                  <Tip text="Rerolls the stats on unique items, set items, set bonuses and runewords. New stats come from vanilla items of the same kind and level. Partly random rerolls about half of each item's stats. Class items (orbs, staves, pelts, class sets and so on) keep their class: their skill bonuses are for that class and its shuffled trees." />
+                  <Tip text="Rerolls the stats on unique items, set items, set bonuses and runewords. Each stat is swapped for one of similar strength, taken from vanilla items of the same kind and of the same level or lower. Partly random rerolls about half of each item's stats. Class items (orbs, staves, pelts, class sets and so on) keep their class: their skill bonuses are for that class and its shuffled trees." />
                 </label>
                 <Select id="b-itemRando" value={value.itemRando} onChange={v => set('itemRando', normalizeItemRando(v))}>
                   {ITEM_RANDO_LEVELS.map(l => <option key={l} value={l}>{ITEM_RANDO_LABELS[l]}</option>)}

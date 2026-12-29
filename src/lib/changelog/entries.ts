@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.368',
+    date: 'December 2026',
+    tagline: 'Random item stats now swap like for like',
+    notes: [
+      'With random item stats, each stat is now swapped for one of similar strength. A small bonus no longer turns into something like +4 to all skills, and a great stat no longer turns into +1 light radius',
+      'New stats come from items of the same level or lower, so a low-level runeword such as Leaf gets stats that low-level items really have',
+      'Drawbacks such as reduced light radius only swap with other drawbacks',
+      'This applies to the Item stats option on the Generate page and in the Class Builder. The same seed now rolls different item stats; skills and monsters stay the same, and items you already found keep their stats',
+      'Krampusnacht and Archipelago rooms keep the item stats they started with',
+    ],
+  },
+  {
     version: 'v0.367',
     date: 'December 2026',
     tagline: 'Monster shuffle’s monsters are visible again in mods for players without Reign of the Warlock',
