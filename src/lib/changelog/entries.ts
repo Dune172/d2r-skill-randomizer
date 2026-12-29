@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.369',
+    date: 'December 2026',
+    tagline: 'Skill tree names and shapeshift notes now show in every game language',
+    notes: [
+      'If you play in a language other than English, the skill tabs still had their old names (German showed “Dämon” over a shuffled tree). They now read Skill Tree 1, 2 and 3 in your language, and so do items that add to one tree, such as “+1 to Skill Tree 3”',
+      'The “Usable while Shapeshifted” note on skills now shows in all 13 languages too',
+      'The translations are ours, not Blizzard’s. If one reads oddly in your language, tell us on Discord',
+      'Download your seed again to get this. Your skills, items, monsters and characters stay the same, and English text hasn’t changed',
+    ],
+  },
+  {
     version: 'v0.368',
     date: 'December 2026',
     tagline: 'Random item stats now swap like for like',
