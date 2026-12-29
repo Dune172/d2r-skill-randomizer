@@ -245,6 +245,9 @@ export function updateSkillDescSynergies(
   skillByName: Map<string, { skilldesc: string }>,
   strNameToSkillName: Map<string, string>, // vanilla str name → skill name
   rng: SeededRNG,
+  /** Filled, when given, with skill name → (original synergy skill → classmate) for the
+   *  slots only the tooltip names, so a missile formula can follow them (missile-synergies.ts). */
+  displayPicks?: Map<string, Map<string, string>>,
 ): Map<string, Map<string, string>> {
   const updates = new Map<string, Map<string, string>>();
 
@@ -327,6 +330,11 @@ export function updateSkillDescSynergies(
         if (!newStrName) continue;
         mapping.set(unresolved[i], newStrName);
         usedNames.add(pickName);
+        const origSkillName = strNameToSkillName.get(unresolved[i]);
+        if (displayPicks && origSkillName) {
+          if (!displayPicks.has(skill.skill)) displayPicks.set(skill.skill, new Map());
+          displayPicks.get(skill.skill)!.set(origSkillName, pickName);
+        }
       }
     }
 

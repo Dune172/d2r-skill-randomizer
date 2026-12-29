@@ -90,6 +90,40 @@ const BARB_SEQNUM_SKILLS = new Set(['Leap', 'Leap Attack']);
 // so fall these back to SC when shuffled off the Sorceress.
 const SQ_SEQUENCE_TUNED_SKILLS = new Set(['Lightning', 'Chain Lightning']);
 
+// Sequence skills any class can run, the Necromancer included: the game's sequences for them
+// are the same for every class, and hd-animations.ts gives every model the clips.
+const ANY_CLASS_SEQUENCES = new Set(['Inferno', 'Arctic Blast']);
+
+/**
+ * Jab off the Amazon: three swings of Zeal's kind instead of one sequence with three hits.
+ * Only the Amazon's model has a clip with three thrusts, and the game plays one clip per
+ * sequence whatever its steps or loop count say (tried in game 2026-12-29), so anyone else
+ * hit three times in one swing. Damage, attack rating, mana and the spear requirement stay.
+ * Param2 is how much of the swing is wound back after a hit: 50% as for Strafe, because
+ * Zeal's 100% takes about twice as long as the Amazon's Jab.
+ *
+ * Mercenaries and monsters run Jab as a sequence of their own, and a changed row under it
+ * crashes the game (Duriel), so generateMod points them at a vanilla copy (isSwingJab).
+ */
+const SWING_JAB: Readonly<Record<string, string>> = {
+  srvstfunc: '37', srvdofunc: '13', cltstfunc: '53', cltdofunc: '21',
+  anim: 'A1', seqtrans: 'A1', seqnum: '', seqinput: '', calc1: '3', Param2: '50',
+};
+
+/** Whether a row holds SWING_JAB, given the skill whose mechanics it runs. */
+export function isSwingJab(headers: readonly string[], row: readonly string[], mechanics: string): boolean {
+  return mechanics === 'Jab' && row[headers.indexOf('srvdofunc')] === SWING_JAB.srvdofunc;
+}
+
+// Voice grunts of the Amazon and the Barbarian. The game plays a stsoundclass only for the
+// class in the charclass column, so these stay quiet when another class gets the skill from an
+// item; the shuffle changes that column, and a Necromancer grunted like an Amazon. The
+// Barbarian's war cries are left alone: the shout is the skill's only sound.
+const CLASS_GRUNTS = new Set([
+  'amazon_jab_1', 'amazon_dodge_1', 'amazon_impale_1',
+  'barbarian_grunt_small_1', 'barbarian_grunt_large_1', 'barbarian_leap_1', 'barbarian_leapattack_1',
+]);
+
 // The engine's S3 action lock is Druid-only: the server's mode-change gate
 // (D2Game PlrModes, D2MOO sub_6FC81890) returns "interruptible" for
 // PLRMODE_SPECIAL3 whenever dwClassId != PCLASS_DRUID. On any other host the
@@ -103,17 +137,21 @@ const S3_LOCK_CLASS: ClassCode = 'dru';
 
 function pickBestAnim(
   skill: SkillEntry,
+  /** The skill whose mechanics the row runs: the skill itself, unless it is a substitute. */
+  mechanics: string,
   originalAnim: string,
   supported: Set<string>,
 ): string {
+  if (originalAnim === 'SQ' && ANY_CLASS_SEQUENCES.has(mechanics)) return 'SQ';
+
   // Preserve SQ for skills whose mechanics require it (action-lock or channeling loop).
   if (originalAnim === 'SQ' && supported.has('SQ') &&
-      (SQ_DEPENDENT_SKILLS.has(skill.skill) || CHANNELED_SQ_SKILLS.has(skill.skill))) {
+      (SQ_DEPENDENT_SKILLS.has(mechanics) || CHANNELED_SQ_SKILLS.has(mechanics))) {
     return 'SQ';
   }
 
   // Sorceress-tuned SQ sequences don't animate off-class; cast them as plain SC.
-  if (SQ_SEQUENCE_TUNED_SKILLS.has(skill.skill)) return 'SC';
+  if (SQ_SEQUENCE_TUNED_SKILLS.has(mechanics)) return 'SC';
 
   const category = getSkillCategory(skill);
   if (category === 'default') {
@@ -161,7 +199,12 @@ export function writeSkillsRows(
   placements: SkillPlacement[],
   prereqAssignments: Map<string, PrereqAssignment>,
   /** QoL "any skill on left click" (src/lib/qol.ts): the left-click rule below covers native-class skills too. */
-  opts: { allLeftClick?: boolean } = {},
+  opts: {
+    allLeftClick?: boolean;
+    /** Row name → the skill whose mechanics it runs (resolveMechanics). The rules below name
+     *  skills, and a substitute keeps the dropped skill's name; absent keeps older mods as they are. */
+    mechanicsOf?: ReadonlyMap<string, string>;
+  } = {},
 ): void {
   // Build lookup: skill name → placement
   const skillToPlacement = new Map<string, SkillPlacement>();
@@ -198,11 +241,13 @@ export function writeSkillsRows(
   const leftskillIdx = safeGetCol(headers, 'leftskill', 194);
   const aurastateIdx = safeGetCol(headers, 'aurastate', COL.aurastate);
   const srvstfuncIdx = safeGetCol(headers, 'srvstfunc', 4);
+  const soundIdxs = ['stsound', 'stsoundclass'].map(c => headers.indexOf(c)).filter(i => i >= 0);
 
   for (const row of rows) {
     const skillName = row[0]; // skill column is always first
     const placement = skillToPlacement.get(skillName);
     if (!placement) continue;
+    const mechanics = opts.mechanicsOf?.get(skillName) ?? skillName;
 
     const classDef = CLASS_BY_CODE.get(placement.targetClass);
     if (!classDef) continue;
@@ -222,7 +267,7 @@ export function writeSkillsRows(
     if (!isNativeClass && !isFormOnly && supportedAnims && animIdx >= 0) {
       const originalAnim = row[animIdx];
       if (originalAnim) {
-        const bestAnim = pickBestAnim(placement.skill, originalAnim, supportedAnims);
+        const bestAnim = pickBestAnim(placement.skill, mechanics, originalAnim, supportedAnims);
         const isSameAnim = bestAnim === originalAnim;
 
         row[animIdx] = bestAnim;
@@ -238,13 +283,13 @@ export function writeSkillsRows(
             // would create an infinite loop and permanently freeze the character.
             // Exception: channeled-SQ skills intentionally use seqtrans=SQ (channel loop).
             const origSeqtrans = row[seqtransIdx];
-            const isChanneled = CHANNELED_SQ_SKILLS.has(placement.skill.skill);
+            const isChanneled = CHANNELED_SQ_SKILLS.has(mechanics);
             if (origSeqtrans === 'SQ' && !isChanneled) {
               // Non-channeled SQ→SQ seqtrans creates an infinite loop on any class that
               // supports SQ (e.g. Cleave/Mirrored Blades on Paladin). Break it by exiting
               // to A1 (recovery swing) if available, otherwise SC.
               row[seqtransIdx] = supportedAnims.has('A1') ? 'A1' : 'SC';
-            } else if (origSeqtrans && !supportedAnims.has(origSeqtrans)) {
+            } else if (origSeqtrans && !supportedAnims.has(origSeqtrans) && !ANY_CLASS_SEQUENCES.has(mechanics)) {
               // Unsupported seqtrans would freeze the game; pick the safest supported exit.
               row[seqtransIdx] = supportedAnims.has('A1') ? 'A1' : 'SC';
             }
@@ -257,8 +302,8 @@ export function writeSkillsRows(
         // whenever the SQ animation is kept (isSameAnim=true).
         // Also always clear for BARB_SEQNUM_SKILLS: their seqnum is a Barbarian-specific
         // SQ sub-sequence index that fires the landing event at the wrong frame on other classes.
-        const preserveSeq = isSameAnim && CHANNELED_SQ_SKILLS.has(placement.skill.skill);
-        const clearBarbSeq = BARB_SEQNUM_SKILLS.has(placement.skill.skill);
+        const preserveSeq = isSameAnim && CHANNELED_SQ_SKILLS.has(mechanics);
+        const clearBarbSeq = BARB_SEQNUM_SKILLS.has(mechanics);
         if ((!preserveSeq && !isSameAnim) || clearBarbSeq) {
           if (seqnumIdx >= 0)   row[seqnumIdx]   = '';
           if (seqinputIdx >= 0) row[seqinputIdx] = '';
@@ -305,6 +350,16 @@ export function writeSkillsRows(
       row[aurastateIdx] = '';
     }
 
+    if (!isNativeClass && opts.mechanicsOf && mechanics === 'Jab') {
+      row[headers.indexOf('calc2')] = row[headers.indexOf('calc1')]; // the damage bonus moves over
+      for (const [column, value] of Object.entries(SWING_JAB)) row[headers.indexOf(column)] = value;
+    }
+
+    // Another class's voice (see CLASS_GRUNTS). Mods from before the engine reference fixes keep it.
+    if (!isNativeClass && opts.mechanicsOf) {
+      for (const idx of soundIdxs) if (CLASS_GRUNTS.has(row[idx])) row[idx] = '';
+    }
+
     // Smite has NO start function (srvstfunc/cltstfunc both blank) — on the
     // Paladin its hardcoded srvdofunc=150 drives the whole action including
     // the animation, but on any other class the engine applies the hit with
@@ -313,7 +368,7 @@ export function writeSkillsRows(
     // animates fine cross-class with no client func) so the engine runs the
     // normal walk-to-range → play anim → fire dofunc-on-trigger-frame flow.
     // The native Paladin row is left untouched.
-    if (!isNativeClass && skillName === 'Smite' && srvstfuncIdx >= 0) {
+    if (!isNativeClass && mechanics === 'Smite' && srvstfuncIdx >= 0) {
       row[srvstfuncIdx] = '32';
     }
 
@@ -346,7 +401,7 @@ export function writeSkillsRows(
       const isPassive = !!placement.skill.passiveitype;
       const finalAnim = animIdx >= 0 ? row[animIdx] : '';
       const animSafeInForm = !finalAnim || finalAnim === 'A1' || finalAnim === 'SC';
-      if (row[restrictIdx] !== '2' && animSafeInForm && !SHIFTED_FORM_BLOCKED.has(placement.skill.skill) && (cat === 'melee' || cat === 'aura' || isPassive)) {
+      if (row[restrictIdx] !== '2' && animSafeInForm && !SHIFTED_FORM_BLOCKED.has(mechanics) && (cat === 'melee' || cat === 'aura' || isPassive)) {
         row[restrictIdx] = '1';
       }
     }

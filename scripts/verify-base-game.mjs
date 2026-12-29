@@ -66,7 +66,7 @@ async function build(seed, extra = {}) {
   return { modName, savepath, files, table };
 }
 
-function checkMod(mod, label) {
+function checkMod(mod, label, raceClass = null) {
   const names = [...mod.files.keys()];
   const txt = names.filter(n => n.endsWith('.txt') && n.includes('/data/global/'));
   assert.ok(txt.length > 5, `${label}: no table files`);
@@ -114,6 +114,14 @@ function checkMod(mod, label) {
   assert.equal(warRow[startSkill], srcWar[startSkill], `${label}: Warlock StartSkill changed`);
   for (const r of charstats.rows) {
     if (!r[0] || r[0] === 'Warlock' || r[0] === 'Expansion') continue;
+    // A Race Mode filler class whose first row is all locked mercenary skills has none to
+    // start with (about 1 race seed in 250). It can't be played; the race class always has one.
+    if (!r[startSkill]) {
+      const code = { Amazon: 'ama', Sorceress: 'sor', Necromancer: 'nec', Paladin: 'pal', Barbarian: 'bar', Druid: 'dru', Assassin: 'ass' }[r[0]];
+      assert.ok(raceClass && r[0] !== raceClass, `${label}: ${r[0]} has no StartSkill`);
+      assert.ok(!skills.rows.some(s => s[cc] === code && s[skills.headers.indexOf('reqlevel')] === '1'), `${label}: ${r[0]} has a level 1 skill but no StartSkill`);
+      continue;
+    }
     const own = skills.rows.find(s => s[0] === r[startSkill]);
     assert.ok(own, `${label}: ${r[0]} StartSkill ${r[startSkill]} is not a skill`);
   }
@@ -147,7 +155,7 @@ test('base-game mods: tables in excel/base, seven classes shuffled, Warlock unto
 test('base-game mods with Race Mode and Monster Shuffle', async () => {
   for (const seed of [7, 8, 15, 16, 23, 64, 1000, 4242]) {
     const mod = await build(seed, { raceMode: true, enemyShuffle: true, playersEnabled: true, playersCount: 3, playersActs: [1, 2, 3, 4, 5], xpMultiplier: 2, xpActs: [1, 2, 3, 4, 5], xpDifficulties: [0, 1, 2] });
-    checkMod(mod, `race seed ${seed}`);
+    checkMod(mod, `race seed ${seed}`, CLASS_NAMES[pickRaceClassIndex(seed, true)]);
     const race = CLASS_NAMES[pickRaceClassIndex(seed, true)];
     assert.notEqual(race, 'Warlock', `race seed ${seed}`);
     assert.ok(mod.savepath.startsWith(`seed${seed}base`), mod.savepath);

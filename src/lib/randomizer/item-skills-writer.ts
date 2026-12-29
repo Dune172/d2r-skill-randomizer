@@ -325,6 +325,24 @@ export function remapSetAndRunewordSkills(
 }
 
 /**
+ * Remap the skill lines of cubemain.txt (`mod 1..5` + `mod 1..5 param`) by the uniqueitems
+ * rules. The Hit Power crafts name Frost Nova by its vanilla row index (`gethit-skill` 44),
+ * which holds some other skill once reorderSkillsRows moves the rows. Must run before
+ * anything appends recipes that already use final rows. Mutates the rows in place.
+ */
+export function remapCubeSkills(
+  cubemain: { headers: string[]; rows: string[][] },
+  placements: SkillPlacement[],
+  idMapping: Map<number, number> | undefined,
+  rerollRng?: SeededRNG,
+): void {
+  const resolve = makeItemSkillResolver(placements, idMapping, rerollRng);
+  const slots = cubemain.headers.flatMap((h, i): [number, number][] =>
+    /^(b |c )?mod \d$/.test(h) ? [[i, cubemain.headers.indexOf(`${h} param`)]] : []);
+  for (const row of cubemain.rows) remapRowSkills(row, slots, undefined, resolve);
+}
+
+/**
  * Remap class-restricted `skill` and `charged` mod params in magic affix files.
  *
  * After the skill shuffle, class-specific item affixes (e.g. charged suffixes on

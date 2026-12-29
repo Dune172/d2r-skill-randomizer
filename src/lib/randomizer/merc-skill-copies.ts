@@ -161,6 +161,22 @@ export function pointMercenaryMonstatsAtCopies(
 }
 
 /**
+ * Points every monster that names one of `skills` at its copy, keeping the slot's own
+ * sequence and level. For skills whose row was changed but not substituted (SWING_JAB in
+ * skills-writer.ts): Duriel, the beetles and the lancers keep the vanilla Jab.
+ */
+export function pointMonstersAtCopies(monstats: Table, skills: ReadonlySet<string>, copies: readonly MercSkillCopy[]): number {
+  const copyOf = new Map(copies.filter(c => skills.has(c.skill)).map(c => [c.skill, c.copy]));
+  const skillCols = [1, 2, 3, 4, 5, 6, 7, 8].map(i => monstats.headers.indexOf(`Skill${i}`)).filter(c => c !== -1);
+  let renamed = 0;
+  for (const row of monstats.rows) for (const c of skillCols) {
+    const copy = copyOf.get(row[c]?.trim() ?? '');
+    if (copy) { row[c] = copy; renamed++; }
+  }
+  return renamed;
+}
+
+/**
  * Points every missiles.txt row whose Skill names a copied skill at the copy. A missile
  * takes its damage from the skill its Skill column names, at the owner's level in that
  * skill (race-mode.ts), so the copy's missiles would otherwise read the substituted row

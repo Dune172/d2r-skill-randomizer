@@ -37,6 +37,8 @@ export function runPlacement(
     ownClassCount?: number;
     /** Left-out classes (src/lib/skill-mix.ts); absent or empty is none. */
     leftOutClasses?: readonly ClassCode[];
+    /** Shuffle the class skills the HD animation files made movable (engineRefFixes). */
+    unlockClassSkills?: boolean;
   },
 ) {
   const partial = input.shuffleShare !== undefined && input.shuffleShare < 1;
@@ -60,6 +62,7 @@ export function runPlacement(
     ...(input.levelBalance ? { levelBalance: true } : {}),
     ...(input.ownClassCount && !partial ? { ownClassCount: input.ownClassCount } : {}),
     ...(input.leftOutClasses && input.leftOutClasses.length > 0 ? { leftOutClasses: input.leftOutClasses } : {}),
+    ...(input.unlockClassSkills ? { unlockClassSkills: true } : {}),
   };
   const skills = subset ? input.skills.filter(s => active.has(s.charclass)) : input.skills;
   const placed = placeSkills(rng, skills, treeAssignments, Object.keys(opts).length > 0 ? opts : undefined);

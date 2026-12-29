@@ -7,6 +7,9 @@
  *
  * Run with: node scripts/verify-hardcoded-pin.mjs
  *
+ * Generate seeds shuffle the skills in UNLOCKED_CLASS_SKILLS (Zeal, Inferno...), so those are
+ * not listed here; scripts/verify-engine-refs.mjs covers them.
+ *
  * Checks:
  *   1. Per seed: each hardcoded skill either appears on its native class
  *      or is absent entirely (never on a non-native class).
@@ -23,10 +26,6 @@ const HARDCODED = {
   'Leap Attack': 'bar',
   'Whirlwind': 'bar',
   'Dragon Flight': 'ass',
-  'Fend': 'ama',
-  'Inferno': 'sor',
-  'Arctic Blast': 'dru',
-  'Zeal': 'pal',
 };
 
 async function generateAndFetch(seed) {

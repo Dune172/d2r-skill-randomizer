@@ -18,6 +18,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.370',
+    date: 'December 2026',
+    tagline: 'Zeal, Strafe, Jab, Fend, Inferno and Arctic Blast can now land on any class',
+    notes: [
+      'Zeal, Strafe, Jab, Fend, Inferno and Arctic Blast now shuffle like any other skill, so any class can get them. Before, they stayed on their own class and were left out of half of all seeds. You still need the right weapon: a bow or crossbow for Strafe, a spear or javelin for Jab and Fend',
+      'Jab on any class but the Amazon is now three separate swings, because only the Amazon has a three-hit jab animation. Damage and mana cost are the same. Like Zeal, it moves on to another enemy in reach between swings. Mercenaries and monsters keep the original Jab',
+      'Characters now play the right animation for shuffled skills. Lightning, Charge, Blade Fury, Cleave and others could hit or cast while your character stood still. Skills on a class that has no animation of its own for them borrow a similar swing or cast',
+      'The same goes for mercenaries and monsters whose skills were shuffled, such as Duriel’s charge',
+      'Your character no longer grunts in the Amazon’s or Barbarian’s voice when using their attacks, such as Jab, Strafe or Bash. The Barbarian’s war cries still sound like the Barbarian',
+      'Synergies now work for the fire left by Meteor, Immolation Arrow, Molten Boulder and Armageddon, for Fist of the Heavens’ bolts, for the Miasma, Abyss and Flame Wave skills, and for Phoenix Strike. The tooltip named a skill in your tree, but the damage still used the old one, usually on another class',
+      'A skill that stands in for one that was left out now gets the synergies in its own tooltip',
+      'Hit Power crafts cast Frost Nova again. They cast whatever skill had taken its place, sometimes a passive that did nothing',
+      'Monster shuffle: the quills that Quill Rats shoot in new areas are visible in HD again',
+      'Downloads are about a quarter smaller. Every mod carried a second copy of the skill icons that the game doesn’t use',
+      'Playing a seed from the Generate page or the Class Builder? Finish that character on the mod you have. The same seed now makes different skill trees, so a new download would scramble that character’s skills',
+      'Krampusnacht and Archipelago rooms keep their skills and synergies, so they are safe to download again. The changes start with the January challenge',
+    ],
+  },
+  {
     version: 'v0.369',
     date: 'December 2026',
     tagline: 'Skill tree names and shapeshift notes now show in every game language',
