@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { SkillSubstitute } from './skill-placer';
+import { resolveMechanics } from './skill-mechanics';
 
 /**
  * Remap data/hd/global/excel/controllerskillsettings.json to the shuffled skill rows.
@@ -61,15 +62,7 @@ export function buildControllerSkillSettings(
     if (rowName) entryBySkillName.set(rowName, e);
   }
 
-  // Replay the route's in-place row overwrite, in list order: each dropped row
-  // copies its source row as it stands at that moment. A source that was itself
-  // overwritten EARLIER passes on what it received; one overwritten LATER (Race
-  // Mode turns a kept substitute's source into Prayer afterwards) does not.
-  const mechanicsOf = new Map<string, string>();
-  for (const sub of substitutes) {
-    const source = sub.sourceSkill.skill;
-    mechanicsOf.set(sub.droppedSkill.skill, mechanicsOf.get(source) ?? source);
-  }
+  const mechanicsOf = resolveMechanics(substitutes);
 
   const usedIds = new Set<number>();
   settings.controllerskilldata = vanillaEntries.map(e => {

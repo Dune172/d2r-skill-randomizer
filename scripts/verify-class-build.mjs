@@ -29,9 +29,12 @@ function load(name) {
 const { loadSkills, loadTreeGrid } = load('src/lib/data-loader.ts');
 const { createRNG } = load('src/lib/randomizer/seed.ts');
 const { CLASS_DEFS } = load('src/lib/randomizer/config.ts');
-const { HARDCODED_CLASS_SKILLS, SKILL_CLASS_EXCLUSIONS, COPACEMENT_REQUIRES, orderedFilledSlots } =
+const { lockedClassSkills, SKILL_CLASS_EXCLUSIONS, COPACEMENT_REQUIRES, orderedFilledSlots } =
   load('src/lib/randomizer/skill-placer.ts');
-const { runPlacement } = load('src/lib/randomizer/placement-step.ts');
+const placement = load('src/lib/randomizer/placement-step.ts');
+// Builds and partial shuffles are Generate page mods, which shuffle the unlocked class skills.
+const runPlacement = (rng, input) => placement.runPlacement(rng, { ...input, unlockClassSkills: true });
+const LOCKED = lockedClassSkills(true);
 const cb = load('src/lib/builder/class-build.ts');
 const { encodeClassBuild, decodeClassBuild, encodeClassBuildSet, decodeClassBuildSet } = load('src/lib/builder/class-build-codec.ts');
 const { resolveClassBuild } = load('src/lib/builder/class-build-server.ts');
@@ -124,14 +127,14 @@ test('placement keeps the fixed class verbatim and leaves a perfect bijection', 
       // Nothing locked ends up working on a foreign class, and no exclusions are broken.
       const subs = new Set(placed.substitutes.map(s => s.droppedSkill.skill));
       for (const p of placed.placements) {
-        const pinned = HARDCODED_CLASS_SKILLS[p.skill.skill];
+        const pinned = LOCKED[p.skill.skill];
         if (pinned && pinned !== p.targetClass) assert.ok(subs.has(p.skill.skill), `${tag} ${p.skill.skill} live on ${p.targetClass}`);
         if (!subs.has(p.skill.skill)) assert.ok(!SKILL_CLASS_EXCLUSIONS[p.targetClass]?.has(p.skill.skill), tag);
       }
       // Substitutes never land on the fixed class.
       assert.ok(placed.substitutes.every(s => s.targetClass !== def.code), tag);
       // The fixed class's own unplaced locked skills were dropped, not placed live elsewhere.
-      for (const [name, cls] of Object.entries(HARDCODED_CLASS_SKILLS)) {
+      for (const [name, cls] of Object.entries(LOCKED)) {
         if (cls === def.code && !Object.values(spec.slots).includes(name)) assert.ok(subs.has(name), `${tag} ${name}`);
       }
       // Co-placement keys off the fixed class sit with a peer (or are substitutes).

@@ -3,8 +3,8 @@ import { CLASS_DEFS } from '../randomizer/config';
 import { createRNG } from '../randomizer/seed';
 import {
   COPACEMENT_REQUIRES,
-  HARDCODED_CLASS_SKILLS,
   SKILL_CLASS_EXCLUSIONS,
+  lockedClassSkills,
   orderedFilledSlots,
 } from '../randomizer/skill-placer';
 
@@ -91,9 +91,12 @@ export function pruneSlots(spec: ClassBuild, pages: TreePage[]): ClassBuild {
 // ---------------------------------------------------------------------------
 // Rules
 
+/** Builds are Generate page mods, which shuffle UNLOCKED_CLASS_SKILLS (engineRefFixes). */
+const LOCKED_SKILLS = lockedClassSkills(true);
+
 /** Why `skill` may never sit on `classCode`, or null when it may. */
 export function blockReason(skillName: string, classCode: ClassCode): string | null {
-  const pinnedTo = HARDCODED_CLASS_SKILLS[skillName];
+  const pinnedTo = LOCKED_SKILLS[skillName];
   if (pinnedTo && pinnedTo !== classCode) {
     return `Only works on ${classNameOf(pinnedTo)} — the game picks its animation by class.`;
   }
@@ -306,7 +309,7 @@ export function fillEmptySlots(
   // fill that left them out would turn them into stand-ins (or, once every class
   // is hand-built, leave them with nowhere to go at all).
   // A locked skill with a partner (Fury needs Wearwolf) brings the partner along.
-  const own = (s: BuildSkill) => HARDCODED_CLASS_SKILLS[s.skill] === spec.classCode;
+  const own = (s: BuildSkill) => LOCKED_SKILLS[s.skill] === spec.classCode;
   const ownPartners = new Set(pool.filter(own).flatMap(s => partnersFor(s) ?? []));
   const first = (s: BuildSkill) => own(s) || ownPartners.has(s.skill);
   // Partners go ahead of the skills that need them, so both fit in one pass.

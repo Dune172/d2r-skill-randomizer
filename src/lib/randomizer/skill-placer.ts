@@ -26,6 +26,21 @@ export function levelBalancedPlacement(weekNumber: number, archipelago = false):
   return weekNumber === 0 || weekNumber >= LEVEL_BALANCE_FROM_CHALLENGE;
 }
 
+/**
+ * The first challenge built with the engine reference fixes: remapped cube recipes and
+ * missile synergies, animation rules that follow a substitute's real mechanics, HD
+ * animation files that follow the shuffled rows (hd-animations.ts), and with those files
+ * the skills in UNLOCKED_CLASS_SKILLS shuffled like any other. The unlock changes trees, so
+ * a challenge or Archipelago room already being played must stay without it.
+ */
+export const ENGINE_REF_FIXES_FROM_CHALLENGE = 19;
+
+/** Whether this mod gets the engine reference fixes (week 0 = not a challenge). */
+export function engineRefFixes(weekNumber: number, archipelago = false): boolean {
+  if (archipelago) return false;
+  return weekNumber === 0 || weekNumber >= ENGINE_REF_FIXES_FROM_CHALLENGE;
+}
+
 /** Levels between a skill's vanilla requirement and the row it sits in. */
 function levelDrift(skill: SkillEntry, row: number): number {
   return Math.abs((ROW_TO_LEVEL[row] ?? 1) - skill.reqlevel);
@@ -125,6 +140,24 @@ export const HARDCODED_CLASS_SKILLS: Readonly<Record<string, ClassCode>> = {
   'Weapon Block': 'ass',
 };
 
+/**
+ * Skills in HARDCODED_CLASS_SKILLS that shuffle freely in mods with the engine reference
+ * fixes. Their server functions never check the class (D2MOO SkillAma, SkillSor); they
+ * stood still off their own class because the HD model looks their clips up by skills.txt
+ * row, and hd-animations.ts now supplies those on every class. The game itself ships
+ * Zeal, Inferno and Arctic Blast clips for all eight classes, for items that grant them.
+ */
+export const UNLOCKED_CLASS_SKILLS: ReadonlySet<string> = new Set([
+  'Zeal', 'Inferno', 'Arctic Blast', 'Jab', 'Fend', 'Strafe',
+]);
+
+/** The skills that stay on their own class, by class, with or without the unlock. */
+export function lockedClassSkills(unlocked: boolean): Readonly<Record<string, ClassCode>> {
+  return unlocked ? STILL_LOCKED : HARDCODED_CLASS_SKILLS;
+}
+const STILL_LOCKED: Readonly<Record<string, ClassCode>> = Object.fromEntries(
+  Object.entries(HARDCODED_CLASS_SKILLS).filter(([name]) => !UNLOCKED_CLASS_SKILLS.has(name)));
+
 // Skills outside HARDCODED_CLASS_SKILLS that still get the seeded 50% drop
 // coin flip. Used for shapeshift-form attack skills: when kept, they go in
 // the shuffle pool and are funneled to the form-host class via
@@ -220,6 +253,8 @@ export function placeSkills(
      * draws exactly the same RNG as before.
      */
     leftOutClasses?: readonly ClassCode[];
+    /** Shuffle UNLOCKED_CLASS_SKILLS like any other skill (engineRefFixes). */
+    unlockClassSkills?: boolean;
   },
 ): { placements: SkillPlacement[]; droppedSkillNames: Set<string>; substitutes: SkillSubstitute[] } {
   // Drop categorization: a skill is dropped if (a) the user explicitly excluded it
@@ -232,6 +267,7 @@ export function placeSkills(
   // With a fixed class, every branch added for it is gated on `fixed` so a
   // normal seed consumes exactly the same RNG draws as before.
   const excludeSkills = opts?.excludeSkills;
+  const lockedSkills = lockedClassSkills(opts?.unlockClassSkills === true);
   // The classes being shuffled (all eight, or the original seven for a base-game mod).
   const classDefs = opts?.classes ?? CLASS_DEFS;
   // One or more hand-built classes (a multi-class build fixes several).
@@ -246,7 +282,7 @@ export function placeSkills(
   // substitutes on another class.
   const forcedDrops = new Set<string>();
   if (fixed) {
-    for (const [name, cls] of Object.entries(HARDCODED_CLASS_SKILLS)) {
+    for (const [name, cls] of Object.entries(lockedSkills)) {
       if (isFixed(cls) && !fixedNames.has(name)) forcedDrops.add(name);
     }
     for (const [name, peers] of Object.entries(COPACEMENT_REQUIRES)) {
@@ -283,7 +319,7 @@ export function placeSkills(
       }
     }
     if (excludeSkills?.has(skill.skill)) {
-      dropOn((HARDCODED_CLASS_SKILLS[skill.skill] ?? skill.charclass) as ClassCode, skill);
+      dropOn((lockedSkills[skill.skill] ?? skill.charclass) as ClassCode, skill);
       continue;
     }
     if (leftOut && leftOutSet.has(skill.charclass as ClassCode)) {
@@ -291,7 +327,7 @@ export function placeSkills(
       spreadDrops.push(skill);
       continue;
     }
-    const hardcodedClass = HARDCODED_CLASS_SKILLS[skill.skill];
+    const hardcodedClass = lockedSkills[skill.skill];
     if (hardcodedClass !== undefined && rng.next() >= 0.5) {
       dropOn(hardcodedClass, skill);
       continue;
@@ -309,7 +345,7 @@ export function placeSkills(
   const pinnedByClass = new Map<ClassCode, SkillEntry[]>();
   const shufflePool: SkillEntry[] = [];
   for (const skill of keptSkills) {
-    if (skill.skill in HARDCODED_CLASS_SKILLS) {
+    if (skill.skill in lockedSkills) {
       const cls = skill.charclass as ClassCode;
       if (!pinnedByClass.has(cls)) pinnedByClass.set(cls, []);
       pinnedByClass.get(cls)!.push(skill);
@@ -639,17 +675,17 @@ export function placeSkills(
   }
 
   const levelBalance = opts?.levelBalance === true;
-  resolveExclusions(placements, isFixed, levelBalance, stayHome);
-  resolveCoplacements(placements, droppedSkillNames, isFixed, levelBalance, stayHome);
+  resolveExclusions(placements, lockedSkills, isFixed, levelBalance, stayHome);
+  resolveCoplacements(placements, lockedSkills, droppedSkillNames, isFixed, levelBalance, stayHome);
   if (levelBalance) {
     const locked = (p: SkillPlacement) => isFixed(p.targetClass) || partialLocked.has(p.skill.skill);
-    balanceLevels(placements, substitutes, p => locked(p) || droppedSkillNames.has(p.skill.skill), stayHome);
+    balanceLevels(placements, lockedSkills, substitutes, p => locked(p) || droppedSkillNames.has(p.skill.skill), stayHome);
     // Again with the substitutes, which were dealt each class's last slots whatever their
     // level (a Teleport copy at level 30): sort them in with the rest of their class. Skills
     // are traded with other classes only where that leaves something out of range, so most
     // classes keep the skills the first pass gave them. Challenge 18 was live when this was
     // added and all of its classes do, so characters already started keep their skills.
-    balanceLevels(placements, substitutes, locked, stayHome);
+    balanceLevels(placements, lockedSkills, substitutes, locked, stayHome);
   }
 
   // reorderSkillsRows (skills-writer.ts) lays skills.txt out in contiguous
@@ -677,7 +713,7 @@ export function placeSkills(
  * is allowed on C. Swaps just the skill entries, leaving slot geometry intact.
  */
 function resolveExclusions(
-  placements: SkillPlacement[], isFixed: (cls: ClassCode) => boolean, levelAware = false, stayHome: ReadonlySet<string> = new Set(),
+  placements: SkillPlacement[], lockedSkills: Readonly<Record<string, ClassCode>>, isFixed: (cls: ClassCode) => boolean, levelAware = false, stayHome: ReadonlySet<string> = new Set(),
 ): void {
   for (let i = 0; i < placements.length; i++) {
     const p = placements[i];
@@ -702,7 +738,7 @@ function resolveExclusions(
       if (excluded.has(partner.skill.skill)) continue;
 
       // Can't pull a pinned skill off its native class.
-      if (partner.skill.skill in HARDCODED_CLASS_SKILLS) continue;
+      if (partner.skill.skill in lockedSkills) continue;
       // Nor an own-class skill kept at home (src/lib/skill-mix.ts).
       if (stayHome.has(partner.skill.skill)) continue;
 
@@ -752,6 +788,7 @@ export const COPACEMENT_REQUIRES: Record<string, string[]> = {
  */
 function resolveCoplacements(
   placements: SkillPlacement[],
+  lockedSkills: Readonly<Record<string, ClassCode>>,
   droppedSkillNames: Set<string>,
   isFixed: (cls: ClassCode) => boolean,
   levelAware = false,
@@ -815,7 +852,7 @@ function resolveCoplacements(
       if (partner.targetClass !== destClass) continue;
       if (peerSet.has(partner.skill.skill)) continue; // don't displace the peer itself
       // Can't pull a pinned skill off its native class.
-      if (partner.skill.skill in HARDCODED_CLASS_SKILLS) continue;
+      if (partner.skill.skill in lockedSkills) continue;
       // Nor an own-class skill kept at home (src/lib/skill-mix.ts).
       if (stayHome.has(partner.skill.skill)) continue;
       // Can't use another coplacement-key skill as a partner (would undo its swap).
@@ -884,6 +921,7 @@ function pickSwapPartner(
  */
 function balanceLevels(
   placements: SkillPlacement[],
+  lockedSkills: Readonly<Record<string, ClassCode>>,
   substitutes: readonly SkillSubstitute[],
   locked: (p: SkillPlacement) => boolean,
   stayHome: ReadonlySet<string> = new Set(),
@@ -892,7 +930,7 @@ function balanceLevels(
   const shownAsSubstitute = new Set(substitutes.map(s => `${s.targetClass}:${s.sourceSkill.skill}`));
   const substituteNames = new Set(substitutes.map(s => s.droppedSkill.skill));
   const mobile = (skill: SkillEntry) =>
-    !(skill.skill in HARDCODED_CLASS_SKILLS) && !coplacement.has(skill.skill) && !substituteNames.has(skill.skill)
+    !(skill.skill in lockedSkills) && !coplacement.has(skill.skill) && !substituteNames.has(skill.skill)
     && !stayHome.has(skill.skill);
   const canLiveOn = (skill: SkillEntry, cls: ClassCode) =>
     !SKILL_CLASS_EXCLUSIONS[cls]?.has(skill.skill) && !shownAsSubstitute.has(`${cls}:${skill.skill}`);

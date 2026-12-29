@@ -143,4 +143,16 @@
 // v88: the skill tab names, the "Usable while
 // Shapeshifted" line and the item lines that name a tab are rewritten in all 13 languages,
 // not only enUS. Text in skills.json and item-modifiers.json only; English is unchanged.
-export const PIPELINE_VERSION = 88;
+// v89: Generate page and Class Builder mods and challenges from 19 on (engineRefFixes):
+// cubemain.txt ships with its skill refs remapped (the nine Hit Power crafts named Frost
+// Nova by its vanilla row); missile damage uses the synergies the tooltips name
+// (missile-synergies.ts), also for substitutes; animation rules follow a substitute's real
+// mechanics; the class, mercenary and monster HD animation files ship with their skills.txt
+// rows moved to the seed's (hd-animations.ts); and with those, Zeal, Inferno, Arctic Blast,
+// Jab, Fend and Strafe shuffle like any other skill (UNLOCKED_CLASS_SKILLS). The unlock
+// re-rolls every tree. Off the Amazon, Jab is three Zeal-style swings (SWING_JAB), and
+// monsters and mercenaries use a vanilla copy of its row; the Amazon's and Barbarian's
+// attack grunts are blank off-class. Challenges 1-18 and Archipelago rooms keep their trees and tables.
+// Every mod: monster shuffle's private quill projectiles get HD models (missiles.json), and
+// the icon copies under global/ui/spells/, which the game never read, are gone (16 MB).
+export const PIPELINE_VERSION = 89;
