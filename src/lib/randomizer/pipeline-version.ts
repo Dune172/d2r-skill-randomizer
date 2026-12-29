@@ -136,7 +136,11 @@
 // global/excel/, beside excel/base/. Their added rows (monster shuffle copies, superunique
 // aura copies) were invisible in HD, because the art is found through the row in
 // global/excel/monstats.txt, which stayed vanilla (confirmed in game). Base-game mods only.
-// v88 (v87 is the item-strength change, PR 68): the skill tab names, the "Usable while
+// v87: random item stats swap each line for one of similar strength (item-line-strength.ts)
+// from the item's level band or below, for Generate page and Class Builder mods and
+// challenges from 19 on. Challenge 18 and Archipelago rooms keep the old draw. Mods with
+// vanilla items are unchanged.
+// v88: the skill tab names, the "Usable while
 // Shapeshifted" line and the item lines that name a tab are rewritten in all 13 languages,
 // not only enUS. Text in skills.json and item-modifiers.json only; English is unchanged.
 export const PIPELINE_VERSION = 88;

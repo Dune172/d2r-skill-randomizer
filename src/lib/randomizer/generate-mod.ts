@@ -42,7 +42,7 @@ import { applyTeleportStaffUnique, applyBloodRavenQuestDrop, applyHoradricCube }
 import { writeHirelingRows } from '@/lib/randomizer/hireling-writer';
 import { remapClassItemSkills, remapUniqueItemSkills, remapSetAndRunewordSkills } from '@/lib/randomizer/item-skills-writer';
 import {
-  applyClassSkills, randomizeItemProperties, type ItemRandoLevel, type ItemRandoReport,
+  applyClassSkills, matchesItemStrength, randomizeItemProperties, type ItemRandoLevel, type ItemRandoReport,
   SETITEM_PROP_NAMES, SETITEM_APROP_NAMES, SET_PARTIAL_NAMES, SET_FULL_NAMES, RUNEWORD_PROP_NAMES,
 } from '@/lib/randomizer/item-randomizer';
 import { activeClassDefs } from '@/lib/randomizer/config';
@@ -689,7 +689,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
         itemRandoReport = randomizeItemProperties({
           uniqueitems: ui, ...setTables,
           armor: txt('armor.txt'), weapons: txt('weapons.txt'), misc: txt('misc.txt'), itemtypes: txt('itemtypes.txt'),
-        }, itemRando, createRNG(seed ^ 0x4954454d), { vanilla: skills, placements }); // 'ITEM'
+        }, itemRando, createRNG(seed ^ 0x4954454d), { vanilla: skills, placements }, // 'ITEM'
+          matchesItemStrength(weekNumber, ap !== undefined));
       }
       ui.rows = remapUniqueItemSkills(ui.headers, ui.rows, placements, idMapping, procRerollRng);
       if (startingTeleportStaff) {
