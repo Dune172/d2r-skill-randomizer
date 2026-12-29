@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "d2": {
+      "type": "http",
+      "url": "https://mcp.diablo2.org"
+    }
+  }
+}
