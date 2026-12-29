@@ -58,6 +58,7 @@ import { krampusAssetFiles, useKrampusUnit, monsterStringsWithKrampus, presentAs
 import { MUTATIONS } from '@/lib/mutations/registry';
 import { mutationSavepathSuffix } from '@/lib/mutations/custom';
 import { buildGambleTable } from '@/lib/randomizer/mutations/house-always-wins';
+import { appendShapeshiftMarker, localesOf, skillTreeLabel } from '@/lib/randomizer/skill-strings';
 import { MYSTERY_ICON, applyMysteryStrings, hideSkillDetailLines } from '@/lib/randomizer/mutations/mystery-box';
 import chatPanelRaw from '@/lib/randomizer/ui/chatpanel.json';
 import chatPanelHdRaw from '@/lib/randomizer/ui/chatpanelhd.json';
@@ -543,7 +544,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // SkillPage 1). So the tab strip reads Skill Tree 1/2/3 left-to-right, and the
   // matching item strings (StrSklTabItem*, keyed by SkillPage via charstats.txt
   // StrSkillTab1/2/3) must read "Skill Tree 4-P" for SkillPage P. Keep the two in
-  // sync or items name the wrong tree.
+  // sync or items name the wrong tree. Other languages get skillTreeLabel(locale, N).
   const SKILL_CATEGORY_OVERRIDES: { id: number; Key: string; enUS: string }[] = [
     { id: 11193, Key: 'SkillCategoryAm1', enUS: 'Skill Tree 1' },
     { id: 11194, Key: 'SkillCategoryAm2', enUS: 'Skill Tree 2' },
@@ -575,10 +576,13 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // Using the complete file ensures proc item skill names (and all other keys) resolve
   // correctly — D2R already ships this exact file so it will not reject it.
   // Use the module-level cache (loadSkillStrings) and clone so mutations don't corrupt it.
-  const skillStringsEntries = loadSkillStrings().map(e => ({ ...e })) as { Key: string; enUS: string }[];
+  const skillStringsEntries = loadSkillStrings().map(e => ({ ...e }));
   for (const override of SKILL_CATEGORY_OVERRIDES) {
     const entry = skillStringsEntries.find(e => e.Key === override.Key);
-    if (entry) entry.enUS = override.enUS;
+    if (!entry) continue;
+    const tab = Number(override.Key.slice(-1));
+    for (const locale of localesOf(entry)) entry[locale] = skillTreeLabel(locale, tab);
+    entry.enUS = override.enUS;
   }
 
   // Append a "Usable while Shapeshifted" marker to the long-description string of every
@@ -600,12 +604,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
         const strLong = skilldescToStrLong.get(row[skilldescIdx]);
         if (strLong) flaggedKeys.add(strLong);
       }
-      const MARKER = '\n\nUsable while Shapeshifted';
       for (const entry of skillStringsEntries) {
-        if (!flaggedKeys.has(entry.Key)) continue;
-        if (!entry.enUS) continue;
-        if (entry.enUS.endsWith(MARKER)) continue;
-        entry.enUS = entry.enUS + MARKER;
+        if (flaggedKeys.has(entry.Key)) appendShapeshiftMarker(entry);
       }
     }
   }
