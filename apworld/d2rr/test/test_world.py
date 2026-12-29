@@ -186,6 +186,8 @@ class TestCainCheckWithClosedActs(D2RRTestBase):
         for d in range(2):
             self.assertIn(ids.quest_location_name(d, *ids.SEARCH_FOR_CAIN), names)
         self.assertTrue(self.world.fill_slot_data()["search_for_cain"])
+        # He is a check here, so the mod must not hand it out.
+        self.assertNotIn("cainRescued", self.world.fill_slot_data()["mod_options"])
 
 
 class TestUniversalTrackerKeepsTheCainCheck(D2RRTestBase):
@@ -223,7 +225,8 @@ class TestOnlyActTwoOpen(D2RRTestBase):
 
 
 class TestModSettingsAreTheSitesDefaults(D2RRTestBase):
-    """With no settings in the YAML, the mod is the one rooms made before 0.9.0 got."""
+    """With no settings in the YAML, the mod is the one rooms made before 0.9.0 got, but with
+    Cain rescued from the start (0.12.0), which keeps Tristram open."""
 
     def test_defaults(self) -> None:
         self.assertEqual(self.world.fill_slot_data()["mod_options"], {
@@ -233,6 +236,7 @@ class TestModSettingsAreTheSitesDefaults(D2RRTestBase):
             "disableChat": False, "seasonal": False, "teleportStaff": False,
             "teleportStaffSource": "Corpsefire", "teleportStaffLevel": 1, "teleportStaffSpeed": True,
             "startingCube": True, "anyClassItems": False, "itemStats": 0, "mercenaryAuras": True,
+            "cainRescued": True,
         })
 
 
@@ -254,6 +258,7 @@ class TestModSettingsReachTheMod(D2RRTestBase):
             "disableChat": True, "seasonal": True, "teleportStaff": True,
             "teleportStaffSource": "Coldworm the Burrower", "teleportStaffLevel": 18, "teleportStaffSpeed": False,
             "startingCube": False, "anyClassItems": True, "itemStats": 2, "mercenaryAuras": False,
+            "cainRescued": True,
         })
 
 
@@ -467,7 +472,7 @@ class TestQuestItemShuffle(D2RRTestBase):
         self.assertEqual(settings.pool, quest_shuffle.LATEST_POOL)
         self.assertTrue(settings.bosses)
         self.assertEqual(sorted(placed.values()),
-                         sorted(quest_shuffle.key_items(settings.pool, settings.start_with_cube)
+                         sorted(settings.keys()
                                 + quest_shuffle.filler_items(settings.pool, settings.bosses)))
         for spot, code in placed.items():
             self.assertTrue(quest_shuffle.can_host(quest_shuffle.location(spot), code), f"{code} at {spot}")
@@ -487,17 +492,22 @@ class TestQuestItemShuffle(D2RRTestBase):
             self.assertNotIn(ids.quest_location_name(d, *ids.SEARCH_FOR_CAIN), names)
         self.assertFalse(self.world.fill_slot_data()["search_for_cain"])
 
-    def test_tristram_waits_for_the_scroll(self) -> None:
+    def test_tristram_is_open_without_the_scroll(self) -> None:
+        self.assertNotIn("bks", self.world.quest_placement.values())
         for d in range(self.world.goal_difficulty + 1):
             name = self.world._tristram_name(d)
             entrance = self.multiworld.get_entrance(f"{self.world._region_name(d, 0)} -> {name}", self.player)
             state = self._items_only()
-            self.assertFalse(entrance.access_rule(state))
-            state.collect(_event(self.world, rules.quest_item_event_name("bks", d)), prevent_sweep=True)
             self.assertTrue(entrance.access_rule(state))
             region = self.multiworld.get_region(name, self.player)
             self.assertIn(ids.area_location_name(d, ids.AREA_LABELS.index("Tristram")),
                           {loc.name for loc in region.locations})
+
+    def test_the_amulet_lies_before_the_palace(self) -> None:
+        settings = self.world._quest_settings()
+        spot = next(s for s, code in self.world.quest_placement.items() if code == "vip")
+        self.assertEqual(quest_shuffle.spot_act(spot), 2)
+        self.assertEqual(settings.gate(quest_shuffle.location(spot)), "none")
 
     def test_the_lairs_wait_for_the_recipe_items(self) -> None:
         for gate, act, needs in ((ids.TAL_RASHA, 1, ("box", "msf", "vip")),
@@ -532,6 +542,29 @@ class TestQuestItemShuffle(D2RRTestBase):
         self.assertBeatable(False)
         self.collect_all_but([])
         self.assertBeatable(True)
+
+
+class TestTrackerRebuildsAnOlderRoom(D2RRTestBase):
+    """A room made with apworld 0.11.0 has the Scroll of Inifuss in its shuffle (pool 2). A
+    tracker rebuilding it keeps Tristram behind the Scroll, as the room's logic had it."""
+    options = {"goal_boss": "mephisto", "quest_item_shuffle": "objects", "open_acts": "acts_2_to_3"}
+
+    def test_tristram_still_waits_for_the_scroll(self) -> None:
+        old = quest_shuffle.Settings(True, False, [2, 3], 2)
+        world = self.world
+        world.quest_pool = 2
+        world.quest_placement = quest_shuffle.shuffle(world.random, old)
+        self.assertIn("bks", world.quest_placement.values())
+        self.multiworld.regions.entrance_cache[self.player].clear()
+        self.multiworld.regions.location_cache[self.player].clear()
+        self.multiworld.regions.region_cache[self.player].clear()
+        world.create_regions()
+        entrance = self.multiworld.get_entrance(
+            f"{world._region_name(0, 0)} -> {world._tristram_name(0)}", self.player)
+        state = CollectionState(self.multiworld)
+        self.assertFalse(entrance.access_rule(state))
+        state.collect(_event(world, rules.quest_item_event_name("bks", 0)), prevent_sweep=True)
+        self.assertTrue(entrance.access_rule(state))
 
 
 class TestQuestItemShuffleObjectsOnly(D2RRTestBase):

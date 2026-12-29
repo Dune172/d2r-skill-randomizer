@@ -183,9 +183,9 @@ class QuestItemShuffle(Choice):
     D2R Randomizer site. Logic knows every spot, and your quest log names each item's act.
 
     Moved: the Horadric Cube (unless you start with it), the Staff of Kings, the Amulet of
-    the Viper (within Act II), the Scroll of Inifuss, Khalim's Eye, Brain and Heart, the
-    Horadric Malus, Lam Esen's Tome and Wirt's Leg, plus the Gidbinn when bosses hold items.
-    Khalim's Flail stays with the Council.
+    the Viper (within Act II), Khalim's Eye, Brain and Heart, the Horadric Scroll, the
+    Horadric Malus, Lam Esen's Tome and Wirt's Leg, plus the Gidbinn and a Jade Figurine
+    when bosses hold items. Khalim's Flail stays with the Council.
 
     objects: chests, altars and the other quest objects hold them.
     objects_and_bosses: Andariel, Duriel, Blood Raven, the Countess and other named
@@ -286,8 +286,8 @@ class OpenActs(Choice):
     """The acts that are open from the start, as with Open Acts on the D2R Randomizer site.
     The app makes your character with those towns' waypoints active, so you load it instead
     of creating one. Duriel and Mephisto still need their quests (and Horadric Keys, when
-    those are on); the other acts open as in the base game. The Search for Cain is not a
-    check, because leaving Act I before freeing Cain closes it.
+    those are on); the other acts open as in the base game. Cain starts rescued, so
+    Tristram is open, and The Search for Cain is not a check.
 
     None: the acts open in order, and you create your character yourself.
 

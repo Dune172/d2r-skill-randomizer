@@ -25,7 +25,7 @@ const BEFORE_0_9 = {
   keyItems: false, pooledStats: false, enemyShuffle: false, enablePrereqs: true, disableChat: false, seasonal: false,
   xpMultiplier: 1, xpActs: [1, 2, 3, 4, 5], xpDifficulties: [1, 2, 3], shuffleAmount: 100, teleportStaffLevel: 0,
   teleportStaffDropSource: 'Corpsefire', teleportStaffSpeed: false, startingCube: true, anyClassItems: false,
-  itemRando: 0, hirelingAura: true, openActs: [], hardcore: false, starterName: '', questShuffle: null,
+  itemRando: 0, hirelingAura: true, openActs: [], hardcore: false, starterName: '', questShuffle: null, cainRescued: false,
 };
 
 test('a room from an older apworld keeps its mod and cache key', () => {
@@ -67,6 +67,11 @@ test('a quest placement is read, sorted, and keyed; old rooms are unchanged', ()
   const s = parseApModOptions({ openActs: true, questShuffle: { v: 2, bosses: true, placements } });
   assert.deepEqual(s.questShuffle, q);
   assert.match(apSlotCacheFlags(s), /^oq2b-[0-9a-f]{16}$/);
+  // Cain rescued: only with open acts, its own cache key, and nothing new for a quest room.
+  assert.equal(apSlotCacheFlags(parseApModOptions({ openActs: true })), 'o');
+  assert.equal(apSlotCacheFlags(parseApModOptions({ openActs: true, cainRescued: true })), 'o-cain');
+  assert.equal(parseApModOptions({ cainRescued: true }).cainRescued, false);
+  assert.equal(apSlotCacheFlags(parseApModOptions({ openActs: true, cainRescued: true, questShuffle: { v: 2, bosses: true, placements } })), apSlotCacheFlags(s));
   // The same placement in another order gives the same key; another placement another.
   const again = parseApModOptions({ openActs: true, questShuffle: { v: 2, bosses: true, placements: { 'inifuss-tree': 'bks', 'wirt': 'msf', 'andariel': 'qhr' } } });
   assert.equal(apSlotCacheFlags(again), apSlotCacheFlags(s));
@@ -77,7 +82,7 @@ test('a quest placement is read, sorted, and keyed; old rooms are unchanged', ()
 });
 
 test('a malformed quest placement is an error, never silently off', () => {
-  for (const bad of [true, 'x', [], { v: 3, bosses: true, placements: {} }, { v: 1, placements: {} },
+  for (const bad of [true, 'x', [], { v: 4, bosses: true, placements: {} }, { v: 1, placements: {} },
     { v: 1, bosses: true }, { v: 1, bosses: true, placements: [] }, { v: 1, bosses: true, placements: { wirt: 5 } },
     { v: 1, bosses: true, placements: { '../x': 'bks' } }]) {
     const q = parseApQuestShuffle(bad);

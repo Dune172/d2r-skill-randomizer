@@ -303,7 +303,23 @@ without leaving town).
     which leaving Act I does, the Inifuss handler refuses the Scroll wherever it lies. With
     Cain rescued the stones are inert and Tristram should open from the portal timer
     (`docs/open-acts/HANDOFF.md`, step 6), so the Scroll gate in logic is conservative.
-    Believed, not yet seen in game.
+    Seen in game on 2026-12-29: the portal is open.
+  - **Pool 3 (apworld 0.12.0)** follows from that: Tristram is open from the start and the
+    Scroll is out of the shuffle. The world keeps the Scroll gate only for a room that has the
+    Scroll in its placement (0.11.0 rooms, rebuilt by a tracker). The Summoner and Fire Eye
+    are behind the Palace, which needs the Amulet; the Amulet always lies at a free Act II
+    spot, so their checks and items need no rule beyond Act II. Chains vary between rooms
+    (`_roll_shape`), and the Horadric Scroll and a Jade Figurine move too. Rooms carry their
+    pool version, so running ones keep their shuffle. An Act III that starts open always
+    holds an item you need.
+  - **Cain rescued in every open-acts room (apworld 0.12.0, Andrew's choice: Tristram must
+    always be open).** The world sends `mod_options.cainRescued` when acts start open and the
+    room has no Cain check, with or without the quest shuffle, and the site then marks his
+    quest done in the starter (`rescueCain`). That settles "Still open: Tristram" above for new
+    rooms: its area check, Griswold, Wirt's Leg and a staff from Griswold are always in reach.
+    Older rooms don't send it and keep their starter. With no acts open there is no starter,
+    and Cain stays a check. The site must accept pool 3 before a
+    room sends it: deploy the site before publishing the apworld elsewhere.
 - **Towns are never checks**, on any difficulty: neither the town nor its waypoint
   (`ids.TOWNS`). A character begins each act standing in its town with the waypoint
   active, so they paid out points for nothing; a new character had two before it could

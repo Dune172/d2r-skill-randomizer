@@ -214,7 +214,7 @@ class D2RRWorld(World):
             return
         # The starter character begins with Cain rescued, so his stones open Tristram in every
         # game. Without a starter, leaving Act I closes his quest, and the game then refuses
-        # the Scroll of Inifuss wherever it lies.
+        # the Scroll of Inifuss, which Tristram would need.
         if not self.options.open_acts:
             logging.warning(
                 "D2R Randomizer: %s's quest_item_shuffle needs Open Acts (any choice but none); "
@@ -314,8 +314,10 @@ class D2RRWorld(World):
                 self.multiworld.regions.append(regions[name])
             return regions[name]
 
-        # With the quest items shuffled, Tristram is a region of its own behind the Scroll of
-        # Inifuss, holding its area, Griswold and Cain.
+        # With the quest items shuffled, Tristram is a region of its own, holding its area,
+        # Griswold and Cain. Rooms made before apworld 0.12.0 have the Scroll of Inifuss in the
+        # shuffle and keep Tristram behind it. Since then it is open from the start: the
+        # starter begins with Cain rescued, and the Cairn Stones need no Scroll.
         in_tristram: dict[str, str] = {}
         if self.quest_placement is not None:
             griswold = next(i for i, (su, _) in enumerate(ids.SUPER_UNIQUES) if su == "Griswold")
@@ -343,7 +345,8 @@ class D2RRWorld(World):
                 if act == 0:
                     act_one = here
                     if self.quest_placement is not None:
-                        here.connect(region(self._tristram_name(d)), None, rules.has_quest_item(self, d, "bks"))
+                        here.connect(region(self._tristram_name(d)), None,
+                                     rules.has_quest_item(self, d, "bks") if "bks" in self.quest_items_moved() else None)
                 previous = here
 
                 # Act II and Act III each end in a lair behind a Cube recipe; the next
@@ -374,7 +377,8 @@ class D2RRWorld(World):
                         place(self._region_name(d, act), ids.kill_location_name(d, i), ids.kill_location_id(d, i))
 
                 # Quest-item shuffle: a locked event for each item, at its spot. The gates and
-                # the quests that need an item read these.
+                # the quests that need an item read these. Spots behind the Palace need no rule
+                # of their own: the Amulet that opens it always lies at a free spot of the same act.
                 for spot, code in (self.quest_placement or {}).items():
                     if quest_shuffle.spot_act(spot) != act + 1:
                         continue
@@ -556,4 +560,8 @@ class D2RRWorld(World):
         }
         if quest is not None:
             slot_data["mod_options"]["questShuffle"] = quest
+        # Leaving Act I closes Cain's quest, and Tristram with it. Without a Cain check, the
+        # starter character can begin with him rescued, so Tristram is open in every game.
+        if self.options.open_acts and not self.cain_check:
+            slot_data["mod_options"]["cainRescued"] = True
         return slot_data

@@ -159,7 +159,7 @@ export function render() {
   const latest = pool.LATEST_POOL;
   const items = Object.values(pool.ITEMS);
   const spots = pool.LOCATIONS;
-  const since = v => (v ?? 1) === 1 ? '1' : `${v} (new)`;
+  const since = v => (v ?? 1) === latest ? `${latest} (new)` : String(v ?? 1);
   line(
     '## Quest items shuffled inside your world',
     '',
@@ -173,8 +173,12 @@ export function render() {
     '- The same placement holds on every difficulty.',
     '- The Search for Cain is not a check with it on: leaving Act I with Cain in his cage would',
     '  close his quest, and the game then refuses the Scroll of Inifuss wherever it lies.',
-    `- Pool versions: 1 is the original 9 items and 17 spots (seeds made before the launch, and`,
-    `  challenge 18 for good); ${latest} adds the rest below. Ids are a contract: added, never renamed.`,
+    '- Pool versions: 1 is the original 9 items and 17 spots (seeds made before the launch, and',
+    '  challenge 18 for good). 2 is the rooms made with apworld 0.11.0. 3 is rooms made since',
+    '  0.12.0 and the Generate page from 2027. A room or seed keeps its version, and ids are a',
+    '  contract: added, never renamed.',
+    '- In pool 3 each gated place rolls whether it holds an item you need (the Palace and',
+    '  Duriel 60% each, with bosses), so rooms do not all run the same chain.',
     '',
     '### Items',
     '',
@@ -188,7 +192,7 @@ export function render() {
     else if (i.objectOnly) where.push('object spots only');
     if (i.needsOperatingMode) where.push('objects with an operating animation');
     if (i.code === 'box') where.push('left out when the slot starts with the Cube');
-    if (i.code === 'bks') where.push('stays on its tree on the Generate page when every act starts closed');
+    if (i.code === 'bks') where.push('stays on its tree on the Generate page when every act starts closed', 'from pool 3, left out when Act II starts open, so never in a room');
     line(`| ${i.name} | \`${i.code}\` | ${i.key ? 'key' : 'filler'} | ${ACT_NAMES[i.vanillaAct - 1]} | ${since(i.since)} | ${where.join('; ') || 'any spot'} |`);
   }
   line(
@@ -201,7 +205,7 @@ export function render() {
     '| Spot | Id | Kind | Act | Behind | Pool | Can give |',
     '|---|---|---|---|---|---|---|',
   );
-  const BEHIND = { none: '', tristram: 'Tristram (Scroll)', duriel: 'Tal Rasha\'s Chamber' };
+  const BEHIND = { none: '', tristram: 'Tristram (Scroll; open from pool 3)', palace: 'the Palace (Amulet; from pool 3)', duriel: 'Tal Rasha\'s Chamber' };
   for (const l of spots) {
     const can = items.filter(i => pool.canHost(l, i, modes)).map(i => `\`${i.code}\``).join(' ');
     const kind = l.kind === 'boss' ? 'boss' : l.withBosses ? 'object (with bosses only)' : 'object';
@@ -217,8 +221,11 @@ export function render() {
     '',
     '### What the logic gates on them',
     '',
-    '- Tristram (its area, Griswold, Wirt\'s body): the Scroll of Inifuss. With Cain rescued the',
-    '  Cairn Stones should open Tristram from the start; the logic waits for the Scroll anyway.',
+    '- Tristram (its area, Griswold, Wirt\'s body): nothing. With Cain rescued the Cairn Stones',
+    '  open it from the start (seen in game). Rooms from apworld 0.11.0 still wait for the Scroll',
+    '  of Inifuss.',
+    '- The Palace (the Summoner, Fire Eye): the Amulet of the Viper, which always lies at a free',
+    '  Act II spot, so checks there need no rule beyond Act II.',
     '- Tal Rasha\'s Chamber (Duriel and everything after): the Horadric Cube (unless you start with',
     `  it), the Staff of Kings and, from pool 2, the Amulet of the Viper.`,
     '- The Durance of Hate (Mephisto): the Cube and Khalim\'s Heart, Eye and Brain.',
@@ -228,9 +235,9 @@ export function render() {
     '',
     '### Not shuffled',
     '',
-    'Khalim\'s Flail, the Jade Figurine and Golden Bird, the Horadric Scroll, the Book of Skill and',
-    'the Potion of Life: the game drops or grants each in code, so a moved copy would only be a',
-    'second source. Acts IV and V keep their quest items.',
+    'Khalim\'s Flail, the Golden Bird, the Book of Skill and the Potion of Life: the game drops or',
+    'grants each in code, so a moved copy would only be a second source. The Jade Figurine\'s own',
+    'drop in Act III stays too, beside the shuffled one. Acts IV and V keep their quest items.',
     '',
   );
   return out.join('\n');

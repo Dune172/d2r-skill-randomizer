@@ -1,5 +1,5 @@
 """The quest-item shuffle's fill, for the world: a port of the site's
-src/lib/randomizer/open-acts/fill.ts (sweep, attempt, interesting, beatable).
+src/lib/randomizer/open-acts/fill.ts (sweep, rollShape, attempt, interesting, beatable).
 
 The world chooses where the quest items go, so its logic knows the spots, and sends the
 placement to the site in mod_options; the site checks it against the same pool and
@@ -50,9 +50,26 @@ def spot_name(spot: str) -> str:
     return location(spot)[_NAME]
 
 
-def key_items(pool: int, start_with_cube: bool) -> list[str]:
+def cain_rescued(open_acts: Iterable[int]) -> bool:
+    """The site's cainRescued: starters with Act II open begin with Cain rescued, so the
+    Cairn Stones open Tristram by themselves and the Scroll of Inifuss does nothing."""
+    return 2 in open_acts
+
+
+def gate_of(loc: Location, open_acts: Iterable[int], pool: int) -> str:
+    """The site's gateOf: the gate that applies in this pool version."""
+    gate = loc[_GATE]
+    if gate == "palace":
+        return "palace" if pool >= 3 else "none"
+    if gate == "tristram":
+        return "none" if pool >= 3 and cain_rescued(open_acts) else "tristram"
+    return gate
+
+
+def key_items(pool: int, start_with_cube: bool, open_acts: Iterable[int]) -> list[str]:
     return [code for code, row in ITEMS.items()
-            if row[_I_SINCE] <= pool and row[_I_KEY] and not (start_with_cube and code == "box")]
+            if row[_I_SINCE] <= pool and row[_I_KEY] and not (start_with_cube and code == "box")
+            and not (code == "bks" and pool >= 3)]
 
 
 def filler_items(pool: int, bosses: bool) -> list[str]:
@@ -71,6 +88,8 @@ def gate_open(gate: str, owned: set, pool: int) -> bool:
         return True
     if gate == "tristram":
         return "bks" in owned
+    if gate == "palace":
+        return "vip" in owned
     return "box" in owned and "msf" in owned and (pool < 2 or "vip" in owned)
 
 
@@ -79,7 +98,7 @@ def goal_reached(owned: set) -> bool:
 
 
 def can_reach(loc: Location, owned: set, open_acts: list[int], pool: int) -> bool:
-    if not gate_open(loc[_GATE], owned, pool):
+    if not gate_open(gate_of(loc, open_acts, pool), owned, pool):
         return False
     return loc[_ACT] != 3 or 3 in open_acts or gate_open("duriel", owned, pool)
 
@@ -97,6 +116,12 @@ class Settings:
 
     def start(self) -> list[str]:
         return ["box"] if self.start_with_cube else []
+
+    def keys(self) -> list[str]:
+        return key_items(self.pool, self.start_with_cube, self.open_acts)
+
+    def gate(self, loc: Location) -> str:
+        return gate_of(loc, self.open_acts, self.pool)
 
 
 def sweep(locs: list[Location], placed: dict, start: Iterable[str], s: Settings) -> tuple[set, list[list[str]]]:
@@ -122,9 +147,38 @@ def scroll_pinned(s: Settings) -> bool:
     return s.pool >= 2 and 2 not in s.open_acts
 
 
-def _attempt(rng: Random, s: Settings) -> Optional[dict]:
+RELICS = ("qhr", "qey", "qbr")
+# The site's SHAPE_ODDS and TRIES_PER_SHAPE.
+_ODDS_PALACE, _ODDS_PALACE_STAFF, _ODDS_DURIEL = 0.6, 0.75, 0.6
+TRIES_PER_SHAPE = 50
+
+
+def _roll_shape(rng: Random, s: Settings) -> list[tuple[str, str]]:
+    """The site's rollShape (pool version 3): each gated place rolls whether it holds an item
+    you need. With Act III open the Cube is never gated: the Travincal Council gives one to a
+    player without it. Tristram is open from the start or holds nothing needed."""
+    gates = {s.gate(loc) for loc in active_locations(s.pool, s.bosses)}
+    parts = ["msf"] if s.start_with_cube or 3 in s.open_acts else ["msf", "box"]
+    left = {*parts, *RELICS}
+    shape: list[tuple[str, str]] = []
+
+    def put(gate: str, choices: Iterable[str]) -> None:
+        code = rng.choice([c for c in choices if c in left])
+        left.remove(code)
+        shape.append((gate, code))
+
+    if "palace" in gates and rng.random() < _ODDS_PALACE:
+        staff = any(p in left for p in parts) and rng.random() < _ODDS_PALACE_STAFF
+        put("palace", parts if staff else RELICS)
+    if "duriel" in gates and rng.random() < _ODDS_DURIEL:
+        put("duriel", RELICS)
+    return shape
+
+
+def _attempt(rng: Random, s: Settings, shape: Optional[list[tuple[str, str]]] = None) -> Optional[dict]:
+    """`shape` is given from pool version 3 on; without it the older forced chain applies."""
     locs = active_locations(s.pool, s.bosses)
-    keys = key_items(s.pool, s.start_with_cube)
+    keys = s.keys()
     rng.shuffle(keys)
     placed: dict = {}
     if scroll_pinned(s):
@@ -133,7 +187,14 @@ def _attempt(rng: Random, s: Settings) -> Optional[dict]:
 
     # With bosses, the two-step chain the site builds: a Horadric Staff part behind
     # Tristram and a Khalim organ on Duriel.
-    if s.bosses:
+    if shape is not None:
+        for gate, code in shape:
+            spots = [loc for loc in locs if s.gate(loc) == gate and loc[_ID] not in placed and can_host(loc, code)]
+            if not spots:
+                return None
+            placed[rng.choice(spots)[_ID]] = code
+            keys.remove(code)
+    elif s.bosses:
         staff_part = rng.choice([k for k in keys if k in ("msf", "box")])
         tristram = [loc for loc in locs if loc[_GATE] == "tristram" and can_host(loc, staff_part)]
         organ = rng.choice([k for k in keys if k in ("qhr", "qey", "qbr")])
@@ -148,7 +209,8 @@ def _attempt(rng: Random, s: Settings) -> Optional[dict]:
     for i, code in enumerate(keys):
         _, spheres = sweep(locs, placed, s.start() + keys[i + 1:], s)
         reach = {spot for sphere in spheres for spot in sphere}
-        candidates = [loc for loc in locs if loc[_ID] in reach and loc[_ID] not in placed and can_host(loc, code)]
+        candidates = [loc for loc in locs if loc[_ID] in reach and loc[_ID] not in placed and can_host(loc, code)
+                      and (shape is None or s.gate(loc) == "none")]
         if not candidates:
             return None
         placed[rng.choice(candidates)[_ID]] = code
@@ -166,7 +228,9 @@ def _attempt(rng: Random, s: Settings) -> Optional[dict]:
 def interesting(placed: dict, s: Settings) -> bool:
     locs = {loc[_ID]: loc for loc in active_locations(s.pool, s.bosses)}
     where = {code: locs[spot] for spot, code in placed.items()}
-    keys = key_items(s.pool, s.start_with_cube)
+    keys = s.keys()
+    if s.pool >= 3:
+        return _interesting_v3(where, keys, s)
     moved = sum(1 for k in keys if where[k][_ACT] != ITEMS[k][_I_VANILLA_ACT])
     if moved < min(4, len(keys) - 1):
         return False
@@ -184,16 +248,45 @@ def interesting(placed: dict, s: Settings) -> bool:
     return True
 
 
+def _interesting_v3(where: dict, keys: list[str], s: Settings) -> bool:
+    """The site's interestingV3: enough of the items that can move did, the Staff isn't simply
+    assembled in Act II (a part behind the Palace counts as moved and hidden), and an Act III
+    that starts open holds something you need."""
+    movable = [k for k in keys if ITEMS[k][_I_ONLY_ACT] is None]
+    moved = sum(1 for k in movable
+                if where[k][_ACT] != ITEMS[k][_I_VANILLA_ACT] or s.gate(where[k]) != "none")
+    if moved < min(3, len(movable) - 1):
+        return False
+    if 3 in s.open_acts and not any(where[k][_ACT] == 3 for k in keys):
+        return False
+
+    def plain(code: str) -> bool:
+        return where[code][_ACT] == 2 and s.gate(where[code]) == "none"
+
+    return not (plain("msf") and (s.start_with_cube or plain("box")))
+
+
+def tristram_safe(placed: dict, s: Settings) -> bool:
+    """The site's tristramSafe: from pool 3 on, no needed item in a Tristram that can shut."""
+    return s.pool < 3 or not any(s.gate(loc) == "tristram" and placed.get(loc[_ID]) in s.keys()
+                                 for loc in active_locations(s.pool, s.bosses))
+
+
 def beatable(placed: dict, s: Settings) -> bool:
+    if not tristram_safe(placed, s):
+        return False
     owned, _ = sweep(active_locations(s.pool, s.bosses), placed, s.start(), s)
     return (gate_open("duriel", owned, s.pool) and goal_reached(owned)
-            and all(k in owned for k in key_items(s.pool, s.start_with_cube)))
+            and all(k in owned for k in s.keys()))
 
 
 def shuffle(rng: Random, s: Settings) -> dict:
     """A beatable, interesting placement: spot id -> item code."""
-    for _ in range(MAX_TRIES):
-        placed = _attempt(rng, s)
+    shape = None
+    for tries in range(MAX_TRIES):
+        if s.pool >= 3 and tries % TRIES_PER_SHAPE == 0:
+            shape = _roll_shape(rng, s)
+        placed = _attempt(rng, s, shape)
         if placed is not None and beatable(placed, s) and interesting(placed, s):
             return placed
     raise RuntimeError("D2R Randomizer: no quest-item placement found")

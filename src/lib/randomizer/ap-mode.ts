@@ -105,6 +105,8 @@ export interface ApModeOptions {
    * this placement instead of a fill of its own.
    */
   questShuffle?: ReadonlyMap<string, string>;
+  /** The starter begins with Cain rescued: the room has no Cain check, and Tristram must stay open. */
+  cainRescued?: boolean;
 }
 
 type Table = { headers: string[]; rows: string[][] };

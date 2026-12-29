@@ -2,9 +2,12 @@
 // Generates one seed with Open Acts off and in several settings, downloads each ZIP the
 // way the site does, and checks what changed.
 // Usage: node scripts/verify-open-acts.mjs [baseUrl=http://localhost:3000] [seed=31337]
+// The pool version is the server's (options.ts QUEST_SHUFFLE_LAUNCH); it is read from the first
+// spoiler file and decides which rows may change.
 import AdmZip from 'adm-zip';
 import fs from 'fs';
 import path from 'path';
+import { loadPool } from './gen-ap-quest-tables.mjs';
 
 const base = process.argv[2] ?? 'http://localhost:3000';
 const seed = Number(process.argv[3] ?? 31337);
@@ -46,8 +49,9 @@ const d = `${m}.mpq`;
 const X = `${d}/data/global/excel`;
 const ALLOWED = new Set([`${X}/objects.txt`, `${X}/treasureclassex.txt`, `${X}/monstats.txt`, `${X}/superuniques.txt`,
   `${d}/data/local/lng/strings/quests.json`, `${d}/data/local/lng/strings/vo.json`, 'quest-shuffle.json', `${d}/modinfo.json`]);
-const BOSS_MONSTATS = new Set(['bloodraven', 'andariel', 'radament', 'summoner', 'duriel']);
-const BOSS_SUPERUNIQUES = new Set(['Griswold', 'Radament', 'The Summoner', 'Sarina the Battlemaid', 'Icehawk Riftwing']);
+const POOL = loadPool();
+let poolVersion = null;
+const spots = () => POOL.LOCATIONS.filter(l => (l.since ?? 1) <= poolVersion);
 
 const off = entryMap(await generate(null, ''));
 ok(`off: ${off.size} entries`);
@@ -66,6 +70,10 @@ for (const v of variants) {
   const shuffle = v.shuffle !== false;
   const on = entryMap(await generate(v.oa, v.params));
   const label = v.name;
+  if (poolVersion === null) {
+    poolVersion = JSON.parse(on.get('quest-shuffle.json').toString()).poolVersion ?? 1;
+    ok(`the server shuffles with pool ${poolVersion}`);
+  }
   // 1. Nothing outside the Open Acts files changes.
   for (const [name, data] of off) {
     if (ALLOWED.has(name)) continue;
@@ -86,12 +94,15 @@ for (const v of variants) {
     const vObj = table(fs.readFileSync(path.join(repo, 'data', 'txt', 'objects.txt')));
     const zObj = table(on.get(`${X}/objects.txt`));
     const cls = vObj.h.indexOf('Class'), fn = vObj.h.indexOf('OperateFn');
-    const pool = new Set(['InifussTree', 'Malus', 'Wirt', 'HoradricCubeChest', 'StaffOfKingsChest', 'LamEsensTome', 'KhalimHeartChest', 'KhalimEyeChest', 'KhalimBrainChest']);
+    const init = vObj.h.indexOf('InitFn');
+    const hosts = spots().filter(l => l.kind === 'object');
+    const pool = new Set(hosts.map(l => l.objectClass));
+    const cleared = new Set(hosts.filter(l => l.clearInit).map(l => l.objectClass));
     zObj.rows.forEach((r, i) => {
       const before = vObj.rows[i] ?? [];
       if (r.join('\t') === before.join('\t')) return;
       if (!pool.has(r[cls])) fail(`${label}: objects.txt row ${r[cls]} changed`);
-      if (r.some((c, j) => j !== fn && c !== before[j])) fail(`${label}: objects.txt ${r[cls]} changed beyond OperateFn`);
+      if (r.some((c, j) => j !== fn && c !== before[j] && !(j === init && cleared.has(r[cls]) && c === '0' && r[fn] !== before[fn]))) fail(`${label}: objects.txt ${r[cls]} changed beyond OperateFn`);
     });
     if (zObj.rows.find(r => r[cls] === 'Malus')?.[fn] === '12') fail(`${label}: Malus got the Inifuss handler`);
   }
@@ -101,7 +112,8 @@ for (const v of variants) {
   tcOff.rows.forEach((r, i) => { if (r.join('\t') !== (tcOn.rows[i] ?? []).join('\t')) fail(`${label}: treasureclassex row ${r[0]} changed (only appends allowed)`); });
   if (shuffle && v.bosses && !wrappers.length) fail(`${label}: no boss wrappers`);
   if ((!shuffle || !v.bosses) && wrappers.length) fail(`${label}: boss wrappers with bosses off`);
-  for (const [file, key, bosses] of [['monstats.txt', 'Id', BOSS_MONSTATS], ['superuniques.txt', 'Superunique', BOSS_SUPERUNIQUES]]) {
+  for (const [file, key, bosses] of [
+    ['monstats.txt', 'Id', new Set(spots().map(l => l.monstats))], ['superuniques.txt', 'Superunique', new Set(spots().map(l => l.superunique))]]) {
     const a = table(off.get(`${X}/${file}`)), b = table(on.get(`${X}/${file}`));
     const k = a.h.indexOf(key);
     a.rows.forEach((r, i) => {
@@ -121,10 +133,16 @@ for (const v of variants) {
     const eye = q.find(e => e.Key === 'qstsa3q21').enUS;
     if (v.hints && !/Act I/.test(eye)) fail(`${label}: no act hint in "${eye}"`);
     if (!v.hints && (/Act I/.test(eye) || /Quest items, any difficulty/.test(den))) fail(`${label}: hints off but "${eye}"`);
+    const vo = JSON.parse(on.get(`${d}/data/local/lng/strings/vo.json`).toString('utf8').slice(1));
+    const gossip = vo.find(e => e.Key === 'CainGossip1').enUS;
+    if (v.hints && !/in Act I[ ,].* in Act II[ ,].* in Act III/.test(gossip)) fail(`${label}: Cain gives no counts: "${gossip}"`);
+    if (v.hints && poolVersion >= 3 && /[(]|Khalim|Staff|Cube|Amulet/.test(gossip)) fail(`${label}: Cain names an item: "${gossip}"`);
+    if ([...q, ...vo].some(e => /somewhere in (null|undefined)/.test(e.enUS))) fail(`${label}: a hint points nowhere`);
   }
   if (shuffle && v.spoiler) {
     const s = JSON.parse(on.get('quest-shuffle.json').toString());
     if (!s.playthrough?.some(p => p.key)) fail(`${label}: empty spoiler`);
+    if (poolVersion >= 3 && s.playthrough.some(p => p.item === 'Scroll of Inifuss') === v.acts.includes(2)) fail(`${label}: Scroll of Inifuss in the shuffle is wrong for acts ${v.acts}`);
   }
   const modinfo = JSON.parse(on.get(`${d}/modinfo.json`).toString());
   const wantSavepath = v.acts.length ? `${m}_openacts` : 'D2RRandomizer';

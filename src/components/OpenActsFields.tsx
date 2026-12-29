@@ -50,7 +50,7 @@ export default function OpenActsFields({
           checked={value.shuffle}
           onChange={v => update({ shuffle: v })}
           label="Shuffle quest items (experimental)"
-          tooltip="Moves the Scroll of Inifuss, the Horadric Cube, the Staff of Kings, Khalim's Eye, Brain and Heart and other quest items to new spots across Acts I–III. Every seed is checked to be beatable. Works with any new character, or with open acts."
+          tooltip="Moves the Horadric Cube, the Staff of Kings, Khalim's Eye, Brain and Heart and other quest items to new spots across Acts I–III. Every seed is checked to be beatable. Works with any new character, or with open acts."
         />
         {value.shuffle && (
           <div className="ml-1 pl-3 border-l-2 border-[#7a1010]/60 flex flex-col gap-2">
@@ -59,14 +59,14 @@ export default function OpenActsFields({
               checked={value.bosses}
               onChange={v => update({ bosses: v })}
               label="Bosses can hold quest items"
-              tooltip="Blood Raven, Andariel, Griswold, Radament, the Summoner, Duriel, Battlemaid Sarina and Icehawk Riftwing can carry a quest item. It drops on every kill, so a lost item can be farmed again."
+              tooltip="Act bosses and named monsters in Acts I–III, such as Blood Raven, Radament and Duriel, can carry a quest item. It drops on every kill, so a lost item can be farmed again."
             />
             <Checkbox
               id="questHints"
               checked={value.hints}
               onChange={v => update({ hints: v })}
               label="Hints"
-              tooltip="The quest log and NPC dialogue say which act an item is in, e.g. “Khalim's Eye is somewhere in Act I.” Deckard Cain's gossip tells you how many of the items you need are in each act, and which ones. Turn off to search with no hints."
+              tooltip="The quest log and NPC dialogue say which act an item is in, e.g. “Khalim's Eye is somewhere in Act I.” Deckard Cain's gossip tells you how many of the items you need are in each act. Turn off to search with no hints."
             />
             <Checkbox
               id="questSpoiler"
@@ -135,8 +135,8 @@ export default function OpenActsFields({
         {value.acts.length > 0 && (
           <p className="mt-2 ml-1 pl-3 border-l-2 border-[#c42020]/70 text-xs text-[#e0a070] leading-relaxed">
             Play one of the included starter characters.
-            {value.shuffle && value.acts.includes(3)
-              ? ' The shuffle counts on these acts being open, so a character you create in game will usually get stuck before Duriel.'
+            {value.shuffle
+              ? ' They begin with Cain rescued, which keeps Tristram open. The shuffle counts on that and on the open acts, so a character you create in game can get stuck for good.'
               : ' A character you create in game starts with only Act I open.'}
             {highest >= 4 && ' Acts IV and V hold no quest items: opening them lets you skip ahead'}
             {highest >= 4 && (raceMode ? ', so in a race everyone can head straight there.' : '.')}

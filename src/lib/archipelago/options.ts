@@ -10,7 +10,7 @@
 export const AP_GAME_NAME = 'D2R Randomizer';
 
 /** Versions the page states. Kept beside the options so one check covers both. */
-export const AP_WORLD_VERSION = '0.11.0';
+export const AP_WORLD_VERSION = '0.12.0';
 export const AP_MINIMUM_ARCHIPELAGO = '0.6.7';
 
 interface BaseOption {
@@ -212,7 +212,7 @@ export const AP_OPTIONS: ApOption[] = [
       { value: 'acts_2_to_3', label: 'Acts II and III' }, { value: 'acts_2_to_4', label: 'Acts II, III and IV' },
     ],
     default: 'acts_2_to_3',
-    help: 'The app makes your character with these acts open, so you load it instead of creating one. The Search for Cain is then not a check: leaving Act I before freeing Cain closes it. Act V can’t start open: that would mark Terror’s End, a check, as done.',
+    help: 'The app makes your character with these acts open, so you load it instead of creating one. Cain starts rescued, so Tristram is open and The Search for Cain is not a check. Act V can’t start open: that would mark Terror’s End, a check, as done.',
   },
   {
     key: 'hardcore_starter', label: 'Hardcore starter', group: 'Open Acts', type: 'toggle', default: false,
@@ -249,7 +249,7 @@ export const AP_OPTIONS: ApOption[] = [
       { value: 'objects_and_bosses', label: 'Objects and bosses' },
     ],
     default: 'off',
-    help: 'Moves the Cube, the Staff of Kings, the Viper Amulet, the Scroll of Inifuss, Khalim’s Eye, Brain and Heart and four more quest items to other spots in Acts I–III. They stay in your own game; logic knows every spot and your quest log names each item’s act. Needs a goal of Mephisto or later and Open Acts. Your character starts with Cain rescued (Tristram open), so The Search for Cain is not a check.',
+    help: 'Moves the Cube, the Staff of Kings, the Viper Amulet, Khalim’s Eye, Brain and Heart and other quest items to other spots in Acts I–III. They stay in your own game; logic knows every spot and your quest log names each item’s act. Needs a goal of Mephisto or later and Open Acts. Your character starts with Cain rescued (Tristram open), so The Search for Cain is not a check.',
   },
 ];
 
