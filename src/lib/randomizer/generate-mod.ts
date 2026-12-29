@@ -17,12 +17,16 @@ import fs from 'fs';
 import path from 'path';
 import { createRNG } from '@/lib/randomizer/seed';
 import { loadTreeGrid, loadSkills, loadSkillDescs, loadTxtFile, serializeTxtFile, loadSkillStrings, txtDir, type GameData } from '@/lib/data-loader';
-import { groupByClass, levelBalancedPlacement } from '@/lib/randomizer/skill-placer';
+import { engineRefFixes, groupByClass, levelBalancedPlacement } from '@/lib/randomizer/skill-placer';
+import { animatedRows, buildHdAnimations } from '@/lib/randomizer/hd-animations';
+import { buildMissileGraphics } from '@/lib/randomizer/missile-graphics';
+import { resolveMechanics } from '@/lib/randomizer/skill-mechanics';
+import { remapMissileSynergies, shareSubstituteSynergies, type MissileSynergyInput } from '@/lib/randomizer/missile-synergies';
 import { runPlacement } from '@/lib/randomizer/placement-step';
 import type { ResolvedClassBuild } from '@/lib/builder/class-build-server';
 import { applyRaceMode, getHirelingSkillNames, pickRaceClassCode, RACE_LOCKED_REQLEVEL } from '@/lib/randomizer/race-mode';
 import { updateSkillsSynergies, updateSkillDescSynergies } from '@/lib/randomizer/synergy-updater';
-import { writeSkillsRows, reorderSkillsRows } from '@/lib/randomizer/skills-writer';
+import { isSwingJab, writeSkillsRows, reorderSkillsRows } from '@/lib/randomizer/skills-writer';
 import { buildControllerSkillSettings } from '@/lib/randomizer/controller-skills-writer';
 import { writeSkillDescRows } from '@/lib/randomizer/skilldesc-writer';
 import { assignPrerequisites } from '@/lib/randomizer/prereq-assigner';
@@ -35,12 +39,12 @@ import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { addMonsterCopyPetRows, type MonsterCopy } from '@/lib/randomizer/monster-pets';
 import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
-import { addMercenarySkillCopies, pointMercenaryMonstatsAtCopies, pointMissilesAtCopies, type MercSkillCopy } from '@/lib/randomizer/merc-skill-copies';
+import { addMercenarySkillCopies, pointMercenaryMonstatsAtCopies, pointMissilesAtCopies, pointMonstersAtCopies, type MercSkillCopy } from '@/lib/randomizer/merc-skill-copies';
 import type { ClassCode, SkillPlacement } from '@/lib/randomizer/types';
 import { applySuperuniqueAuras, auraMonsterId } from '@/lib/randomizer/monster-auras';
 import { applyTeleportStaffUnique, applyBloodRavenQuestDrop, applyHoradricCube } from '@/lib/randomizer/starting-items';
 import { writeHirelingRows } from '@/lib/randomizer/hireling-writer';
-import { remapClassItemSkills, remapUniqueItemSkills, remapSetAndRunewordSkills } from '@/lib/randomizer/item-skills-writer';
+import { remapClassItemSkills, remapCubeSkills, remapUniqueItemSkills, remapSetAndRunewordSkills } from '@/lib/randomizer/item-skills-writer';
 import {
   applyClassSkills, matchesItemStrength, randomizeItemProperties, type ItemRandoLevel, type ItemRandoReport,
   SETITEM_PROP_NAMES, SETITEM_APROP_NAMES, SET_PARTIAL_NAMES, SET_FULL_NAMES, RUNEWORD_PROP_NAMES,
@@ -251,6 +255,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     levelBalance: levelBalancedPlacement(weekNumber, ap !== undefined),
     ownClassCount,
     leftOutClasses,
+    unlockClassSkills: engineRefFixes(weekNumber, ap !== undefined),
   });
   const treeAssignments = placed.treeAssignments;
   const droppedSkillNames = placed.droppedSkillNames;
@@ -412,6 +417,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     if (desc?.strName) strNameToSkillName.set(desc.strName, s.skill);
   }
 
+  const displayPicks = new Map<string, Map<string, string>>();
   const descSynergyUpdates = updateSkillDescSynergies(
     placements,
     placementsByClass,
@@ -421,7 +427,17 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     skillByName,
     strNameToSkillName,
     rng,
+    displayPicks,
   );
+
+  // Missile damage follows the same synergies (missile-synergies.ts); missiles.txt itself is
+  // remapped where it is loaded, near the end.
+  const engineFixes = engineRefFixes(weekNumber, ap !== undefined);
+  const mechanicsOf = resolveMechanics(substitutes);
+  const missileSynergies: MissileSynergyInput = {
+    skills: skillsTxt, placements, mechanicsOf, formula: formulaSubstitutions, displayPicks,
+  };
+  if (engineFixes) shareSubstituteSynergies(missileSynergies);
 
   // Assign prerequisites based on grid position (or empty map if disabled)
   const prereqAssignments = enablePrereqs
@@ -432,7 +448,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // Archipelago keeps vanilla QoL whatever it is handed.
   const qol = ap ? DEFAULT_QOL : qolOpt;
   writeSkillsRows(skillsTxt.headers, skillsTxt.rows, placements, prereqAssignments,
-    qol.leftClick ? { allLeftClick: true } : {});
+    { ...(qol.leftClick ? { allLeftClick: true } : {}), ...(engineFixes ? { mechanicsOf } : {}) });
   if (qol.townSkills) applyTownSkills(skillsTxt.headers, skillsTxt.rows);
 
   // Race Mode: a merc skill left on a filler class keeps its real mechanics, so make it
@@ -489,6 +505,13 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       }
     }
   }
+
+  /** cubemain.txt with its skill refs moved to this seed's rows (every copy that ships). */
+  const loadCubemain = () => {
+    const cubemain = txt('cubemain.txt');
+    if (engineFixes) remapCubeSkills(cubemain, placements, idMapping, createRNG(seed ^ 0x43554245)); // 'CUBE'
+    return cubemain;
+  };
 
   // Remap class-restricted item skill affixes (magicprefix / magicsuffix).
   // Procs (CTC + charged) are randomized from castable pools using a
@@ -761,10 +784,13 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // substitutes included): the mercenary runs it like any aura. A skill a challenge rule
   // bans (No Guard's Iron Skin) is taken out instead, which hireling.txt only survives
   // packed forward: the game stops reading a mercenary's skills at the first empty slot.
+  // The same goes for a skill whose own row was changed for its new class (the three-swing Jab).
+  const changedRows = new Set(skillsTxt.rows
+    .filter(r => r[0] === 'Jab' && isSwingJab(skillsTxt.headers, r, mechanicsOf.get(r[0]) ?? r[0])).map(r => r[0]));
   let mercCopies: MercSkillCopy[] = [];
   let mercHireling: { headers: string[]; rows: string[][] } | null = null;
   {
-    const substituted = new Set(substitutes.map(s => s.droppedSkill.skill));
+    const substituted = new Set([...substitutes.map(s => s.droppedSkill.skill), ...changedRows]);
     const auraStateCol = skillsTxt.headers.indexOf('aurastate');
     const isAuraRow = (name: string) =>
       auraStateCol !== -1 && !!skillsTxt.rows.find(r => r[0] === name)?.[auraStateCol]?.trim();
@@ -835,10 +861,11 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // under a hardcoded sequence, so a repurposed row crashes the game (Ancients/
   // Whirlwind, Duriel/Jab, Shadow summons/claws). Purely monster-side: player
   // skill trees are unchanged. Skills that kept their mechanics are left in.
-  const substitutedSkillNames = new Set(substitutes.map(s => s.droppedSkill.skill));
+  const substitutedSkillNames = new Set([...substitutes.map(s => s.droppedSkill.skill), ...changedRows]);
   // A mercenary's own monstats slot gives its sequence-mode skill (the Act II Jab) its
   // animation: point it at the mercenary's copy, which the strip leaves alone.
   if (mercHireling) pointMercenaryMonstatsAtCopies({ headers: monstatsSrc.headers, rows: scaledMonRows }, mercHireling, mercCopies);
+  pointMonstersAtCopies({ headers: monstatsSrc.headers, rows: scaledMonRows }, changedRows, mercCopies);
   scaledMonRows = stripSubstitutedMonsterSkills(monstatsSrc.headers, scaledMonRows, substitutedSkillNames);
   if (playersEnabled && playersCount > 1)
     scaledMonRows = scaleMonstats(monstatsSrc.headers, scaledMonRows, playersCount, playersActs, summonIds, enemies?.destinationActs);
@@ -903,7 +930,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     }
     const krampus = hasMutation(mutationIds, 'krampus');
     // The Wrapped Present's unwrap recipe and its Gift Pool item type.
-    const cubemainSrc = krampus ? txt('cubemain.txt') : null;
+    const cubemainSrc = krampus ? loadCubemain() : null;
     const itemtypesSrc = krampus ? txt('itemtypes.txt') : null;
     // The present's "cube it" tooltip line: a text-only stat and its property.
     const itemstatcostSrc = krampus ? txt('itemstatcost.txt') : null;
@@ -1025,6 +1052,12 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let globalSkillIcons: Map<string, Buffer> | undefined;
   let inventorySpellAssets: Map<string, Buffer> | undefined;
   let cubemainTxt: string | undefined = mutationCubemainTxt;
+  // Vanilla's copy names Frost Nova by row (the Hit Power crafts), so the remapped table
+  // ships even when nothing else edits it.
+  if (engineFixes && !cubemainTxt) {
+    const cubemain = loadCubemain();
+    cubemainTxt = serializeTxtFile(cubemain.headers, cubemain.rows);
+  }
   let objectsTxt: string | undefined;
   let itemStatCostTxt: string | undefined = mutationItemStatCostTxt;
   let propertiesTxt: string | undefined = mutationPropertiesTxt;
@@ -1034,7 +1067,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     if (!ui) throw new Error('Forgotten Arts requires uniqueitems.txt');
     const itemtypes = txt('itemtypes.txt');
     const misc = txt('misc.txt');
-    const cubemain = txt('cubemain.txt');
+    const cubemain = loadCubemain();
     const objects = txt('objects.txt');
     const itemstatcost = txt('itemstatcost.txt');
     const vanillaSkilldesc = txt('skilldesc.txt');
@@ -1216,9 +1249,12 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // skill copy's missiles follow the copy (merc-skill-copies.ts). Monster shuffle's private
   // projectiles ride in the same table.
   const missilesTable = enemies?.manifest.projectiles.length ? enemies.missiles : txt('missiles.txt');
-  const missilesRepointed = pointMissilesAtCopies(missilesTable, mercCopies);
+  const missilesRepointed = pointMissilesAtCopies(missilesTable, mercCopies)
+    + (engineFixes ? remapMissileSynergies(missilesTable, missileSynergies) : 0);
   const missilesTxt = enemies?.manifest.projectiles.length || missilesRepointed > 0
     ? serializeTxtFile(missilesTable.headers, missilesTable.rows) : undefined;
+  const hdAnimations = engineFixes ? buildHdAnimations(vanillaRowNames, animatedRows(
+    skillsTxt, vanillaRowNames, mechanicsOf, new Map(mercCopies.map(c => [c.copy, c.skill])))) : undefined;
   const zipBuffer = buildZip({
     modName,
     seed,
@@ -1261,6 +1297,9 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     itemGraphicsJson,
     uniqueGraphicsJson,
     missilesTxt,
+    missileGraphicsJson: enemies?.manifest.projectiles.length
+      ? buildMissileGraphics(enemies.manifest.projectiles) : undefined,
+    hdAnimations,
     hireableSprite,
     chatPanelJson: disableChat ? formatUiJson(chatPanelRaw) : undefined,
     chatPanelHdJson: disableChat ? formatUiJson(chatPanelHdRaw) : undefined,

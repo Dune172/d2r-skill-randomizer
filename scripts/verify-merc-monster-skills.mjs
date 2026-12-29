@@ -160,16 +160,24 @@ async function check(seed, opts, label) {
 
   // A missile takes its damage from the skill its Skill column names, at the owner's
   // level in it: a copied skill's missiles name the copy, and missiles.txt is otherwise
-  // vanilla (plus monster shuffle's d2rr_ projectiles).
+  // vanilla (plus monster shuffle's d2rr_ projectiles). Generate seeds also rename the
+  // synergies in its formulas (missile-synergies.ts, checked by verify-engine-refs.mjs), so
+  // there only the names may differ: each ref, or a max() of refs, compares as SYN.
   const vMissiles = vanilla('missiles.txt');
   const missiles = raw('missiles.txt') ? readTable(raw('missiles.txt')) : vMissiles;
   const mSkill = col(missiles, 'Skill');
+  const withoutSynergyNames = (cell) => {
+    if (opts.weekNumber > 0) return cell;
+    let now = cell.replace(/skill\('[^']+'\.(blvl|lvl|len|rng)\)/g, 'SYN.$1');
+    for (let was; was !== now;) { was = now; now = now.replace(/max\((SYN\.\w+),\1\)/g, '$1'); }
+    return now;
+  };
   for (const [i, vr] of vMissiles.rows.entries()) {
     const r = missiles.rows[i];
     assert.equal(r[0], vr[0], `${label}: missiles.txt row ${i}`);
     for (const [j] of missiles.headers.entries()) {
       const want = j === mSkill && copies.has(`Mercenary ${vr[j]}`) ? `Mercenary ${vr[j]}` : vr[j] ?? '';
-      assert.equal(r[j] ?? '', want, `${label}: missiles.txt ${vr[0]} ${missiles.headers[j]}`);
+      assert.equal(withoutSynergyNames(r[j] ?? ''), withoutSynergyNames(want), `${label}: missiles.txt ${vr[0]} ${missiles.headers[j]}`);
     }
   }
   for (const r of missiles.rows.slice(vMissiles.rows.length)) assert.ok(r[0].startsWith('d2rr_'), `${label}: missiles.txt row ${r[0]} added`);
@@ -190,6 +198,11 @@ async function check(seed, opts, label) {
   // sequence-mode skill's animation from there (act2hire Jab: seq_act2guardjab).
   const mercRows = new Set(hireling.rows.map(r => Number(r[col(hireling, 'Class')])));
   const mercSkills = new Set(hireling.rows.flatMap(r => [1, 2, 3, 4, 5, 6].map(i => r[col(hireling, `Skill${i}`)])));
+  // Jab off the Amazon is three swings (SWING_JAB, skills-writer.ts): every monster that
+  // jabs then names the vanilla copy too, or its sequence would run the changed row.
+  const jabRow = skills.rows.find(r => r[0] === 'Jab');
+  const threeSwingJab = jabRow[col(skills, 'srvdofunc')] === '13' && jabRow[col(skills, 'Param3')] === '-15';
+  if (threeSwingJab) console.log(`${label}: three-swing Jab, monsters on the copy`);
   const shifted = [];
   for (const [index, row] of monstats.rows.entries()) {
     const v = vMonById.get(row[0]);
@@ -197,7 +210,7 @@ async function check(seed, opts, label) {
     for (let i = 1; i <= 8; i++) {
       const now = row[col(monstats, `Skill${i}`)], was = v[col(vMon, `Skill${i}`)];
       const copy = `Mercenary ${name(vSkills, was)}`;
-      if (mercRows.has(index) && was && mercSkills.has(copy)) {
+      if (was && (mercRows.has(index) || (threeSwingJab && was === 'Jab')) && mercSkills.has(copy)) {
         if (now !== copy) shifted.push(`${row[0]} Skill${i}: ${was} -> ${now || '(empty)'}, not ${copy}`);
         for (const c of [`Sk${i}mode`, `Sk${i}lvl`]) {
           if (row[col(monstats, c)] !== v[col(vMon, c)]) shifted.push(`${row[0]} ${c}: ${v[col(vMon, c)]} -> ${row[col(monstats, c)]}`);

@@ -32,7 +32,7 @@ const { loadSkills, loadTreeGrid } = load('src/lib/data-loader.ts');
 const { createRNG } = load('src/lib/randomizer/seed.ts');
 const { CLASS_DEFS } = load('src/lib/randomizer/config.ts');
 const {
-  ROW_TO_LEVEL, LEVEL_TOLERANCE, levelBalancedPlacement, HARDCODED_CLASS_SKILLS,
+  ROW_TO_LEVEL, LEVEL_TOLERANCE, levelBalancedPlacement, lockedClassSkills,
   COPACEMENT_REQUIRES, SKILL_CLASS_EXCLUSIONS,
 } = load('src/lib/randomizer/skill-placer.ts');
 const { runPlacement } = load('src/lib/randomizer/placement-step.ts');
@@ -59,14 +59,15 @@ const C18_CLASS_SETS = {
 };
 
 /** Every placement rule a balanced layout must still obey. */
-function assertRules(r, tag) {
+function assertRules(r, tag, unlocked = false) {
+  const locked = lockedClassSkills(unlocked);
   for (const c of CLASS_DEFS) assert.equal(r.placements.filter(p => p.targetClass === c.code).length, 30, `${tag} ${c.code} count`);
   const names = r.placements.map(p => p.skill.skill);
   assert.equal(new Set(names).size, names.length, `${tag} a skill placed twice`);
   const classOf = new Map(r.placements.map(p => [p.skill.skill, p.targetClass]));
   const subs = new Set(r.substitutes.map(s => s.droppedSkill.skill));
   for (const p of real(r)) {
-    const pin = HARDCODED_CLASS_SKILLS[p.skill.skill];
+    const pin = locked[p.skill.skill];
     if (pin) assert.equal(p.targetClass, pin, `${tag} ${p.skill.skill} left its pinned class`);
     assert.ok(!SKILL_CLASS_EXCLUSIONS[p.targetClass]?.has(p.skill.skill), `${tag} ${p.skill.skill} on excluded ${p.targetClass}`);
   }
@@ -109,16 +110,19 @@ test('challenge 18 was live when substitutes were balanced: its Teleport copy is
   assertRules(r, 'c18 live');
 });
 
-test('200 seeds: every shuffled skill and substitute within 6 levels, every rule kept', () => {
-  for (let seed = 1; seed <= 200; seed++) {
-    const excludeSkills = seed % 4 === 0 ? NO_GUARD_EXCLUDED_SKILLS : undefined;
-    const r = place(seed, { levelBalance: true, ...(excludeSkills ? { excludeSkills: new Set(excludeSkills) } : {}) });
-    // Substitutes too: their skill carries the source's vanilla level.
-    const off = r.placements.filter(p => drift(p) > LEVEL_TOLERANCE);
-    assert.deepEqual(off.map(p => `${p.skill.skill} ${p.skill.reqlevel}->${ROW_TO_LEVEL[p.row]}`), [], `seed ${seed}`);
-    assertRules(r, `seed ${seed}`);
-  }
-});
+// Generate seeds and challenges from 19 on also shuffle the unlocked class skills.
+for (const unlockClassSkills of [false, true]) {
+  test(`200 seeds: every shuffled skill and substitute within 6 levels, every rule kept${unlockClassSkills ? ' (unlocked class skills)' : ''}`, () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const excludeSkills = seed % 4 === 0 ? NO_GUARD_EXCLUDED_SKILLS : undefined;
+      const r = place(seed, { levelBalance: true, unlockClassSkills, ...(excludeSkills ? { excludeSkills: new Set(excludeSkills) } : {}) });
+      // Substitutes too: their skill carries the source's vanilla level.
+      const off = r.placements.filter(p => drift(p) > LEVEL_TOLERANCE);
+      assert.deepEqual(off.map(p => `${p.skill.skill} ${p.skill.reqlevel}->${ROW_TO_LEVEL[p.row]}`), [], `seed ${seed}`);
+      assertRules(r, `seed ${seed}`, unlockClassSkills);
+    }
+  });
+}
 
 test('balancing draws no RNG: same tree pages and substitutes as an unbalanced seed', () => {
   for (let seed = 1; seed <= 60; seed++) {

@@ -30,6 +30,8 @@ export interface ZipContents {
   objectsTxt?: string;             // bookcase loot behavior for Forgotten Arts
   itemStatCostTxt?: string;        // signed level-requirement offsets for spell charms
   propertiesTxt?: string;         // cosmetic spell synergy tooltip properties
+  missileGraphicsJson?: string;    // hd/missiles/missiles.json with entries for those projectiles
+  hdAnimations?: Map<string, Buffer>; // state machines with their skills.txt rows moved, paths under data/
   missilesTxt?: string;            // private, owner-scaled projectiles for relocated enemies
   uniqueitemsTxt?: string;          // uniqueitems with Teleport Staff added
   setItemsTxt?: string;             // setitems.txt, skill-remapped (and rerolled with item randomization)
@@ -106,7 +108,7 @@ const PREFIX_TO_FOLDER: Record<string, string> = {
  *   {modName}/{modName}.mpq/data/hd/global/ui/spells/skill_trees/{prefix}skilltree.lowend.sprite
  *   {modName}/{modName}.mpq/data/hd/global/ui/controller/panel/spells/v2/{prefix}skilltree.sprite
  *   {modName}/{modName}.mpq/data/hd/global/excel/controllerskillsettings.json
- *   {modName}/{modName}.mpq/data/global/ui/spells/{classname}/{prefix}skillicon.sprite
+ *   {modName}/{modName}.mpq/data/hd/global/ui/spells/{classname}/{prefix}skillicon.sprite
  */
 export function buildZip(contents: ZipContents): Buffer {
   const zip = new AdmZip();
@@ -174,6 +176,14 @@ export function buildZip(contents: ZipContents): Buffer {
   }
   if (contents.missilesTxt) {
     zip.addFile(`${d}/data/${xl}/missiles.txt`, str(contents.missilesTxt));
+  }
+  if (contents.missileGraphicsJson) {
+    zip.addFile(`${d}/data/hd/missiles/missiles.json`, str(contents.missileGraphicsJson));
+  }
+  if (contents.hdAnimations) {
+    for (const [relativePath, buffer] of contents.hdAnimations) {
+      zip.addFile(`${d}/data/${relativePath}`, buffer);
+    }
   }
   if (contents.monumodTxt) {
     zip.addFile(`${d}/data/${xl}/monumod.txt`, str(contents.monumodTxt));
@@ -353,21 +363,20 @@ export function buildZip(contents: ZipContents): Buffer {
     zip.addFile(`${d}/data/hd/global/excel/controllerskillsettings.json`, str(contents.controllerSkillSettingsJson));
   }
 
-  // Add hireable sprite to both non-hd and hd paths
+  // Skill and mercenary icons go under hd/ only. The game has no .sprite files in
+  // global/ui/spells (classic graphics read flat .dc6 sheets there), so the copies older
+  // mods also wrote there were 16 MB nothing loaded.
   if (contents.hireableSprite) {
     const HIREABLE_FILENAME = 'hrskillicon.sprite';
-    zip.addFile(`${d}/data/global/ui/spells/hireables/${HIREABLE_FILENAME}`, contents.hireableSprite);
     zip.addFile(`${d}/data/hd/global/ui/spells/hireables/${HIREABLE_FILENAME}`, contents.hireableSprite);
   }
 
-  // Add icon sprites to both non-hd and hd paths.
   // iconSprites contains both .sprite (132×130) and .lowend.sprite (66×65) entries
   // for each class — D2R selects the lowend variant on low graphics quality settings.
   for (const [filename, buf] of contents.iconSprites.entries()) {
     const prefix = filename.replace(/skillicon(\.lowend)?\.sprite$/, '');
     const folderName = PREFIX_TO_FOLDER[prefix];
     if (folderName) {
-      zip.addFile(`${d}/data/global/ui/spells/${folderName}/${filename}`, buf);
       zip.addFile(`${d}/data/hd/global/ui/spells/${folderName}/${filename}`, buf);
     }
   }
