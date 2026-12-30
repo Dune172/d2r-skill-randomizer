@@ -68,7 +68,7 @@ for (const { opts, placements } of dumps) {
 // (the Amulet has three in Act II).
 for (const [key, items] of spread) {
   const opts = JSON.parse(key);
-  for (const code of [...pool.keyItems(opts), ...pool.fillerItems(opts)]) {
+  for (const code of new Set([...pool.keyItems(opts), ...pool.fillerItems(opts), ...(fill.scrollPinned(opts) ? ['bks'] : [])])) {
     const n = items.get(code)?.size ?? 0;
     // With every act closed the Scroll stays on its tree (fill.scrollPinned), on purpose.
     if (code === 'bks' && fill.scrollPinned(opts)) {

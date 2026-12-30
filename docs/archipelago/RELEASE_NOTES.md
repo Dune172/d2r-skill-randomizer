@@ -34,6 +34,18 @@ is refused when the app connects, with a message saying so.
 4. Keep the app open while you play. Points arrive by themselves, and what you receive
    and send appears in the game beside the chat.
 
+**0.12.0:** With Open Acts (the default), your character now begins with Cain rescued, so
+Tristram is always open. Before, taking a waypoint out of Act I first could shut it.
+
+`quest_item_shuffle` follows the game's real gates, and rooms no longer all run the
+same chain. Tristram is open from the start, as your character begins with Cain rescued, so the
+Scroll of Inifuss is out of the shuffle. The Summoner and Fire Eye count as behind the Palace,
+which the Amulet of the Viper opens. The Horadric Scroll moves too and, with bosses, a Jade
+Figurine drops. New spots: the Horadric Scroll's chest in Radament's Lair, the Moldy Tome in the
+Stony Field, Bone Ash and the Smith. Cain now says how many of the items you need are in each
+act, not which ones. An Act III that starts open always holds an item you need. Rooms already
+running do not change.
+
 **0.11.0:** New experimental option `quest_item_shuffle`: the Horadric Cube (unless you
 start with it), the Staff of Kings, the Amulet of the Viper, the Scroll of Inifuss, Khalim's
 Eye, Brain and Heart, the Horadric Malus, Lam Esen's Tome, Wirt's Leg and (with bosses) the

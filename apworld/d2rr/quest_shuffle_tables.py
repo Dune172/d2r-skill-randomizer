@@ -5,8 +5,8 @@ The quest-item shuffle's items and spots, for quest_shuffle.py. Item codes and s
 are a contract with the site: the world sends its placement back in these words.
 """
 
-POOL_VERSIONS = (1, 2)
-LATEST_POOL = 2
+POOL_VERSIONS = (1, 2, 3)
+LATEST_POOL = 3
 
 # code: (name, key, vanilla act, first pool version, only act or None, boss drop only)
 ITEMS = {
@@ -21,6 +21,8 @@ ITEMS = {
     "leg": ("Wirt's Leg", False, 1, 1, None, False),
     "vip": ("Amulet of the Viper", True, 2, 2, 2, False),
     "g33": ("The Gidbinn", False, 3, 2, None, True),
+    "tr1": ("Horadric Scroll", False, 2, 3, None, False),
+    "j34": ("Jade Figurine", False, 3, 3, None, True),
 }
 
 # (id, name, "object" or "boss", act, gate, first pool version, only with boss spots)
@@ -38,7 +40,7 @@ LOCATIONS = (
     ("andariel", "Andariel", "boss", 1, "none", 1, False),
     ("griswold", "Griswold", "boss", 1, "tristram", 1, False),
     ("radament", "Radament", "boss", 2, "none", 1, False),
-    ("summoner", "the Summoner", "boss", 2, "none", 1, False),
+    ("summoner", "the Summoner", "boss", 2, "palace", 1, False),
     ("duriel", "Duriel", "boss", 2, "duriel", 1, False),
     ("sarina", "Battlemaid Sarina", "boss", 3, "none", 1, False),
     ("icehawk", "Icehawk Riftwing", "boss", 3, "none", 1, False),
@@ -53,42 +55,50 @@ LOCATIONS = (
     ("fangskin", "Fangskin", "boss", 2, "none", 2, False),
     ("beetleburst", "Beetleburst", "boss", 2, "none", 2, False),
     ("coldworm", "Coldworm the Burrower", "boss", 2, "none", 2, False),
-    ("fire-eye", "Fire Eye", "boss", 2, "none", 2, False),
+    ("fire-eye", "Fire Eye", "boss", 2, "palace", 2, False),
     ("endugu", "Witch Doctor Endugu", "boss", 3, "none", 2, False),
     ("stormtree", "Stormtree", "boss", 3, "none", 2, False),
+    ("scroll-chest", "Radament's Lair", "object", 2, "none", 3, False),
+    ("tower-tome", "the Moldy Tome in the Stony Field", "object", 1, "none", 3, False),
+    ("bone-ash", "Bone Ash", "boss", 1, "none", 3, False),
+    ("smith", "the Smith", "boss", 1, "none", 3, False),
 )
 
 # Spot id -> the item codes it can give (any pool version; the version filters items).
 CAN_HOST = {
-    "inifuss-tree": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg"}),
-    "malus": frozenset({"box", "msf", "qhr", "qey", "qbr", "hdm"}),
-    "wirt": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg"}),
-    "cube-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "vip"}),
-    "staff-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "vip"}),
-    "lam-esen": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg"}),
-    "heart-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg"}),
-    "eye-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg"}),
-    "brain-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg"}),
-    "blood-raven": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "andariel": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "griswold": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "radament": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "summoner": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "duriel": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "sarina": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "icehawk": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "viper-altar": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "vip"}),
-    "gidbinn-altar": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg"}),
-    "corpsefire": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "bishibosh": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "rakanishu": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "treehead": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "countess": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "bloodwitch": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "fangskin": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "beetleburst": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "coldworm": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "fire-eye": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "endugu": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
-    "stormtree": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33"}),
+    "inifuss-tree": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "tr1"}),
+    "malus": frozenset({"box", "msf", "qhr", "qey", "qbr", "hdm", "tr1"}),
+    "wirt": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "tr1"}),
+    "cube-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "vip", "tr1"}),
+    "staff-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "vip", "tr1"}),
+    "lam-esen": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "tr1"}),
+    "heart-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "tr1"}),
+    "eye-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "tr1"}),
+    "brain-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "tr1"}),
+    "blood-raven": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "andariel": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "griswold": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "radament": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "summoner": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "duriel": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "sarina": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "icehawk": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "viper-altar": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "vip", "tr1"}),
+    "gidbinn-altar": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "tr1"}),
+    "corpsefire": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "bishibosh": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "rakanishu": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "treehead": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "countess": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "bloodwitch": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "fangskin": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "beetleburst": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "coldworm": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "fire-eye": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "endugu": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "stormtree": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "scroll-chest": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "vip", "tr1"}),
+    "tower-tome": frozenset({"box", "msf", "bks", "qhr", "qey", "qbr", "hdm", "bbb", "leg", "tr1"}),
+    "bone-ash": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
+    "smith": frozenset({"box", "msf", "qhr", "qey", "qbr", "g33", "j34"}),
 }

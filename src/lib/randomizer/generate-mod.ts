@@ -1213,11 +1213,11 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     startWithCube: startingHoradricCube,
     raceClassCode: raceMode ? pickRaceClassCode(seed) : ap ? ap.characterClass : null,
     charstats, skills: skillsTxt, starterItems,
-    // Archipelago quests are checks, so its starter keeps every quest open, except with the
-    // quest items shuffled: then The Search for Cain is no check, and a closed Cain quest
-    // (leaving Act I closes it) makes the game refuse the Scroll of Inifuss wherever it lies.
-    // Rescued, Cain's stones open Tristram in every game, as in the base game after the quest.
-    rescueCain: !ap || !!ap.questShuffle,
+    // Tristram must stay open: leaving Act I closes Cain's quest, and the game then refuses
+    // the Scroll of Inifuss and the Cairn Stones. Rescued, his stones open it in every game.
+    // Archipelago quests are checks, so only rooms without a Cain check ask for it: those
+    // with the quest items shuffled, and every open-acts room from apworld 0.12.0 on.
+    rescueCain: !ap || !!ap.questShuffle || !!ap.cainRescued,
   });
   // Archipelago: the key stat, the optional key gates and the chat-panel message box.
   // Challenges, Forgotten Arts and mutations are refused with AP mode (see the top of

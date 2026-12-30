@@ -98,7 +98,7 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
     // NPC subtitles that named the vanilla spots (the voices stay vanilla).
     const voRaw = fs.readFileSync(path.join(input.dataDir, 'local', 'strings', 'vo.json'), 'utf-8');
     const vo = JSON.parse(voRaw.replace(/^﻿/, '')) as QuestString[];
-    applyDialogue(vo, dialogueStrings(settings.hints ? shuffle.manifest : null, pooled));
+    applyDialogue(vo, dialogueStrings(settings.hints ? shuffle.manifest : null, pooled, settings.pool));
     files.voJson = '﻿' + JSON.stringify(vo, null, 2).replace(/\n/g, '\r\n');
     if (settings.spoiler) {
       files.spoilerJson = JSON.stringify({

@@ -7,6 +7,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { createHash } from 'crypto';
 import { createRequire } from 'module';
 
 const repo = process.cwd();
@@ -21,12 +22,13 @@ const src = path.join(repo, 'src', 'lib', 'randomizer', 'open-acts');
 execFileSync(process.execPath, [require.resolve('typescript/bin/tsc', { paths: [repo] }),
   '--outDir', out, '--rootDir', path.join(repo, 'src'), '--module', 'commonjs', '--target', 'es2022',
   '--moduleResolution', 'node', '--strict', '--skipLibCheck', '--types', 'node',
-  ...['pool.ts', 'fill.ts', 'starter-save.ts', 'hints.ts', 'options.ts'].map(f => path.join(src, f))], { stdio: 'inherit' });
+  ...['pool.ts', 'fill.ts', 'starter-save.ts', 'hints.ts', 'options.ts', 'apply.ts'].map(f => path.join(src, f))], { stdio: 'inherit' });
 const lib = p => require(path.join(out, 'lib', 'randomizer', 'open-acts', p));
 const pool = lib('pool.js');
 const fill = lib('fill.js');
 const save = lib('starter-save.js');
 const hints = lib('hints.js');
+const apply = lib('apply.js');
 
 let failures = 0;
 const fail = msg => { failures++; if (failures <= 20) console.log(`FAIL ${msg}`); };
@@ -47,17 +49,58 @@ const combos = [
   { startWithCube: false, bossLocations: false },
   { startWithCube: true, bossLocations: false },
 ];
+// ── 0. released pools stay frozen ──────────────────────────────────────────
+// Pool 1 is challenge 18 and every Generate seed before 2027; pool 2 is the Archipelago rooms
+// made before apworld 0.12.0. Both rebuild from their seed or placement, so their output
+// (spots, handlers, drops, playthrough, hint text, tables) must never change.
+const readTable = name => {
+  const lines = fs.readFileSync(path.join(repo, 'data', 'txt', name), 'latin1').split(/\r?\n/).filter(Boolean);
+  const [headers, ...rows] = lines.map(l => l.split('\t'));
+  return { headers, rows };
+};
+const freshTables = () => ({
+  objects: readTable('objects.txt'), monstats: readTable('monstats.txt'),
+  superuniques: readTable('superuniques.txt'), treasureclass: readTable('treasureclassex.txt'),
+});
+{
+  const FROZEN = { 1: '5da6acaf8279fa8c', 2: '1a42e6ae0d507810' };
+  for (const v of [1, 2]) {
+    const hash = createHash('sha256');
+    for (const openActs of [undefined, [2], [], [2, 3, 4, 5]]) for (const c of combos) {
+      const opts = { ...c, ...(openActs ? { openActs } : {}), ...(v > 1 ? { pool: v } : {}) };
+      for (let seed = 1; seed <= 300; seed++) {
+        const r = fill.shuffleOpenActs(seed, opts, modes);
+        const pooled = new Set(r.placements.values());
+        hash.update(JSON.stringify([
+          [...r.placements], [...r.objectHandlers], r.bossDrops.map(b => [b.location.id, b.item]), r.manifest, r.tries,
+          hints.hintStrings(r.manifest), hints.neutralStrings(opts.startWithCube, pooled),
+          hints.dialogueStrings(r.manifest, pooled), hints.dialogueStrings(null, pooled),
+        ]));
+        if (seed <= 3) {
+          const t = freshTables();
+          apply.applyOpenActsShuffle(r, t);
+          hash.update(JSON.stringify(t));
+        }
+      }
+    }
+    const got = hash.digest('hex').slice(0, 16);
+    if (got !== FROZEN[v]) fail(`pool ${v} output changed: ${got}, expected ${FROZEN[v]}`);
+    else console.log(`pool ${v}: output frozen (${got})`);
+  }
+}
 // The same four with Act III closed (shuffle with only Act II open) and with every act
 // closed (shuffle only, any ordinary character). A closed Act III is reached through Duriel.
 // Each of those in pool version 1 (the original nine items) and 2 (adds the Viper Amulet,
-// the Gidbinn and fourteen spots).
+// the Gidbinn and fourteen spots) and 3 (the game's real gates, the Horadric Scroll, the
+// Jade Figurine and four spots).
 const pool1Combos = [...combos, ...[[2], []].flatMap(openActs => combos.map(c => ({ ...c, openActs })))];
-const actCombos = [...pool1Combos, ...pool1Combos.map(c => ({ ...c, pool: 2 }))];
+const actCombos = [...pool1Combos, ...pool1Combos.map(c => ({ ...c, pool: 2 })), ...pool1Combos.map(c => ({ ...c, pool: 3 }))];
 for (const opts of actCombos) {
   const locs = new Map(pool.activeLocations(opts).map(l => [l.id, l]));
   const freq = {};
   let maxTries = 0, totalTries = 0, gatedSeeds = 0;
-  const depth = {};
+  const depth = {}, held = { palace: 0, duriel: 0 }, inAct3 = {}, chains = { long: 0, short: 0, none: 0 };
+  const rescued = pool.cainRescued(opts), open3 = (opts.openActs ?? [2, 3]).includes(3);
   for (let seed = 1; seed <= seeds; seed++) {
     let r;
     try { r = fill.shuffleOpenActs(seed, opts, modes); } catch (e) { fail(`${JSON.stringify(opts)} seed ${seed}: ${e.message}`); continue; }
@@ -70,8 +113,8 @@ for (const opts of actCombos) {
     for (const f of pool.fillerItems(opts)) if (!placedItems.includes(f)) fail(`seed ${seed}: filler ${f} missing`);
     if (fill.validatePlacement(r.placements, opts, modes) !== null) fail(`seed ${seed} ${JSON.stringify(opts)}: own placement rejected: ${fill.validatePlacement(r.placements, opts, modes)}`);
     if ((opts.pool ?? 1) === 1 && placedItems.some(i => i === 'vip' || i === 'g33')) fail(`seed ${seed}: pool 2 item in pool 1`);
-    if (opts.pool === 2 && !placedItems.includes('vip')) fail(`seed ${seed}: Viper Amulet not placed in pool 2`);
-    if (opts.pool === 2 && opts.bossLocations !== placedItems.includes('g33')) fail(`seed ${seed}: Gidbinn placed ${placedItems.includes('g33')} with bosses ${opts.bossLocations}`);
+    if (opts.pool >= 2 && !placedItems.includes('vip')) fail(`seed ${seed}: Viper Amulet not placed in pool ${opts.pool}`);
+    if (opts.pool >= 2 && opts.bossLocations !== placedItems.includes('g33')) fail(`seed ${seed}: Gidbinn placed ${placedItems.includes('g33')} with bosses ${opts.bossLocations}`);
     if (opts.startWithCube && placedItems.includes('box')) fail(`seed ${seed}: cube placed though the character starts with it`);
     for (const [id, item] of r.placements) {
       const loc = locs.get(id);
@@ -92,10 +135,45 @@ for (const opts of actCombos) {
       // Staff, and the Inifuss scroll when one of them is behind Tristram.
       const where = k => locs.get([...r.placements].find(([, item]) => item === k)?.[0]);
       const needed = ['box', 'msf'].filter(k => where(k));
-      if (needed.some(k => where(k).gate === 'tristram')) needed.push('bks');
+      if (needed.some(k => pool.gateOf(where(k), opts) === 'tristram')) needed.push('bks');
       for (const k of needed) if (where(k).act === 3) fail(`seed ${seed} ${JSON.stringify(opts)}: ${k} in closed Act III`);
     }
-    if (r.manifest.some(m => m.key && locs.get(m.location).gate !== 'none')) gatedSeeds++;
+    if (opts.pool === 3) {
+      const at = code => [...r.placements].find(([, i]) => i === code)?.[0];
+      if (rescued ? at('bks') !== undefined : at('bks') !== 'inifuss-tree') fail(`seed ${seed} ${JSON.stringify(opts)}: Scroll of Inifuss at ${at('bks')}`);
+      if (!at('tr1')) fail(`seed ${seed}: Horadric Scroll missing`);
+      // Tristram can shut unless Cain starts rescued: no item you need may lie there then.
+      if (!rescued) for (const id of ['wirt', 'griswold']) if (keys.includes(r.placements.get(id))) fail(`seed ${seed} ${JSON.stringify(opts)}: ${r.placements.get(id)} at ${id}, in a Tristram that can shut`);
+      const third = keys.filter(k => locs.get(at(k)).act === 3).length;
+      inAct3[third] = (inAct3[third] ?? 0) + 1;
+      if (open3 && !third) fail(`seed ${seed} ${JSON.stringify(opts)}: nothing you need in Act III though it starts open`);
+      if (!!at('j34') !== opts.bossLocations) fail(`seed ${seed}: Jade Figurine at ${at('j34')} with bosses ${opts.bossLocations}`);
+      const amulet = r.manifest.find(m => m.item === 'vip').sphere;
+      const has = {};
+      for (const m of r.manifest) {
+        const gate = pool.gateOf(locs.get(m.location), opts);
+        if (gate === 'palace' && m.sphere <= amulet) fail(`seed ${seed}: ${m.location} comes before the Amulet`);
+        if (m.key && gate !== 'none') has[gate] = true;
+        if (m.key && gate !== 'none' && m.item === 'box' && open3) fail(`seed ${seed}: the Cube is gated though Act III is open`);
+      }
+      for (const g of Object.keys(has)) held[g]++;
+      const staffGated = ['msf', 'box'].some(k => at(k) && pool.gateOf(locs.get(at(k)), opts) !== 'none');
+      chains[has.duriel && staffGated ? 'long' : Object.keys(has).length ? 'short' : 'none']++;
+      const tree = r.objectHandlers.get('InifussTree');
+      if (rescued && !r.placements.has('inifuss-tree') && tree !== 12) fail(`seed ${seed}: empty tree runs ${tree}`);
+      if (!r.placements.has('tower-tome') && r.objectHandlers.get('TowerTome') !== 6) fail(`seed ${seed}: empty Moldy Tome is not vanilla`);
+      if (seed <= 12) {
+        const t = freshTables(), was = freshTables();
+        apply.applyOpenActsShuffle(r, t);
+        const cell = (tb, c) => tb.objects.rows.find(x => x[tb.objects.headers.indexOf('Class')] === 'TowerTome')[tb.objects.headers.indexOf(c)];
+        if (cell(t, 'InitFn') !== (r.placements.has('tower-tome') ? '0' : '4')) fail(`seed ${seed}: Moldy Tome InitFn ${cell(t, 'InitFn')}`);
+        const init = t.objects.headers.indexOf('InitFn'), op = t.objects.headers.indexOf('OperateFn'), cls = t.objects.headers.indexOf('Class');
+        t.objects.rows.forEach((row, i) => row.forEach((v, c) => {
+          if (v !== was.objects.rows[i][c] && c !== op && !(c === init && row[cls] === 'TowerTome')) fail(`seed ${seed}: objects.txt ${row[cls]} column ${c} changed`);
+        }));
+      }
+    }
+    if (r.manifest.some(m => m.key && pool.gateOf(locs.get(m.location), opts) !== 'none')) gatedSeeds++;
     const maxSphere = Math.max(...r.manifest.filter(m => m.key).map(m => m.sphere));
     depth[maxSphere] = (depth[maxSphere] ?? 0) + 1;
     if (seed <= 50) {
@@ -105,6 +183,16 @@ for (const opts of actCombos) {
   }
   console.log(`\n${JSON.stringify(opts)}: ${seeds} seeds, tries avg ${(totalTries / seeds).toFixed(1)} max ${maxTries}, ` +
     `gated key in ${(100 * gatedSeeds / seeds).toFixed(0)}%, deepest key sphere ${JSON.stringify(depth)}`);
+  if (opts.pool === 3) {
+    const pct = n => `${(100 * n / seeds).toFixed(0)}%`;
+    console.log(`  needed item held: ${Object.entries(held).map(([g, n]) => `${g} ${pct(n)}`).join(', ')}; chains: long ${pct(chains.long)}, short ${pct(chains.short)}, none ${pct(chains.none)}`);
+    console.log(`  needed items in Act III: ${Object.entries(inAct3).map(([n, c]) => `${n}: ${pct(c)}`).join(', ')}`);
+    if (seeds >= 500) {
+      for (const [g, n] of Object.entries(held)) if (n / seeds > 0.7) fail(`${JSON.stringify(opts)}: ${g} holds a needed item in ${pct(n)} of seeds`);
+      const used = new Set(Object.values(freq).flatMap(f => Object.keys(f)));
+      for (const id of locs.keys()) if (!used.has(id)) fail(`${JSON.stringify(opts)}: ${id} never holds anything`);
+    }
+  }
   for (const item of [...pool.keyItems(opts), ...pool.fillerItems(opts)]) {
     const row = Object.entries(freq[item] ?? {}).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${id} ${(100 * n / seeds).toFixed(0)}%`);
     console.log(`  ${item}: ${row.join(', ')}`);
@@ -224,13 +312,13 @@ if (fs.existsSync(bak) && fs.existsSync(spike)) {
   eq(o.openActsCacheSegment(o.normalizeOpenActs({ shuffle: true, acts: [2, 3] })), ':open-acts-v1:sbhp:a23', 'old cache key');
   eq(o.openActsCacheSegment(o.normalizeOpenActs({ acts: [2] })), ':open-acts-v1:-:a2', 'old cache key (acts only)');
   eq(o.openActsCacheSegment(o.normalizeOpenActs({ acts: [5], hardcore: true, name: 'Swanny' })), ':open-acts-v1:-:a2345:hc:nSwanny', 'new cache key');
-  // Pool version 2 from the launch instant (2027-01-01 00:00 Pacific); input can't pick it.
+  // Pool version 3 from the launch instant (2027-01-01 00:00 Pacific); input can't pick it.
   const launch = Date.parse(o.QUEST_SHUFFLE_LAUNCH);
   eq(launch, Date.parse('2027-01-01T00:00:00-08:00'), 'launch is midnight Pacific');
-  const shuffled = o.normalizeOpenActs({ shuffle: true, acts: [2, 3], pool: 2 });
+  const shuffled = o.normalizeOpenActs({ shuffle: true, acts: [2, 3], pool: 3 });
   eq(shuffled.pool, undefined, 'pool is never read from input');
   eq(o.openActsCacheSegment(o.withLaunchedPool(shuffled, launch - 1)), ':open-acts-v1:sbhp:a23', 'before launch: pool 1');
-  eq(o.openActsCacheSegment(o.withLaunchedPool(shuffled, launch)), ':open-acts-v2:sbhp:a23', 'from launch: pool 2');
+  eq(o.openActsCacheSegment(o.withLaunchedPool(shuffled, launch)), ':open-acts-v3:sbhp:a23', 'from launch: pool 3');
   eq(o.withLaunchedPool(o.normalizeOpenActs({ acts: [2] }), launch), o.normalizeOpenActs({ acts: [2] }), 'no shuffle, no pool');
   for (const s of [{ shuffle: true, spoiler: false }, { acts: [4], hardcore: true }, { acts: [5], name: 'Big_Dave' }, { shuffle: true, bosses: false, acts: [3], name: 'Ab' }]) {
     for (const race of [false, true]) {
@@ -253,7 +341,7 @@ if (fs.existsSync(bak) && fs.existsSync(spike)) {
   if (!h.qstsa2q22.includes(`Staff of Kings is somewhere in ${actOf('msf')}.`)) fail('staff hint wrong');
   if (!h.qstsa3q21.includes(actOf('qey') + '.')) fail('eye hint wrong');
   // The Den of Evil line stays vanilla: Cain's gossip carries the summary now.
-  if ('qstsa1q11' in h || 'qstsa1q11' in hints.neutralStrings(false)) fail('Den of Evil line is still rewritten');
+  if ('qstsa1q11' in h || 'qstsa1q11' in hints.neutralStrings(false, new Set())) fail('Den of Evil line is still rewritten');
   const noCube = hints.hintStrings(fill.shuffleOpenActs(1234, combos[1], modes).manifest);
   if (/Cube/.test(noCube.qstsa2q22)) fail('cube hint shown though the character starts with it');
   // The quest log shows no line breaks and has room for about 175 characters (seen in game).
@@ -261,9 +349,11 @@ if (fs.existsSync(bak) && fs.existsSync(spike)) {
     const r = fill.shuffleOpenActs(seed, opts, modes);
     const all = { ...hints.hintStrings(r.manifest), ...hints.neutralStrings(opts.startWithCube, new Set(r.placements.values())) };
     const on = hints.hintStrings(r.manifest);
-    if (opts.pool === 2 && !/Amulet is somewhere in Act II[.]/.test(on.qstsa2q22)) fail(`seed ${seed}: amulet hint missing: ${on.qstsa2q22}`);
-    if (opts.pool === 2 && opts.bossLocations && !/Gidbinn somewhere in Act I/.test(on.qstsa3q31)) fail(`seed ${seed}: Gidbinn hint missing: ${on.qstsa3q31}`);
+    if (opts.pool >= 2 && !/Amulet is somewhere in Act II[.]/.test(on.qstsa2q22)) fail(`seed ${seed}: amulet hint missing: ${on.qstsa2q22}`);
+    if (opts.pool >= 2 && opts.bossLocations && !/Gidbinn somewhere in Act I/.test(on.qstsa3q31)) fail(`seed ${seed}: Gidbinn hint missing: ${on.qstsa3q31}`);
     if ((opts.pool ?? 1) === 1 && ('qstsa3q31' in all || 'qstsa2q32' in all)) fail(`seed ${seed}: pool 1 rewrites a pool 2 line`);
+    if ([...r.placements.values()].includes('bks') !== ('qstsa1q41' in on)) fail(`seed ${seed}: Scroll of Inifuss line`);
+    for (const [key, text] of Object.entries({ ...all, ...on, ...hints.dialogueStrings(r.manifest, new Set(r.placements.values()), opts.pool) })) if (/null|undefined/.test(text)) fail(`seed ${seed}: ${key} says "${text}"`);
     for (const [key, text] of Object.entries(all)) {
       if (/\n/.test(text)) fail(`hint ${key} has a line break`);
       if (text.length > hints.HINT_MAX_LENGTH) fail(`hint ${key} is ${text.length} characters: ${text}`);
@@ -280,9 +370,10 @@ if (fs.existsSync(bak) && fs.existsSync(spike)) {
   // the shuffled act (or no act with hints off), and no vanilla spot is left in them.
   const voPath = path.join(repo, 'data', 'local', 'strings', 'vo.json');
   const voBase = JSON.parse(fs.readFileSync(voPath, 'utf8').replace(/^﻿/, ''));
+  const samplePool = new Set(sample.placements.values());
   for (const manifest of [sample.manifest, null]) {
     const vo = JSON.parse(JSON.stringify(voBase));
-    const lines = hints.dialogueStrings(manifest);
+    const lines = hints.dialogueStrings(manifest, samplePool);
     hints.applyDialogue(vo, lines);
     if (vo.length !== voBase.length) fail('applyDialogue changed the entry count');
     for (const key of Object.keys(lines)) {
@@ -305,13 +396,13 @@ if (fs.existsSync(bak) && fs.existsSync(spike)) {
   const voKeys = new Set(voBase.map(e => e.Key));
   for (const key of hints.CAIN_GOSSIP_KEYS) if (!voKeys.has(key)) fail(`vo.json has no ${key}`);
   const words = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
-  const allCombos = [...actCombos, ...combos.map(c => ({ ...c, openActs: [2, 3, 4, 5] }))];
+  const allCombos = [...actCombos, ...combos.map(c => ({ ...c, openActs: [2, 3, 4, 5] })), ...combos.map(c => ({ ...c, openActs: [2, 3, 4, 5], pool: 3 }))];
   let checked = 0;
   for (const opts of allCombos) for (let seed = 1; seed <= 200; seed++) {
     const manifest = fill.shuffleOpenActs(seed, opts, modes).manifest;
-    const lines = hints.dialogueStrings(manifest);
+    const lines = hints.dialogueStrings(manifest, new Set(manifest.map(m => m.item)), opts.pool);
     const keys = manifest.filter(m => m.key);
-    const expected = (opts.startWithCube ? 5 : 6) + (opts.pool === 2 ? 1 : 0);
+    const expected = (opts.startWithCube ? 5 : 6) + (opts.pool >= 2 ? 1 : 0) - (opts.pool === 3 ? 1 : 0);
     if (keys.length !== expected) fail(`${JSON.stringify(opts)} seed ${seed}: ${keys.length} items you need, expected ${expected}`);
     for (const key of hints.CAIN_GOSSIP_KEYS) {
       const text = lines[key];
@@ -321,7 +412,11 @@ if (fs.existsSync(bak) && fs.existsSync(spike)) {
         const here = keys.filter(m => m.act === act);
         const want = `${words[here.length]} in ${roman}`;
         if (!new RegExp(`\\b${want}( \\(|,| and|\\.)`).test(text)) fail(`${key} seed ${seed} ${JSON.stringify(opts)}: no "${want}" in "${text}"`);
-        // Each item is named inside its own act's parentheses.
+        // Pool 3 gives only the counts. Before it, each item is named inside its own act's parentheses.
+        if (opts.pool === 3) {
+          if (text.includes('(') || manifest.some(m => text.includes(m.itemName))) fail(`${key} seed ${seed}: names an item in "${text}"`);
+          continue;
+        }
         const group = here.length ? (text.split(`${want} (`)[1] ?? '').split(')')[0] : '';
         for (const m of here) if (!group.includes(m.itemName)) fail(`${key} seed ${seed}: ${m.itemName} not named under ${roman} in "${text}"`);
       }
@@ -329,10 +424,10 @@ if (fs.existsSync(bak) && fs.existsSync(spike)) {
     }
     checked++;
   }
-  const off = hints.dialogueStrings(null);
+  const off = hints.dialogueStrings(null, samplePool);
   if (hints.CAIN_GOSSIP_KEYS.some(k => k in off)) fail('hints off but Cain gives counts');
   const sampleVo = JSON.parse(JSON.stringify(voBase));
-  hints.applyDialogue(sampleVo, hints.dialogueStrings(sample.manifest));
+  hints.applyDialogue(sampleVo, hints.dialogueStrings(sample.manifest, samplePool));
   console.log(`cain: per-act counts in all ${hints.CAIN_GOSSIP_KEYS.length} gossip lines for ${checked} shuffles across ${allCombos.length} setting combinations`);
   console.log('  e.g. ' + sampleVo.find(e => e.Key === 'CainGossip1').enUS);
   console.log('dialogue: NPC subtitles point at the shuffled acts, leading numbers kept');
@@ -360,6 +455,12 @@ if (fs.existsSync(bak) && fs.existsSync(spike)) {
   bad('the Cube is placed though the character starts with it', () => {}, { ...opts, startWithCube: true });
   // Unbeatable: the Inifuss scroll behind Tristram, its own gate.
   bad('the scroll is behind its own gate', m => { const s = where('bks'); const w = m.get('wirt'); m.set('wirt', 'bks'); if (w) m.set(s, w); else m.delete(s); });
+  // Pool 3, every act closed: Tristram can shut, so a needed item there is refused.
+  const closed = { ...opts, openActs: [], pool: 3 };
+  const own = new Map(fill.shuffleOpenActs(77, closed, modes).placements);
+  const from = [...own].find(([, i]) => i === 'qey')[0], had = own.get('wirt');
+  own.delete(from); own.set('wirt', 'qey'); if (had) own.set(from, had);
+  if (fill.beatable(own, closed)) fail('a needed item in a Tristram that can shut counts as beatable');
   console.log('placements: a world placement rebuilds the same mod; broken ones are refused');
 }
 

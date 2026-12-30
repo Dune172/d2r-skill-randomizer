@@ -3,7 +3,9 @@
  *
  * Acts I–III are open from the start (a patched starter save sets the act-access quest
  * flags and town waypoints). Progress is then gated only by items:
- *   - Tristram needs the Key to the Cairn Stones (Inifuss scroll decoded by Akara)
+ *   - Tristram needs the Key to the Cairn Stones (Inifuss scroll decoded by Akara), unless
+ *     Cain starts rescued: then the stones open the portal by themselves
+ *   - the Palace needs Tainted Sun, which is done where the Viper amulet is found
  *   - Duriel needs the Horadric Staff = Cube + Staff of Kings + Viper amulet
  *   - Mephisto needs Khalim's Will = Cube + Flail (fixed) + Heart + Eye + Brain
  *
@@ -24,15 +26,22 @@
  *      object, but sets Tainted Sun done only for a player in Act II), the Gidbinn (a boss
  *      drop: A3Q3's pickup and Ormus check only that the player holds it), the Tainted Sun
  *      and Gidbinn altars as spots, and twelve more boss spots.
+ *   3  the gates as the game has them. With Act II open from the start Cain is rescued, so
+ *      the Scroll of Inifuss is out of the pool (its handler then drops nothing) and Tristram
+ *      is free; the Summoner and Fire Eye sit behind the Palace. Adds the Horadric Scroll,
+ *      the Jade Figurine (a boss drop, a second source beside Act III's random one), the
+ *      Horadric Scroll's chest, the Moldy Tome, Bone Ash and the Smith. fill.ts rolls which
+ *      gated places hold a needed item instead of forcing them.
  */
 
 export type Act = 1 | 2 | 3;
 
-export type PoolVersion = 1 | 2;
-export const POOL_VERSIONS: readonly PoolVersion[] = [1, 2];
-export const LATEST_POOL: PoolVersion = 2;
+export type PoolVersion = 1 | 2 | 3;
+export const POOL_VERSIONS: readonly PoolVersion[] = [1, 2, 3];
+export const LATEST_POOL: PoolVersion = 3;
 
-export type ItemCode = 'box' | 'msf' | 'bks' | 'qhr' | 'qey' | 'qbr' | 'hdm' | 'bbb' | 'leg' | 'vip' | 'g33';
+export type ItemCode = 'box' | 'msf' | 'bks' | 'qhr' | 'qey' | 'qbr' | 'hdm' | 'bbb' | 'leg' | 'vip' | 'g33'
+  | 'tr1' | 'j34';
 
 export interface PoolItem {
   code: ItemCode;
@@ -70,12 +79,19 @@ export const ITEMS: Record<ItemCode, PoolItem> = {
   // No handler drops it (the vanilla altar spawns a Fetish boss that does), so it comes
   // from a boss. It gates only Blade of the Old Religion.
   g33: { code: 'g33', name: 'The Gidbinn', handler: null, key: false, vanillaAct: 3, objectOnly: false, needsOperatingMode: false, since: 2 },
+  // Cain reads it in Act II, which starts the Horadric Staff quest; the handler checks no
+  // act and stops once he has. Nothing needs it.
+  tr1: { code: 'tr1', name: 'Horadric Scroll', handler: 40, key: false, vanillaAct: 2, objectOnly: true, needsOperatingMode: false, since: 3 },
+  // Picking it up starts The Golden Bird, whose reward comes once (A3Q4). The game's own
+  // drop from a random Act III unique stays as a second source.
+  j34: { code: 'j34', name: 'Jade Figurine', handler: null, key: false, vanillaAct: 3, objectOnly: false, needsOperatingMode: false, since: 3 },
 };
 
 /** Handler used for an object slot left without a pool item (a plain chest). */
 export const PLAIN_CHEST_HANDLER = 4;
 
-export type Gate = 'none' | 'tristram' | 'duriel';
+/** 'palace' counts only from pool version 3: gateOf gives the gate that applies. */
+export type Gate = 'none' | 'tristram' | 'palace' | 'duriel';
 
 export type LocationId =
   | 'inifuss-tree' | 'malus' | 'wirt' | 'cube-chest' | 'staff-chest'
@@ -86,7 +102,9 @@ export type LocationId =
   | 'viper-altar' | 'gidbinn-altar'
   | 'corpsefire' | 'bishibosh' | 'rakanishu' | 'treehead' | 'countess'
   | 'bloodwitch' | 'fangskin' | 'beetleburst' | 'coldworm' | 'fire-eye'
-  | 'endugu' | 'stormtree';
+  | 'endugu' | 'stormtree'
+  // Pool version 3
+  | 'scroll-chest' | 'tower-tome' | 'bone-ash' | 'smith';
 
 interface LocationBase {
   id: LocationId;
@@ -106,8 +124,15 @@ export interface ObjectLocation extends LocationBase {
   objectClass: string;
   /** objects.txt Name is "chest": a vacant slot becomes a plain chest. */
   chest: boolean;
-  /** The pool item this host gives in vanilla. */
-  vanilla: ItemCode;
+  /** The pool item this host gives in vanilla (none: the Moldy Tome). */
+  vanilla?: ItemCode;
+  /** OperateFn of the slot when it holds nothing, for a host with no item of its own. */
+  vacantHandler?: number;
+  /**
+   * The host's InitFn is cleared while it holds an item. The Moldy Tome's puts it in a mode
+   * no handler accepts once the Forgotten Tower quest is done, which would strand the item.
+   */
+  clearInit?: boolean;
 }
 
 export interface BossLocation extends LocationBase {
@@ -133,7 +158,7 @@ export const LOCATIONS: PoolLocation[] = [
   { id: 'andariel', kind: 'boss', name: 'Andariel', act: 1, gate: 'none', monstats: 'andariel' },
   { id: 'griswold', kind: 'boss', name: 'Griswold', act: 1, gate: 'tristram', superunique: 'Griswold' },
   { id: 'radament', kind: 'boss', name: 'Radament', act: 2, gate: 'none', monstats: 'radament', superunique: 'Radament' },
-  { id: 'summoner', kind: 'boss', name: 'the Summoner', act: 2, gate: 'none', monstats: 'summoner', superunique: 'The Summoner' },
+  { id: 'summoner', kind: 'boss', name: 'the Summoner', act: 2, gate: 'palace', monstats: 'summoner', superunique: 'The Summoner' },
   { id: 'duriel', kind: 'boss', name: 'Duriel', act: 2, gate: 'duriel', monstats: 'duriel' },
   { id: 'sarina', kind: 'boss', name: 'Battlemaid Sarina', act: 3, gate: 'none', superunique: 'Sarina the Battlemaid' },
   { id: 'icehawk', kind: 'boss', name: 'Icehawk Riftwing', act: 3, gate: 'none', superunique: 'Icehawk Riftwing' },
@@ -150,9 +175,14 @@ export const LOCATIONS: PoolLocation[] = [
   { id: 'fangskin', kind: 'boss', name: 'Fangskin', act: 2, gate: 'none', superunique: 'Fangskin', since: 2 },
   { id: 'beetleburst', kind: 'boss', name: 'Beetleburst', act: 2, gate: 'none', superunique: 'Beetleburst', since: 2 },
   { id: 'coldworm', kind: 'boss', name: 'Coldworm the Burrower', act: 2, gate: 'none', superunique: 'Coldworm the Burrower', since: 2 },
-  { id: 'fire-eye', kind: 'boss', name: 'Fire Eye', act: 2, gate: 'none', superunique: 'Fire Eye', since: 2 },
+  { id: 'fire-eye', kind: 'boss', name: 'Fire Eye', act: 2, gate: 'palace', superunique: 'Fire Eye', since: 2 },
   { id: 'endugu', kind: 'boss', name: 'Witch Doctor Endugu', act: 3, gate: 'none', superunique: 'Witch Doctor Endugu', since: 2 },
   { id: 'stormtree', kind: 'boss', name: 'Stormtree', act: 3, gate: 'none', superunique: 'Stormtree', since: 2 },
+  // Pool version 3
+  { id: 'scroll-chest', kind: 'object', name: "Radament's Lair", act: 2, gate: 'none', objectClass: 'HoradricScrollChest', chest: true, vanilla: 'tr1', since: 3 },
+  { id: 'tower-tome', kind: 'object', name: 'the Moldy Tome in the Stony Field', act: 1, gate: 'none', objectClass: 'TowerTome', chest: false, vacantHandler: 6, clearInit: true, since: 3 },
+  { id: 'bone-ash', kind: 'boss', name: 'Bone Ash', act: 1, gate: 'none', superunique: 'Boneash', since: 3 },
+  { id: 'smith', kind: 'boss', name: 'the Smith', act: 1, gate: 'none', superunique: 'The Smith', since: 3 },
 ];
 
 /**
@@ -160,7 +190,7 @@ export const LOCATIONS: PoolLocation[] = [
  * Mode1=0, which in practice is only the Malus). Chest handlers fall back to the OPENED
  * mode; the Malus handler is its own.
  */
-export const NO_OPERATING_MODE_HANDLERS = new Set([21, 39, 41, 57, 58, 59]);
+export const NO_OPERATING_MODE_HANDLERS = new Set([21, 39, 40, 41, 57, 58, 59]);
 
 export interface OpenActsOptions {
   /** The character starts with the Cube (start-with-cube option), so it is not shuffled. */
@@ -183,9 +213,25 @@ function poolOf(opts?: Pick<OpenActsOptions, 'pool'>): PoolVersion {
   return opts?.pool ?? 1;
 }
 
+/**
+ * Starters with Act II open begin with Cain rescued (starter-save's rescueCain), in every
+ * difficulty: the Cairn Stones then open Tristram by themselves (seen in game) and the
+ * Scroll's handler drops nothing.
+ */
+export function cainRescued(opts: Pick<OpenActsOptions, 'openActs'>): boolean {
+  return (opts.openActs ?? [2, 3]).includes(2);
+}
+
+/** The gate of a spot under these options and pool version. */
+export function gateOf(loc: PoolLocation, opts: Pick<OpenActsOptions, 'pool' | 'openActs'>): Gate {
+  if (loc.gate === 'palace') return poolOf(opts) >= 3 ? 'palace' : 'none';
+  if (loc.gate === 'tristram') return poolOf(opts) >= 3 && cainRescued(opts) ? 'none' : 'tristram';
+  return loc.gate;
+}
+
 /** Whether `owned` lets the player reach `loc`: its own gate, plus Act III's access when that act starts closed. */
 export function canReach(loc: PoolLocation, owned: ReadonlySet<ItemCode>, opts: OpenActsOptions): boolean {
-  if (!gateOpen(loc.gate, owned, opts)) return false;
+  if (!gateOpen(gateOf(loc, opts), owned, opts)) return false;
   const open = opts.openActs ?? [2, 3];
   return loc.act !== 3 || open.includes(3) || gateOpen('duriel', owned, opts);
 }
@@ -196,9 +242,14 @@ export function poolItems(opts?: Pick<OpenActsOptions, 'pool'>): PoolItem[] {
   return (Object.values(ITEMS) as PoolItem[]).filter(i => i.since <= v);
 }
 
+/**
+ * The items a run needs. Never the Scroll of Inifuss from pool version 3 on: Tristram, all it
+ * opens, holds a needed item only when it is open from the start (fill.ts tristramSafe).
+ */
 export function keyItems(opts: OpenActsOptions): ItemCode[] {
   return poolItems(opts)
-    .filter(i => i.key && !(opts.startWithCube && i.code === 'box'))
+    .filter(i => i.key && !(opts.startWithCube && i.code === 'box')
+      && !(i.code === 'bks' && poolOf(opts) >= 3))
     .map(i => i.code);
 }
 
@@ -223,6 +274,7 @@ export function gateOpen(gate: Gate, owned: ReadonlySet<ItemCode>, opts?: Pick<O
   switch (gate) {
     case 'none': return true;
     case 'tristram': return owned.has('bks');
+    case 'palace': return owned.has('vip');
     case 'duriel': return owned.has('box') && owned.has('msf') && (poolOf(opts) < 2 || owned.has('vip'));
   }
 }

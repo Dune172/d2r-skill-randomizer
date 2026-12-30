@@ -199,8 +199,8 @@ export default function InstallGuidePage() {
         </p>
         <p>
           <strong>Play one of the starter characters.</strong> A character you create in game starts with only
-          Act I open. When quest items are shuffled too, the shuffle counts on the open acts, so such a character
-          will usually get stuck before Duriel. To play with a character you make yourself, generate the seed
+          Act I open. When quest items are shuffled too, the shuffle counts on the open acts and on Cain being
+          rescued, as the starters have it, so such a character can get stuck for good. To play with a character you make yourself, generate the seed
           with <strong>Shuffle quest items</strong> on and no acts selected: that shuffle works with any new
           character.
         </p>

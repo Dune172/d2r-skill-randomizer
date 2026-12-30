@@ -237,7 +237,8 @@ write; record which happens so the docs can say so.
    answers "the app can now tell the difficulty by itself" (the memory field calibrated)
    or keeps the choice. Then go back to a Normal game: area checks should file under
    Normal with no typing if it calibrated. Add which happened to `DESIGN_NOTES.md`.
-5. **Tristram after leaving Act I** (Open Acts). On a new character, take the
+5. **Tristram after leaving Act I** (Open Acts, a room from before apworld 0.12.0; newer rooms
+   begin with Cain rescued, so there just check that the portal is open). On a new character, take the
    waypoint to Lut Gholein before freeing Cain, then Save and Exit there. In a room from
    before apworld 0.10.0 the app should say that The Search for Cain is closed until your
    next game (later rooms have no such check). Load the character, take

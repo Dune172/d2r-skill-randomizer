@@ -18,6 +18,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.371',
+    date: 'January 2027',
+    // Hidden until the bigger pool goes live (QUEST_SHUFFLE_LAUNCH), so merging early reveals nothing.
+    publishAt: '2027-01-01T08:00:00Z',
+    tagline: 'Open Acts: more quest items move, more places can hold them, and no two hunts run the same way',
+    notes: [
+      'Shuffle quest items now also moves the Amulet of the Viper, to another spot in Act II, and the Horadric Scroll. With bosses on, the Gidbinn and a Jade Figurine drop from named monsters too',
+      'The Amulet opens the way: the Palace waits for it, and so does Duriel’s chamber, since the Horadric Staff needs it. The Summoner and Fire Eye are behind the Palace, and the shuffle now knows that',
+      'Every seed used to run the same way, with a Staff part in Tristram and one of Khalim’s relics on Duriel. Now each seed rolls its own. Some run from the Amulet through the Palace to Duriel, and some let you skip Duriel altogether. When Act III starts open, it always holds at least one item you need',
+      'With acts open, the Scroll of Inifuss is out of the shuffle. Your starter begins with Cain rescued, so the Cairn Stones already open Tristram',
+      'New spots: the Amulet’s altar in the Claw Viper Temple, the Horadric Scroll’s chest in Radament’s Lair, the Moldy Tome in the Stony Field and, with bosses on, the Gidbinn’s altar in the Flayer Jungle',
+      'With bosses on, fourteen more named monsters can drop a quest item: Corpsefire, Bishibosh, Rakanishu, Treehead WoodFist, the Countess, Bone Ash, the Smith, Bloodwitch the Wild, Fangskin, Beetleburst, Coldworm the Burrower, Fire Eye, Witch Doctor Endugu and Stormtree',
+      'Hints are vaguer. Cain tells you how many of the items you need are in each act, but no longer which ones. The quest log still names an item’s act once its quest starts, so finding the Horadric Scroll and showing it to Cain is worth the trip',
+      'With every act closed (your own new character), nothing you need to finish is ever in Tristram, and the Scroll of Inifuss stays on its tree in the Dark Wood. Leaving Act I before freeing Cain can shut Tristram, so it could have cost you the run',
+      'Seeds you download from today shuffle differently, including links made before. A run you have started keeps the files it has. Challenges keep the shuffle they started with',
+      'Archipelago rooms made with the new apworld (0.12.0) use the same rules, and with Open Acts every character there now begins with Cain rescued, so Tristram is always open. Rooms already running don’t change',
+    ],
+  },
+  {
     version: 'v0.370',
     date: 'December 2026',
     tagline: 'Zeal, Strafe, Jab, Fend, Inferno and Arctic Blast can now land on any class',
@@ -139,21 +158,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       'A mercenary aura could roll Holy Shield, which is not an aura and did nothing. It now rolls a real aura',
       'On Generate seeds, the Act V mercenary had often lost Frenzy the same way. It is back',
       'Krampusnacht: download the challenge again to get this. Only mercenaries change: your skills, items and characters are the same, and a mercenary you already have picks it up the next time you load the game',
-    ],
-  },
-  {
-    version: 'v0.359',
-    date: 'January 2027',
-    // Hidden until the bigger pool goes live (QUEST_SHUFFLE_LAUNCH), so merging early reveals nothing.
-    publishAt: '2027-01-01T08:00:00Z',
-    tagline: 'Open Acts: more quest items move, and more places can hold them',
-    notes: [
-      'Shuffle quest items now also moves the Amulet of the Viper, to another spot in Act II, and with bosses on, the Gidbinn. Duriel’s chamber waits for the Amulet, as it does in the base game, since the Horadric Staff needs it',
-      'Two new spots: the Amulet’s altar in the Claw Viper Temple and, with bosses on, the Gidbinn’s altar in the Flayer Jungle',
-      'With bosses on, twelve more named monsters can drop a quest item: Corpsefire, Bishibosh, Rakanishu, Treehead WoodFist, the Countess, Bloodwitch the Wild, Fangskin, Beetleburst, Coldworm the Burrower, Fire Eye, Witch Doctor Endugu and Stormtree',
-      'Hints and dialogue name the act of the Amulet and the Gidbinn when they move',
-      'With every act closed (your own new character), the Scroll of Inifuss now stays on its tree in the Dark Wood. Leaving Act I before freeing Cain closes his quest, and the game would then refuse the Scroll anywhere else, leaving Tristram shut',
-      'Seeds you download from today shuffle differently, including links made before. A run you have started keeps the files it has. Challenges keep the shuffle they started with',
     ],
   },
   {

@@ -48,6 +48,8 @@ export interface ApModSettings {
   starterName: string;
   /** The world's quest-item placement; null without the shuffle (or a malformed one). */
   questShuffle: ApQuestShuffle | null;
+  /** The starter begins with Cain rescued, so Tristram is open (rooms from apworld 0.12.0 with open acts). */
+  cainRescued: boolean;
 }
 
 /**
@@ -133,6 +135,8 @@ export function parseApModOptions(raw: unknown): ApModSettings {
       const q = parseApQuestShuffle(o.questShuffle);
       return q && !('error' in q) ? q : null;
     })(),
+    // Older rooms may have The Search for Cain as a check, so only when the room says so.
+    cainRescued: openActs.length > 0 && o.cainRescued === true,
   };
 }
 
@@ -163,5 +167,7 @@ export function apSlotCacheFlags(s: ApModSettings): string {
     : '';
   // Only with the shuffle, so every key from before it stays the same.
   const quest = s.questShuffle ? `q${s.questShuffle.v}${s.questShuffle.bosses ? 'b' : ''}-${placementTag(s.questShuffle)}` : '';
-  return `${s.keyItems ? 'k' : ''}${s.pooledStats ? 'p' : ''}${open}${quest}`;
+  // The quest shuffle rescues Cain by itself, so its keys stay as they were.
+  const cain = s.cainRescued && !s.questShuffle ? '-cain' : '';
+  return `${s.keyItems ? 'k' : ''}${s.pooledStats ? 'p' : ''}${open}${quest}${cain}`;
 }

@@ -82,6 +82,8 @@ const CASES = [
   { seed: 1234, characterClass: 'pal', savepath: 'ap_test_pal_pooled', options: { keyItems: true, pooledStats: true } },
   { seed: 1234, characterClass: 'pal', savepath: 'ap_test_pal_open', options: { openActs: true } },
   { seed: 7,    characterClass: 'ama', savepath: 'ap_test_ama_open', options: { openActs: true, keyItems: true } },
+  // apworld 0.12.0 with open acts: no Cain check, so Cain starts rescued and Tristram is open.
+  { seed: 7,    characterClass: 'ama', savepath: 'ap_test_ama_cain', options: { openActs: true, cainRescued: true } },
   { seed: 1234, characterClass: 'pal', savepath: 'ap_test_pal_through4', options: {
     openActs: true, openActsThrough: 4, hardcoreStarter: true, starterName: 'Swan-ny', mercenaryAuras: false,
     startingCube: false, noPrerequisites: true, xpMultiplier: 1.5, xpActs: [1], xpDifficulties: [1] } },
@@ -98,6 +100,14 @@ const CASES = [
     questShuffle: { v: 2, bosses: true, placements: {
       'cube-chest': 'bks', andariel: 'msf', 'staff-chest': 'vip', wirt: 'qhr', coldworm: 'qey',
       'inifuss-tree': 'qbr', 'lam-esen': 'hdm', 'heart-chest': 'bbb', 'viper-altar': 'leg', corpsefire: 'g33',
+    } } } },
+  // A pool 3 room (apworld 0.12.0): the Moldy Tome holds an item, so its InitFn is cleared,
+  // and the Staff waits behind the Palace.
+  { seed: 2028, characterClass: 'sor', savepath: 'ap_test_sor_quests3', options: {
+    openActs: true, startingCube: false,
+    questShuffle: { v: 3, bosses: true, placements: {
+      'tower-tome': 'box', 'fire-eye': 'msf', 'cube-chest': 'vip', duriel: 'qhr', smith: 'qey', 'bone-ash': 'qbr',
+      malus: 'tr1', 'heart-chest': 'bbb', 'viper-altar': 'leg', 'scroll-chest': 'hdm', stormtree: 'g33', countess: 'j34',
     } } } },
 ];
 
@@ -283,10 +293,11 @@ async function verifyCase(c) {
         [[2, 7], [3, 15], [4, 23]].forEach(([act, w]) => check(failures, (word(d, w) !== 0) === (act <= through),
           `difficulty ${d}: Act ${act} is ${word(d, w) !== 0 ? 'open' : 'closed'} with acts open through ${through}`));
         // With the quest items shuffled, Cain starts rescued (word 4, The Search for Cain,
-        // which such a room does not count as a check).
-        const cain = c.options.questShuffle ? 4 : -1;
+        // which such a room does not count as a check). So he does when the room says so.
+        const rescued = !!(c.options.questShuffle || c.options.cainRescued);
+        const cain = rescued ? 4 : -1;
         check(failures, questWords.every(w => w === cain || word(d, w) === 0), `difficulty ${d}: the starter save has a quest marked done`);
-        if (c.options.questShuffle) check(failures, word(d, 4) === 0x1001, `difficulty ${d}: Cain is not rescued (0x${word(d, 4).toString(16)})`);
+        if (rescued) check(failures, word(d, 4) === 0x1001, `difficulty ${d}: Cain is not rescued (0x${word(d, 4).toString(16)})`);
       }
       // The skill section ("if") follows the stats ("gf"), which follow the waypoints.
       const skills = save.indexOf(Buffer.from('if'), save.indexOf(Buffer.from('gf'), 781));
@@ -539,6 +550,10 @@ async function verifyCase(c) {
         const got = handlerOf(loc.objectClass);
         check(failures, got.length > 0 && got.every(h => h === String(POOL.ITEMS[code].handler)),
           `${spot} (${loc.objectClass}) runs handler ${got.join('/')}, expected ${POOL.ITEMS[code].handler} for ${code}`);
+        if (loc.clearInit) {
+          const init = objects.rows.filter(r => r[col(objects.headers, 'Class')] === loc.objectClass).map(r => r[col(objects.headers, 'InitFn')]);
+          check(failures, init.every(v => v === '0'), `${spot} (${loc.objectClass}) holds ${code} but keeps InitFn ${init.join('/')}`);
+        }
         continue;
       }
       const tcsOf = loc.superunique

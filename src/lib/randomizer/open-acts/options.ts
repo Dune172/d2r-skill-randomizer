@@ -23,15 +23,17 @@ import type { PoolVersion } from './pool';
 export type OpenAct = 2 | 3 | 4 | 5;
 
 /**
- * When the bigger quest-item pool (version 2: the Viper Amulet, the Gidbinn and more
- * spots) goes live: 2027-01-01 00:00 Pacific, like a challenge start. Seeds made before
- * then keep pool 1, and so does every challenge that already used the shuffle.
+ * When the new quest-item pool (version 3: the Viper Amulet, the Gidbinn, the Horadric
+ * Scroll, the Jade Figurine, more spots and varied chains; see pool.ts) goes live:
+ * 2027-01-01 00:00 Pacific, like a challenge start. Seeds made before then keep pool 1, and
+ * so does every challenge that already used the shuffle. Pool 2 was only ever used by
+ * Archipelago rooms.
  */
 export const QUEST_SHUFFLE_LAUNCH = '2027-01-01T08:00:00Z';
 
 /** The pool version a new Generate-page shuffle uses at `now`. */
 export function launchedPool(now: number = Date.now()): PoolVersion {
-  return now >= Date.parse(QUEST_SHUFFLE_LAUNCH) ? 2 : 1;
+  return now >= Date.parse(QUEST_SHUFFLE_LAUNCH) ? 3 : 1;
 }
 
 /**

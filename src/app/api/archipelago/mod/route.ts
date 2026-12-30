@@ -173,6 +173,7 @@ export async function POST(request: NextRequest) {
           characterClass: characterClass as ClassCode, savepath,
           keyItems: s.keyItems, pooledStats: s.pooledStats, openActs,
           ...(quest ? { questShuffle: new Map(quest.placements) } : {}),
+          ...(s.cainRescued ? { cainRescued: true } : {}),
         },
       });
       if (!manifest) throw new Error('Archipelago mode produced no manifest');

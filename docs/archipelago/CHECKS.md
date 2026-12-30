@@ -341,7 +341,11 @@ logic follows. The spoiler log lists where each one went ("Quest items (<player>
 - The Search for Cain is not a check with it on: leaving Act I with Cain in his cage would
   close his quest, and the game then refuses the Scroll of Inifuss wherever it lies.
 - Pool versions: 1 is the original 9 items and 17 spots (seeds made before the launch, and
-  challenge 18 for good); 2 adds the rest below. Ids are a contract: added, never renamed.
+  challenge 18 for good). 2 is the rooms made with apworld 0.11.0. 3 is rooms made since
+  0.12.0 and the Generate page from 2027. A room or seed keeps its version, and ids are a
+  contract: added, never renamed.
+- In pool 3 each gated place rolls whether it holds an item you need (the Palace and
+  Duriel 60% each, with bosses), so rooms do not all run the same chain.
 
 ### Items
 
@@ -349,15 +353,17 @@ logic follows. The spoiler log lists where each one went ("Quest items (<player>
 |---|---|---|---|---|---|
 | Horadric Cube | `box` | key | Act II | 1 | left out when the slot starts with the Cube |
 | Staff of Kings | `msf` | key | Act II | 1 | any spot |
-| Scroll of Inifuss | `bks` | key | Act I | 1 | object spots only; objects with an operating animation; stays on its tree on the Generate page when every act starts closed |
+| Scroll of Inifuss | `bks` | key | Act I | 1 | object spots only; objects with an operating animation; stays on its tree on the Generate page when every act starts closed; from pool 3, left out when Act II starts open, so never in a room |
 | Khalim's Heart | `qhr` | key | Act III | 1 | any spot |
 | Khalim's Eye | `qey` | key | Act III | 1 | any spot |
 | Khalim's Brain | `qbr` | key | Act III | 1 | any spot |
 | Horadric Malus | `hdm` | filler | Act I | 1 | object spots only |
 | Lam Esen's Tome | `bbb` | filler | Act III | 1 | object spots only; objects with an operating animation |
 | Wirt's Leg | `leg` | filler | Act I | 1 | object spots only; objects with an operating animation |
-| Amulet of the Viper | `vip` | key | Act II | 2 (new) | Act II spots only; object spots only; objects with an operating animation |
-| The Gidbinn | `g33` | filler | Act III | 2 (new) | boss drops only (needs `objects_and_bosses`) |
+| Amulet of the Viper | `vip` | key | Act II | 2 | Act II spots only; object spots only; objects with an operating animation |
+| The Gidbinn | `g33` | filler | Act III | 2 | boss drops only (needs `objects_and_bosses`) |
+| Horadric Scroll | `tr1` | filler | Act II | 3 (new) | object spots only |
+| Jade Figurine | `j34` | filler | Act III | 3 (new) | boss drops only (needs `objects_and_bosses`) |
 
 ### Spots
 
@@ -366,44 +372,51 @@ Boss spots need `objects_and_bosses`.
 
 | Spot | Id | Kind | Act | Behind | Pool | Can give |
 |---|---|---|---|---|---|---|
-| The Tree of Inifuss in the Dark Wood | `inifuss-tree` | object | Act I |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` |
-| The Barracks | `malus` | object | Act I |  | 1 | `box` `msf` `qhr` `qey` `qbr` `hdm` |
-| Wirt's body in Tristram | `wirt` | object | Act I | Tristram (Scroll) | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` |
-| The Halls of the Dead | `cube-chest` | object | Act II |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `vip` |
-| The Maggot Lair | `staff-chest` | object | Act II |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `vip` |
-| The Ruined Temple | `lam-esen` | object | Act III |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` |
-| The Kurast Sewers | `heart-chest` | object | Act III |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` |
-| The Spider Cavern | `eye-chest` | object | Act III |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` |
-| The Flayer Dungeon | `brain-chest` | object | Act III |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` |
-| Blood Raven | `blood-raven` | boss | Act I |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Andariel | `andariel` | boss | Act I |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Griswold | `griswold` | boss | Act I | Tristram (Scroll) | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Radament | `radament` | boss | Act II |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| The Summoner | `summoner` | boss | Act II |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Duriel | `duriel` | boss | Act II | Tal Rasha's Chamber | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Battlemaid Sarina | `sarina` | boss | Act III |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Icehawk Riftwing | `icehawk` | boss | Act III |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| The Claw Viper Temple | `viper-altar` | object | Act II |  | 2 (new) | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `vip` |
-| The Flayer Jungle | `gidbinn-altar` | object (with bosses only) | Act III |  | 2 (new) | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` |
-| Corpsefire | `corpsefire` | boss | Act I |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Bishibosh | `bishibosh` | boss | Act I |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Rakanishu | `rakanishu` | boss | Act I |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Treehead WoodFist | `treehead` | boss | Act I |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| The Countess | `countess` | boss | Act I |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Bloodwitch the Wild | `bloodwitch` | boss | Act II |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Fangskin | `fangskin` | boss | Act II |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Beetleburst | `beetleburst` | boss | Act II |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Coldworm the Burrower | `coldworm` | boss | Act II |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Fire Eye | `fire-eye` | boss | Act II |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Witch Doctor Endugu | `endugu` | boss | Act III |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
-| Stormtree | `stormtree` | boss | Act III |  | 2 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` |
+| The Tree of Inifuss in the Dark Wood | `inifuss-tree` | object | Act I |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `tr1` |
+| The Barracks | `malus` | object | Act I |  | 1 | `box` `msf` `qhr` `qey` `qbr` `hdm` `tr1` |
+| Wirt's body in Tristram | `wirt` | object | Act I | Tristram (Scroll; open from pool 3) | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `tr1` |
+| The Halls of the Dead | `cube-chest` | object | Act II |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `vip` `tr1` |
+| The Maggot Lair | `staff-chest` | object | Act II |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `vip` `tr1` |
+| The Ruined Temple | `lam-esen` | object | Act III |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `tr1` |
+| The Kurast Sewers | `heart-chest` | object | Act III |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `tr1` |
+| The Spider Cavern | `eye-chest` | object | Act III |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `tr1` |
+| The Flayer Dungeon | `brain-chest` | object | Act III |  | 1 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `tr1` |
+| Blood Raven | `blood-raven` | boss | Act I |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Andariel | `andariel` | boss | Act I |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Griswold | `griswold` | boss | Act I | Tristram (Scroll; open from pool 3) | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Radament | `radament` | boss | Act II |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| The Summoner | `summoner` | boss | Act II | the Palace (Amulet; from pool 3) | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Duriel | `duriel` | boss | Act II | Tal Rasha's Chamber | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Battlemaid Sarina | `sarina` | boss | Act III |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Icehawk Riftwing | `icehawk` | boss | Act III |  | 1 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| The Claw Viper Temple | `viper-altar` | object | Act II |  | 2 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `vip` `tr1` |
+| The Flayer Jungle | `gidbinn-altar` | object (with bosses only) | Act III |  | 2 | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `tr1` |
+| Corpsefire | `corpsefire` | boss | Act I |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Bishibosh | `bishibosh` | boss | Act I |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Rakanishu | `rakanishu` | boss | Act I |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Treehead WoodFist | `treehead` | boss | Act I |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| The Countess | `countess` | boss | Act I |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Bloodwitch the Wild | `bloodwitch` | boss | Act II |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Fangskin | `fangskin` | boss | Act II |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Beetleburst | `beetleburst` | boss | Act II |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Coldworm the Burrower | `coldworm` | boss | Act II |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Fire Eye | `fire-eye` | boss | Act II | the Palace (Amulet; from pool 3) | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Witch Doctor Endugu | `endugu` | boss | Act III |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Stormtree | `stormtree` | boss | Act III |  | 2 | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| Radament's Lair | `scroll-chest` | object | Act II |  | 3 (new) | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `vip` `tr1` |
+| The Moldy Tome in the Stony Field | `tower-tome` | object | Act I |  | 3 (new) | `box` `msf` `bks` `qhr` `qey` `qbr` `hdm` `bbb` `leg` `tr1` |
+| Bone Ash | `bone-ash` | boss | Act I |  | 3 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
+| The Smith | `smith` | boss | Act I |  | 3 (new) | `box` `msf` `qhr` `qey` `qbr` `g33` `j34` |
 
-Pool 2: 11 items, 11 object spots and 20 boss spots (pool 1: 9 items, 9 and 8).
+Pool 3: 13 items, 13 object spots and 22 boss spots (pool 1: 9 items, 9 and 8).
 
 ### What the logic gates on them
 
-- Tristram (its area, Griswold, Wirt's body): the Scroll of Inifuss. With Cain rescued the
-  Cairn Stones should open Tristram from the start; the logic waits for the Scroll anyway.
+- Tristram (its area, Griswold, Wirt's body): nothing. With Cain rescued the Cairn Stones
+  open it from the start (seen in game). Rooms from apworld 0.11.0 still wait for the Scroll
+  of Inifuss.
+- The Palace (the Summoner, Fire Eye): the Amulet of the Viper, which always lies at a free
+  Act II spot, so checks there need no rule beyond Act II.
 - Tal Rasha's Chamber (Duriel and everything after): the Horadric Cube (unless you start with
   it), the Staff of Kings and, from pool 2, the Amulet of the Viper.
 - The Durance of Hate (Mephisto): the Cube and Khalim's Heart, Eye and Brain.
@@ -413,6 +426,6 @@ Pool 2: 11 items, 11 object spots and 20 boss spots (pool 1: 9 items, 9 and 8).
 
 ### Not shuffled
 
-Khalim's Flail, the Jade Figurine and Golden Bird, the Horadric Scroll, the Book of Skill and
-the Potion of Life: the game drops or grants each in code, so a moved copy would only be a
-second source. Acts IV and V keep their quest items.
+Khalim's Flail, the Golden Bird, the Book of Skill and the Potion of Life: the game drops or
+grants each in code, so a moved copy would only be a second source. The Jade Figurine's own
+drop in Act III stays too, beside the shuffled one. Acts IV and V keep their quest items.
