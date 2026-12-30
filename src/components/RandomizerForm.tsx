@@ -154,7 +154,7 @@ const PRESET_DESC: Record<Exclude<Preset, 'custom'>, string> = {
   season1race: 'Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!',
   turbo: 'Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.',
   openacts: 'Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.',
-  expedition: 'Expedition: Open Acts in a world that isn’t where you left it. The quest items are shuffled, ordinary monsters move between acts, named monsters trade places, and dungeon doors lead to other dungeons, so you never know what you’re walking into. Ask Cain: he knows which places matter. Experimental.',
+  expedition: 'Expedition: Open Acts in a world that isn’t where you left it. The quest items are shuffled, ordinary monsters move between acts, named monsters trade places, and dungeon doors lead to other dungeons, so you never know what you’re walking into. Ask Cain: he knows which places matter. Turn on Race Mode to race it. Experimental.',
 };
 
 const DEFAULT_STATE: FormState = {
@@ -472,7 +472,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       baseGame,
       raceMode: forgottenArts ? false : raceMode,
       enemyShuffle,
-      ...(raceMode ? DEFAULT_EXPLORATION : exploration), // never in Race Mode
+      ...exploration,
       forgottenArts,
       openActs: baseGame ? { ...DEFAULT_OPEN_ACTS, spoiler: openActs.spoiler } : openActs,
       mutations: baseGame ? [] : mutations,
@@ -846,7 +846,6 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
           value={exploration}
           onChange={field(setExploration)}
           questHints={!baseGame && openActs.shuffle && openActs.hints}
-          raceMode={raceMode}
         />
       </div>
 
@@ -900,7 +899,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
           disabled={forgottenArts}
           onChange={v => { field(setRaceMode)(v); setOpenActs(prev => withModeSpoiler(prev, v)); }}
           label="Race Mode"
-          tooltip="Includes -seed in the launch shortcut and manual args, locking the map seed so all racers see the same maps. Also hides the spoiler so the randomized skill trees stay secret."
+          tooltip="Includes -seed in the launch shortcut and manual args, locking the map seed so all racers see the same maps. Also hides the spoiler so the randomized skill trees stay secret, and leaves the lists of moved monsters and dungeon doors out of the zip."
         />
         <div className="flex items-center gap-3">
           <label htmlFor="seed" className="font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870] whitespace-nowrap flex-shrink-0">

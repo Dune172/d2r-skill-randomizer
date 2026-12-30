@@ -330,7 +330,7 @@ test('generation and download agree on the QoL key, and challenges ignore it', a
   assert.ok(challengeKey && !/:stat|:town|:lclick/.test(challengeKey), challengeKey);
 });
 
-test('generation and download agree on the exploration key; Race Mode and challenges ignore it', async () => {
+test('generation and download agree on the exploration key, in Race Mode too; challenges ignore it', async () => {
   const exploration = load('src/lib/exploration.ts');
   const generated = async body => {
     let key;
@@ -356,9 +356,10 @@ test('generation and download agree on the exploration key; Race Mode and challe
   assert.match(casual, /:named:doors:clues:bounty/);
   assert.equal(await downloaded(`&raceMode=0${on}`), casual);
   assert.notEqual(await generated({ raceMode: false }), casual);
-  // A race link that carries the option anyway gives the plain race mod on both routes.
-  assert.equal(await generated({ raceMode: true, namedMonsters: true, entrances: true, clues: true, goal: 'bounty' }), await generated({ raceMode: true }));
-  assert.equal(await downloaded(on), await generated({ raceMode: true }));
+  const race = await generated({ raceMode: true, namedMonsters: true, entrances: true, clues: true, goal: 'bounty' });
+  assert.match(race, /:named:doors:clues:bounty/);
+  assert.equal(await downloaded(on), race);
+  assert.equal(new Set([race, casual, await generated({ raceMode: true })]).size, 3);
   assert.doesNotMatch(await generated({ raceMode: false, namedMonsters: true, entrances: true, clues: true, goal: 'bounty', weeklyChallenge: { enabled: true } }), /:named|:doors|:clues|:bounty/);
 });
 

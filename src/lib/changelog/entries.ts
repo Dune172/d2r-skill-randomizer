@@ -18,6 +18,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.375',
+    date: 'January 2027',
+    tagline: 'Race an Expedition seed',
+    notes: [
+      'The Exploration options now work in Race Mode: named monsters, dungeon entrances, Cain’s clues and the bounty hunt. Pick the Expedition preset, turn on Race Mode and share the link',
+      'Everyone on the seed plays the same class with the same doors, monsters, clues and bounties',
+      'Race downloads no longer include enemy-shuffle.json, which listed where the shuffled monsters went. This covers every race, including Season Beta Race. The game itself plays the same',
+      'They leave out the list of named monsters and doors too. With shuffled quest items, turning on the spoiler file adds that one back',
+      'The Seed Tracker opens race links too, and still never shows answers',
+      'Challenges don’t have these options yet. Every seed plays as it did before',
+    ],
+  },
+  {
     version: 'v0.374',
     date: 'January 2027',
     tagline: 'Expedition: Cain’s clues, a bounty hunt and a seed tracker',

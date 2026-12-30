@@ -28,7 +28,7 @@ export function trackerParams(c: TrackerConfig): string {
   // Which spots exist depends on when the mod was made (QUEST_SHUFFLE_LAUNCH), not on today.
   const pool = shuffle ? `&pool=${c.openActs.pool ?? launchedPool()}` : '';
   const extra = [...explorationParams(pickExploration(c)), c.startWithCube && 'cube=1'].filter(Boolean).map(p => `&${p}`).join('');
-  return `seed=${c.seed}&raceMode=0${extra}${openActsToParams({ ...DEFAULT_OPEN_ACTS, shuffle, bosses, acts })}${pool}`;
+  return `seed=${c.seed}${extra}${openActsToParams({ ...DEFAULT_OPEN_ACTS, shuffle, bosses, acts })}${pool}`;
 }
 
 export const trackerHref = (c: TrackerConfig): string => `/tracker#${trackerParams(c)}`;
@@ -39,13 +39,12 @@ export function parseTracker(text: string): TrackerConfig | null {
   const raw = p.get('seed')?.trim();
   if (!raw) return null;
   const get = (name: string) => p.get(name);
-  const raceMode = p.get('raceMode') !== '0';
-  const settings = p.get('baseGame') === '1' ? DEFAULT_OPEN_ACTS : withLaunchedPool(openActsFromParams(get, raceMode));
+  const settings = p.get('baseGame') === '1' ? DEFAULT_OPEN_ACTS : withLaunchedPool(openActsFromParams(get));
   const pool = POOL_VERSIONS.find(v => String(v) === p.get('pool'));
   const openActs = settings.shuffle && pool ? { ...settings, pool } : settings;
   return {
     seed: Number.isNaN(Number(raw)) ? seedFromString(raw) : Number(raw),
-    ...explorationFromParams(get, raceMode), openActs, startWithCube: p.get('cube') === '1',
+    ...explorationFromParams(get), openActs, startWithCube: p.get('cube') === '1',
   };
 }
 

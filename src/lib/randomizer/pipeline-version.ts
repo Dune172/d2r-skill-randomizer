@@ -155,4 +155,6 @@
 // attack grunts are blank off-class. Challenges 1-18 and Archipelago rooms keep their trees and tables.
 // Every mod: monster shuffle's private quill projectiles get HD models (missiles.json), and
 // the icon copies under global/ui/spells/, which the game never read, are gone (16 MB).
-export const PIPELINE_VERSION = 89;
+// v90: Race Mode mods no longer ship enemy-shuffle.json, which listed where the shuffled
+// monsters went. No game file changes, and every other mod is unchanged.
+export const PIPELINE_VERSION = 90;

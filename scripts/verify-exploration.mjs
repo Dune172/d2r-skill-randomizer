@@ -57,19 +57,17 @@ async function build(seed, extra = {}) {
 const changed = (a, b) => [...new Set([...a.files.keys(), ...b.files.keys()])]
   .filter(k => !a.files.has(k) || !b.files.has(k) || !a.files.get(k).equals(b.files.get(k))).map(k => k.split('/').pop()).sort();
 
-test('defaults add nothing; the option round-trips; Race Mode turns it off', () => {
-  assert.deepEqual(ex.normalizeExploration(undefined, false), ex.DEFAULT_EXPLORATION);
-  assert.deepEqual(ex.normalizeExploration({ namedMonsters: '1' }, false), ex.DEFAULT_EXPLORATION);
+test('defaults add nothing; the option round-trips', () => {
+  assert.deepEqual(ex.normalizeExploration(undefined), ex.DEFAULT_EXPLORATION);
+  assert.deepEqual(ex.normalizeExploration({ namedMonsters: '1' }), ex.DEFAULT_EXPLORATION);
   assert.deepEqual(ex.explorationParams(ex.DEFAULT_EXPLORATION), []);
   assert.equal(ex.explorationCacheSegment(ex.DEFAULT_EXPLORATION), '');
   assert.deepEqual(ex.explorationFeatureKeys(ex.DEFAULT_EXPLORATION), []);
-  assert.deepEqual(ex.normalizeExploration(ON, true), ex.DEFAULT_EXPLORATION);
   assert.equal(ex.explorationParams(ON).join('&'), 'namedMonsters=1'); // Stage 1 links and keys stay as they were
   assert.equal(ex.explorationCacheSegment(ON), ':named');
   for (const o of [ON, DOORS, BOTH, CLUES, BOUNTY, ALL]) {
     const p = new URLSearchParams(ex.explorationParams(o).join('&'));
-    assert.deepEqual(ex.explorationFromParams(k => p.get(k), false), o);
-    assert.deepEqual(ex.explorationFromParams(k => p.get(k), true), ex.DEFAULT_EXPLORATION);
+    assert.deepEqual(ex.explorationFromParams(k => p.get(k)), o);
   }
   assert.equal(new Set([ex.DEFAULT_EXPLORATION, ON, DOORS, BOTH, CLUES, BOUNTY, ALL].map(ex.explorationCacheSegment)).size, 7);
 
@@ -79,7 +77,7 @@ test('defaults add nothing; the option round-trips; Race Mode turns it off', () 
     const opts = { ...d, ...o };
     const back = modOptions.parseModOptions(new URLSearchParams(modOptions.optionParams(opts).slice(1)));
     assert.deepEqual(ex.pickExploration(back), o);
-    assert.deepEqual(ex.normalizeExploration(JSON.parse(modOptions.buildRandomizeBody('x', opts)), false), o);
+    assert.deepEqual(ex.normalizeExploration(JSON.parse(modOptions.buildRandomizeBody('x', opts))), o);
   }
 });
 
@@ -226,12 +224,54 @@ test('clues and the bounty hunt change only what Cain says', async () => {
   }
 });
 
+/** Files outside the game data: spoilers, readme, shortcut, starter characters. */
+const loose = mod => [...mod.files.keys()].filter(k => !/\.mpq\//.test(k)).sort();
+
+test('Race Mode: same world as the casual seed, and nothing in the zip gives it away', async () => {
+  const RACE = { ...EXPEDITION, raceMode: true, openActs: { ...EXPEDITION.openActs, spoiler: false } };
+  for (const seed of [4242, 31337]) {
+    const [casual, plain, race, open] = [
+      await build(seed, { ...EXPEDITION, exploration: ALL }), await build(seed, RACE), await build(seed, { ...RACE, exploration: ALL }),
+      await build(seed, { ...RACE, openActs: EXPEDITION.openActs, exploration: ALL }),
+    ];
+    // Doors, monsters' places and Cain's lines come from the seed, not the mode.
+    for (const f of ['levels.txt', 'superuniques.txt']) assert.deepEqual([...race.table(f)], [...casual.table(f)], f);
+    assert.deepEqual(race.text('vo.json'), casual.text('vo.json'));
+    assert.deepEqual(loose(race), loose(plain));
+    assert.equal(race.json('exploration.json'), undefined);
+    // The list of ordinary shuffled monsters never ships in a race, whatever the spoiler setting.
+    assert.ok(casual.json('enemy-shuffle.json'));
+    for (const m of [plain, race, open]) assert.equal(m.json('enemy-shuffle.json'), undefined);
+    assert.deepEqual(open.json('exploration.json'), casual.json('exploration.json')); // asked for by hand
+    assert.deepEqual(changed(race, open), ['exploration.json', 'quest-shuffle.json']);
+
+    // Seven classes are Prayer filler: no monster, moved or not, may cast one of those rows.
+    const skills = race.table('skills.txt'), prayer = skills.get('Prayer');
+    const names = [...skills.keys()];
+    const filler = new Set(names.filter(n => n !== 'Prayer' && prayer.aurastate && skills.get(n).aurastate === prayer.aurastate));
+    assert.ok(filler.size > 100, `${filler.size} filler skills`);
+    const cast = v => (/^\d+$/.test(v) ? names[Number(v)] : v);
+    let copies = 0, casts = 0;
+    for (const [id, row] of race.table('monstats.txt')) {
+      if (/^d2rr_n\d/.test(id)) copies++;
+      for (let i = 1; i <= 8; i++) if (row[`Skill${i}`]) { casts++; assert.ok(!filler.has(cast(row[`Skill${i}`])), `${id} casts ${cast(row[`Skill${i}`])}`); }
+    }
+    assert.ok(copies >= 20 && casts > 100, `${copies} copies, ${casts} casts`);
+  }
+});
+
+test('Race Mode without shuffled quest items never lists the answers', async () => {
+  // DEFAULT_OPEN_ACTS says spoiler: true, which only ever meant the quest items.
+  for (const exploration of [BOTH, BOUNTY]) assert.equal((await build(5, { raceMode: true, exploration })).json('exploration.json'), undefined);
+  const base = await build(5, { raceMode: true, baseGame: true, exploration: BOTH });
+  assert.equal(base.json('exploration.json'), undefined);
+});
+
 test('spoiler setting, base game and refused combinations', async () => {
   const secret = await build(5, { ...EXPEDITION, openActs: { ...EXPEDITION.openActs, spoiler: false }, exploration: ON });
   assert.equal(secret.json('exploration.json'), undefined);
   assert.equal(secret.json('quest-shuffle.json'), undefined);
   const base = await build(5, { baseGame: true, exploration: ON });
   assert.ok(base.table('superuniques.txt').get('Bishibosh') && base.json('exploration.json').namedMonsters.length >= 20);
-  for (const o of [ON, DOORS, CLUES, BOUNTY]) await assert.rejects(build(5, { raceMode: true, exploration: o }), /Race Mode/);
-  await assert.rejects(build(5, { weeklyEnabled: true, weekNumber: 1, exploration: ON }), /challenges/);
+  for (const o of [ON, DOORS, CLUES, BOUNTY]) await assert.rejects(build(5, { weeklyEnabled: true, weekNumber: 1, exploration: o }), /challenges/);
 });

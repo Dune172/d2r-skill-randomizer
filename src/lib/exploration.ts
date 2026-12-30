@@ -13,8 +13,9 @@
  *
  * Each rolls its own RNG, so a seed keeps its trees, quest items and monsters whatever is
  * on. The defaults add nothing to any request, share link or cache key, so every existing
- * mod stays byte-for-byte the same. Challenges, Forgotten Arts, Archipelago and Race Mode
- * always use the defaults.
+ * mod stays byte-for-byte the same. Challenges, Forgotten Arts and Archipelago always use the
+ * defaults. A race mod has them too, but never ships exploration.json unless its racers
+ * asked for the quest-item spoiler (generate-mod.ts).
  *
  * Browser-safe: the forms and routes share these.
  */
@@ -36,9 +37,9 @@ export function pickExploration({ namedMonsters, entrances, clues, goal }: Explo
 
 export const explorationActive = (e: ExplorationOptions): boolean => explorationParams(e).length > 0;
 
-/** From an /api/randomize body: anything but an explicit true is off, and Race Mode turns all of it off. */
-export function normalizeExploration(body: { [K in keyof ExplorationOptions]?: unknown } | null | undefined, raceMode: boolean): ExplorationOptions {
-  return raceMode ? DEFAULT_EXPLORATION : {
+/** From an /api/randomize body: anything but an explicit true is off. */
+export function normalizeExploration(body: { [K in keyof ExplorationOptions]?: unknown } | null | undefined): ExplorationOptions {
+  return {
     namedMonsters: body?.namedMonsters === true,
     entrances: body?.entrances === true,
     clues: body?.clues === true,
@@ -47,10 +48,10 @@ export function normalizeExploration(body: { [K in keyof ExplorationOptions]?: u
 }
 
 /** From a query string (/api/download, share links). */
-export function explorationFromParams(get: (name: string) => string | null, raceMode: boolean): ExplorationOptions {
+export function explorationFromParams(get: (name: string) => string | null): ExplorationOptions {
   return normalizeExploration({
     namedMonsters: get('namedMonsters') === '1', entrances: get('entrances') === '1', clues: get('clues') === '1', goal: get('goal'),
-  }, raceMode);
+  });
 }
 
 const present = (parts: (string | false)[]) => parts.filter((p): p is string => !!p);

@@ -122,7 +122,7 @@ export interface GenerateModOptions {
   qol?: QolOptions;
   raceMode: boolean;
   enemyShuffle: boolean;
-  /** Named monster and entrance shuffles, Cain's clues and the goal (src/lib/exploration.ts); absent is off. Challenges, Race Mode and AP never set it. */
+  /** Named monster and entrance shuffles, Cain's clues and the goal (src/lib/exploration.ts); absent is off. Challenges and AP never set it. */
   exploration?: ExplorationOptions;
   /**
    * A mod for players without Reign of the Warlock (src/lib/base-game.ts): built from the
@@ -234,8 +234,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     || openActs.acts.length || openActs.shuffle)) {
     throw new Error('A base-game mod cannot be combined with challenges, mutations, Open Acts or Archipelago');
   }
-  if (explorationActive(exploration) && (ap || weeklyEnabled || forgottenArts || raceMode)) {
-    throw new Error('The exploration options cannot be combined with challenges, Race Mode or Archipelago');
+  if (explorationActive(exploration) && (ap || weeklyEnabled || forgottenArts)) {
+    throw new Error('The exploration options cannot be combined with challenges or Archipelago');
   }
   const gameData: GameData = baseGame ? 'base' : 'rotw';
   const txt = (filename: string) => loadTxtFile(filename, gameData);
@@ -1250,7 +1250,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       : baseGameSavepath('D2RRandomizer', baseGame)) + mutationSavepathSuffix(customMutations);
   if (entranceLinks) monsterStringsJson = withUnknownDungeon(monsterStringsJson);
   // What moved where, for the spoiler files. The quest shuffle's spoiler setting covers
-  // this file too.
+  // this file too. A race mod only has it when that setting was turned on by hand.
+  const explorationSpoiler = openActs.shuffle ? openActs.spoiler : !raceMode;
   const monsterNames = namedMonsters ? readMonsterNames() : null;
   const namedSpots = namedMonsters?.moves.map(m => ({
     superunique: m.slot.superunique, monster: monsterNames?.get(m.nameKey) ?? m.monster, act: m.slot.act, place: m.slot.place,
@@ -1348,8 +1349,9 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     monpetTxt,
     monsterStringsJson,
     mutationAssets,
-    enemyManifestJson: enemies ? JSON.stringify(enemies.manifest, null, 2) : undefined,
-    explorationJson: (namedSpots || entranceLinks || bounty.length) && (!openActs.shuffle || openActs.spoiler) ? JSON.stringify({
+    // It says where every shuffled monster went, so racers don't get it.
+    enemyManifestJson: enemies && !raceMode ? JSON.stringify(enemies.manifest, null, 2) : undefined,
+    explorationJson: (namedSpots || entranceLinks || bounty.length) && explorationSpoiler ? JSON.stringify({
       seed,
       namedMonsters: namedSpots?.map(({ monster, act, place }) => ({ monster, act, place })),
       // Two doors in one field are told apart by where they normally lead.

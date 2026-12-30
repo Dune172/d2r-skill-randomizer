@@ -164,7 +164,7 @@ export function parseModOptions(p: URLSearchParams): ModOptions {
     baseGame: baseGameFromParams(name => p.get(name)),
     itemRando: parseItemRando(p.get('items')),
     enemyShuffle: p.get('enemyShuffle') === '1',
-    ...explorationFromParams(name => p.get(name), false), // builds have no Race Mode
+    ...explorationFromParams(name => p.get(name)),
     openActs: openActsFromParams(name => p.get(name)),
     mutations: parseMutationParam(p.get('mut')),
   };

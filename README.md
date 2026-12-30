@@ -134,7 +134,7 @@ and off for Turbo. Shared links preserve the selected setting; older links witho
 `enemyShuffle=1` keep it off. Mutation challenges enable it automatically starting
 with Challenge 15 (September 21, 2026); challenges 1–14 keep it off on replay.
 
-Generated archives include `enemy-shuffle.json` in the seed folder with the roster,
+Generated archives, except Race Mode ones, include `enemy-shuffle.json` in the seed folder with the roster,
 skipped encounters and stats before/after modifiers. The expanded roster changes
 301 of 540 Normal spawn entries (56%), including all three Blood Moor families.
 Mummies, Enslaved and Zakarum zealots join the donor pool. More ordinary encounters

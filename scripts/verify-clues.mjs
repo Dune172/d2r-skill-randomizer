@@ -126,9 +126,11 @@ test('tracker: links carry the options and no answers, share links open too, dam
   assert.match(pasted, /&pool=\d$/);
   assert.doesNotMatch(pasted, /Someone|starter|mut=/);
   assert.equal(tracker.notesKey(tracker.parseTracker(`#${pasted}`)), tracker.notesKey(tracker.parseTracker(share)));
-  // Race Mode has no exploration options, whatever the link says.
-  assert.equal(tracker.trackable(tracker.parseTracker('?seed=1&entrances=1')), false);
-  assert.equal(tracker.trackable(tracker.parseTracker('?seed=1&entrances=1&raceMode=0')), true);
+  // The mode doesn't matter to the tracker: a race link and a casual one share their notes.
+  const [race, casual] = ['', '&raceMode=0'].map(m => tracker.parseTracker(`?seed=1&entrances=1&shuffleQuests=1${m}`));
+  assert.ok(tracker.trackable(race) && race.entrances);
+  assert.equal(tracker.notesKey(race), tracker.notesKey(casual));
+  assert.equal(tracker.trackable(tracker.parseTracker('?seed=1')), false);
   for (const bad of ['', 'hello', 'https://d2rrandomizer.com/generate?b=abc&entrances=1']) assert.equal(tracker.parseTracker(bad), null);
   for (const bad of [null, '', '{', 'null', '[]', '{"spots":[1],"kills":{"a":1},"text":5}']) assert.deepEqual(tracker.readNotes(bad), tracker.NO_NOTES);
 });

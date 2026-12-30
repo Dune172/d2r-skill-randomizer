@@ -89,8 +89,8 @@ export async function GET(request: NextRequest) {
     // guard in /api/randomize) so the cache key resolves even if the link omits
     // raceMode=0. Outside weekly, raceMode defaults true.
     const raceMode = classBuild || weeklyParam || forgottenArts ? false : (searchParams.get('raceMode') !== '0');
-    // Same guard as /api/randomize: no exploration options for challenges or Race Mode.
-    const exploration = weeklyParam || forgottenArts ? DEFAULT_EXPLORATION : explorationFromParams(name => searchParams.get(name), raceMode);
+    // Same guard as /api/randomize: no exploration options for challenges.
+    const exploration = weeklyParam || forgottenArts ? DEFAULT_EXPLORATION : explorationFromParams(name => searchParams.get(name));
     const enemyShuffle = weeklyParam ? challengeRandomizesMonsters(weeklyKey) : searchParams.get('enemyShuffle') === '1';
     // Same guard as /api/randomize: no Open Acts for challenges.
     // Same guard as /api/randomize: a challenge plays its own Open Acts settings.

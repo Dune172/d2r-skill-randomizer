@@ -132,7 +132,7 @@ function parseOptionsFromParams(p: URLSearchParams | ReturnType<typeof useSearch
     itemRando: parseItemRando(p.get('items')),
     raceMode: p.get('raceMode') !== '0',
     enemyShuffle: p.get('enemyShuffle') === '1',
-    ...explorationFromParams(name => p.get(name), p.get('raceMode') !== '0'),
+    ...explorationFromParams(name => p.get(name)),
     forgottenArts: false, // challenge-only
     // Absent on links from before Open Acts, which then stays off.
     openActs: openActsFromParams(name => p.get(name), p.get('raceMode') !== '0'),

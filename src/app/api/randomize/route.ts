@@ -120,9 +120,9 @@ export async function POST(request: NextRequest) {
     // A hand-built class would be erased by Race Mode's Prayer filler, so it is
     // forced off for builds too — mirrored in /api/download.
     const raceMode = classBuild || weeklyEnabled || forgottenArts ? false : (body.raceMode !== false);
-    // Exploration options (src/lib/exploration.ts): off for challenges and Race Mode.
+    // Exploration options (src/lib/exploration.ts): off for challenges.
     // Mirrored in /api/download so the cache keys agree.
-    const exploration = weeklyEnabled || forgottenArts ? DEFAULT_EXPLORATION : normalizeExploration(body, raceMode);
+    const exploration = weeklyEnabled || forgottenArts ? DEFAULT_EXPLORATION : normalizeExploration(body);
     const enemyShuffle = weeklyEnabled ? challengeRandomizesMonsters(weekNumber) : body.enemyShuffle === true;
     // Open Acts is a main-generator option: challenges and Class Builder mods never get it.
     // Mirrored in /api/download so the cache keys agree.
