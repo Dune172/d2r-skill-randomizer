@@ -7,7 +7,7 @@ const title = 'Play D2R Randomizer Multiplayer with D2RLoader';
 const description = 'Set up D2RLoader to play a D2R Randomizer seed with friends over TCP/IP in Diablo 2 Resurrected.';
 
 export const metadata: Metadata = {
-  title,
+  title: { absolute: title },
   description,
   alternates: { canonical: '/multiplayer' },
   openGraph: { title, description },

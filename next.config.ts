@@ -7,6 +7,14 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        // One address per page: www served a full copy of the site. API calls are left
+        // alone so pages already open on www keep working.
+        source: '/:path((?!api/).*)',
+        has: [{ type: 'host', value: 'www.d2rrandomizer.com' }],
+        destination: 'https://d2rrandomizer.com/:path',
+        permanent: true,
+      },
+      {
         // The Archipelago page became a tab on /generate. The app's "out of date"
         // message, the apworld's setup guide and the release notes link here, so the
         // old address keeps working.

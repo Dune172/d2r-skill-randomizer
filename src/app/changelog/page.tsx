@@ -5,10 +5,10 @@ import { publishedChangelog, type ChangelogEntry } from '@/lib/changelog/entries
 // Hourly, so an entry held back with publishAt appears once its time comes.
 export const revalidate = 3600;
 
-const description = 'Version history and patch notes for D2R Randomizer — free skill randomizer mod for Diablo 2 Resurrected.';
+const description = 'Version history and patch notes for D2R Randomizer, the free randomizer mod for Diablo 2 Resurrected.';
 
 export const metadata: Metadata = {
-  title: 'D2R Randomizer Patch Notes & Changelog',
+  title: { absolute: 'D2R Randomizer Patch Notes & Changelog' },
   description,
   alternates: {
     canonical: '/changelog',

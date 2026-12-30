@@ -18,10 +18,10 @@ export const metadata: Metadata = {
   other: adsense.clientId ? { 'google-adsense-account': adsense.clientId } : {},
   metadataBase: new URL('https://d2rrandomizer.com'),
   title: {
-    default: 'D2R Randomizer — Diablo 2 Resurrected Skill Randomizer Mod',
+    default: 'D2R Randomizer: Free Diablo 2 Resurrected Randomizer Mod',
     template: '%s | D2R Randomizer',
   },
-  description: 'Generate a free skill randomizer mod for Diablo 2 Resurrected. Each seed shuffles all 8 class skill trees for a fresh playthrough.',
+  description: 'Free randomizer mod for Diablo 2 Resurrected. Shuffle skills across all 8 classes, plus monsters, item stats and quest items. Pick a seed and play offline.',
   keywords: ['Diablo 2 Resurrected', 'D2R', 'randomizer', 'mod', 'skill randomizer', 'Reign of the Warlock'],
   icons: {
     // Hostinger CDN 403s requests for .ico/.svg paths and serves its own HTML
@@ -40,8 +40,8 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   openGraph: {
-    title: 'D2R Randomizer — Diablo 2 Resurrected Skill Randomizer Mod',
-    description: 'Generate a free, unique skill randomizer mod for Diablo 2 Resurrected. Each seed shuffles all 8 class skill trees for a fresh playthrough.',
+    title: 'D2R Randomizer: Free Diablo 2 Resurrected Randomizer Mod',
+    description: 'Free randomizer mod for Diablo 2 Resurrected. Shuffle skills across all 8 classes, plus monsters, item stats and quest items. Pick a seed and play offline.',
     url: 'https://d2rrandomizer.com',
     siteName: 'D2R Randomizer',
     type: 'website',
@@ -49,8 +49,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'D2R Randomizer — Diablo 2 Resurrected Skill Randomizer Mod',
-    description: 'Generate a free, unique skill randomizer mod for Diablo 2 Resurrected. Each seed shuffles all 8 class skill trees for a fresh playthrough.',
+    title: 'D2R Randomizer: Free Diablo 2 Resurrected Randomizer Mod',
+    description: 'Free randomizer mod for Diablo 2 Resurrected. Shuffle skills across all 8 classes, plus monsters, item stats and quest items. Pick a seed and play offline.',
   },
 };
 

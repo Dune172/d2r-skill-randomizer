@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 const infoLinks = [
   { href: '/about', label: 'About' },
+  { href: '/guide', label: 'Guides' },
   { href: '/guide/install', label: 'Install Guide' },
   { href: '/faq', label: 'FAQ' },
   { href: '/mutations', label: 'Mutations' },

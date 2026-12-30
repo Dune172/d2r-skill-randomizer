@@ -25,6 +25,15 @@ Before re-requesting review:
 
 Keep `NEXT_PUBLIC_ADSENSE_ENABLED=false` until approval. The new content pages carry no ad units.
 
+### November and December 2026 rejections
+
+The November review was rejected for the same reason, and so was a review in December, about two weeks after v0.348 shipped. The December notice stresses "a consistent presence on the web" and "a level of user interest", which are signals of age and traffic that a code change can't supply.
+
+- v0.348 (November) gave every finished challenge its own archive page.
+- v0.349 (December) adds original articles that aren't documentation of the tool: `/guide/off-class-skills` (which skills work off-class and why, from in-game testing) and `/guide/d2r-skill-data` (modding notes on D2R's skill tables), plus a `/guide` hub linked from the header and footer.
+
+Before the next request: get the new pages indexed, write recaps for finished challenges (`src/lib/challenge/recaps.ts`), link the guides where D2R players and modders already gather, and wait until Search Console shows the pages indexed with organic clicks, about four to six weeks. Re-applying sooner tends to get the same answer.
+
 ## Launch approach
 
 Use manual AdSense display units with Auto ads disabled. Start with three placements, at most one per page:
