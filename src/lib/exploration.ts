@@ -6,6 +6,8 @@
  *   places across the acts (src/lib/randomizer/named-monsters.ts).
  * - entrances: dungeon doors lead to another dungeon of the same act
  *   (src/lib/randomizer/entrance-shuffle.ts).
+ * - crossActs: with entrances, 13 of those dungeons also trade places across Acts I to III, and
+ *   two Act V caves are replaced (src/lib/randomizer/dungeon-guests.ts). Nothing without entrances.
  * - clues: Deckard Cain also says which places matter, which to skip and where moved
  *   doors lead (src/lib/randomizer/clues.ts). It adds to the quest-item hints.
  * - goal: 'baal' as ever, or 'bounty' (kill any five of seven named monsters first;
@@ -24,15 +26,16 @@ export type Goal = 'baal' | 'bounty';
 export interface ExplorationOptions {
   namedMonsters: boolean;
   entrances: boolean;
+  crossActs: boolean;
   clues: boolean;
   goal: Goal;
 }
 
-export const DEFAULT_EXPLORATION: ExplorationOptions = { namedMonsters: false, entrances: false, clues: false, goal: 'baal' };
+export const DEFAULT_EXPLORATION: ExplorationOptions = { namedMonsters: false, entrances: false, crossActs: false, clues: false, goal: 'baal' };
 
 /** Only the exploration options out of a bigger options object. */
-export function pickExploration({ namedMonsters, entrances, clues, goal }: ExplorationOptions): ExplorationOptions {
-  return { namedMonsters, entrances, clues, goal };
+export function pickExploration({ namedMonsters, entrances, crossActs, clues, goal }: ExplorationOptions): ExplorationOptions {
+  return { namedMonsters, entrances, crossActs, clues, goal };
 }
 
 export const explorationActive = (e: ExplorationOptions): boolean => explorationParams(e).length > 0;
@@ -42,6 +45,7 @@ export function normalizeExploration(body: { [K in keyof ExplorationOptions]?: u
   return {
     namedMonsters: body?.namedMonsters === true,
     entrances: body?.entrances === true,
+    crossActs: body?.entrances === true && body?.crossActs === true,
     clues: body?.clues === true,
     goal: body?.goal === 'bounty' ? 'bounty' : 'baal',
   };
@@ -50,7 +54,7 @@ export function normalizeExploration(body: { [K in keyof ExplorationOptions]?: u
 /** From a query string (/api/download, share links). */
 export function explorationFromParams(get: (name: string) => string | null): ExplorationOptions {
   return normalizeExploration({
-    namedMonsters: get('namedMonsters') === '1', entrances: get('entrances') === '1', clues: get('clues') === '1', goal: get('goal'),
+    namedMonsters: get('namedMonsters') === '1', entrances: get('entrances') === '1', crossActs: get('crossActs') === '1', clues: get('clues') === '1', goal: get('goal'),
   });
 }
 
@@ -58,12 +62,12 @@ const present = (parts: (string | false)[]) => parts.filter((p): p is string => 
 
 /** Query params without leading '&', default values omitted. */
 export function explorationParams(e: ExplorationOptions): string[] {
-  return present([e.namedMonsters && 'namedMonsters=1', e.entrances && 'entrances=1', e.clues && 'clues=1', e.goal === 'bounty' && 'goal=bounty']);
+  return present([e.namedMonsters && 'namedMonsters=1', e.entrances && 'entrances=1', e.entrances && e.crossActs && 'crossActs=1', e.clues && 'clues=1', e.goal === 'bounty' && 'goal=bounty']);
 }
 
 /** Cache-key segment: empty at the defaults so every existing key is unchanged. */
 export const explorationCacheSegment = (e: ExplorationOptions): string =>
-  present([e.namedMonsters && ':named', e.entrances && ':doors', e.clues && ':clues', e.goal === 'bounty' && ':bounty']).join('');
+  present([e.namedMonsters && ':named', e.entrances && ':doors', e.entrances && e.crossActs && ':acts', e.clues && ':clues', e.goal === 'bounty' && ':bounty']).join('');
 
 export const explorationFeatureKeys = (e: ExplorationOptions): string[] =>
-  present([e.namedMonsters && 'named-monsters', e.entrances && 'entrances', e.clues && 'clues', e.goal === 'bounty' && 'goal:bounty']);
+  present([e.namedMonsters && 'named-monsters', e.entrances && 'entrances', e.entrances && e.crossActs && 'cross-acts', e.clues && 'clues', e.goal === 'bounty' && 'goal:bounty']);

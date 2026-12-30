@@ -2,6 +2,7 @@
  * The tracker's game link: a simulated playthrough of a real mod must fill the tracker with
  * exactly what the mod's spoiler files say, and nothing before the player gets there.
  *   node --test scripts/verify-tracker-link.mjs          (builds seed 7 into a temp folder)
+ *   CROSS_ACTS=1 node --test scripts/verify-tracker-link.mjs   (the same, with dungeons from other acts)
  *   MOD_DIR=<mods/seedN> node --test scripts/verify-tracker-link.mjs   (an installed mod)
  */
 import assert from 'node:assert/strict';
@@ -30,7 +31,7 @@ if (!dir) {
     playersCount: 1, playersActs: [], startingTeleportStaff: false, teleportStaffLevel: 1, teleportStaffDropSource: 'Corpsefire',
     teleportStaffSpeed: false, hirelingAura: true, disableChat: false, startingHoradricCube: false, xpMultiplier: 1, xpActs: [],
     xpDifficulties: [], raceMode: false, enemyShuffle: true, mutationIds: [], customMutations: [],
-    exploration: { namedMonsters: true, entrances: true, clues: true, goal: 'baal' },
+    exploration: { namedMonsters: true, entrances: true, crossActs: process.env.CROSS_ACTS === '1', clues: true, goal: 'baal' },
     openActs: { ...normalizeOpenActs({ shuffle: true, acts: [2, 3] }, false), pool: 3 }, extras: { seasonal: false, anyClassItems: false },
   });
   dir = path.join(tmp, modName);
@@ -71,7 +72,7 @@ function playthrough() {
   say('char');
   for (const e of ENTRANCES) {
     say('area', { areaId: e.field });
-    say('area', { areaId: Number(mod.doors.get([...mod.doors.keys()].find(k => k.startsWith(`${e.field}>`) && mod.doors.get(k).key === String(e.dungeon))).value) });
+    say('area', { areaId: Number([...mod.doors.keys()].find(k => k.startsWith(`${e.field}>`) && mod.doors.get(k).key === String(e.dungeon)).split('>')[1]) });
     say('area', { areaId: 1 });
   }
   for (const s of mod.slots) say('meet', { monster: s.row, areaId: s.areas[0], su: true });
@@ -110,11 +111,12 @@ test('nothing is told before it happens', () => {
     const seen = new Set(log.slice(0, n).map(e => e.areaId));
     for (const f of facts) {
       assert.ok(f.at <= log[n - 1].ms);
-      if (f.kind === 'door') assert.ok(seen.has(Number(f.value)));
+      // The value names the dungeon inside; the area the player was in is the door's own level.
+      if (f.kind === 'door') assert.ok([...mod.doors].some(([k, v]) => v.key === f.key && v.value === f.value && k.split('>').every(id => seen.has(Number(id)))));
     }
   }
   // Standing in the field, or arriving by portal, says nothing about its door.
-  const e = ENTRANCES[0], to = Number([...mod.doors].find(([k, v]) => k.startsWith(`${e.field}>`) && v.key === String(e.dungeon))[1].value);
+  const e = ENTRANCES[0], to = Number([...mod.doors].find(([k, v]) => k.startsWith(`${e.field}>`) && v.key === String(e.dungeon))[0].split('>')[1]);
   assert.deepEqual(factsFrom([{ ev: 'char', ms: 1 }, { ev: 'area', areaId: e.field, ms: 2 }, { ev: 'area', areaId: 1, ms: 3 }, { ev: 'area', areaId: to, ms: 4 }], mod), []);
 });
 

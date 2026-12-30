@@ -108,11 +108,11 @@ export function allClues({ bounty, doors, quest }: ClueInput): Clue[] {
       kind: 'needed' as const, act: v.act, subject: v.place, text: `Mark this well. Something you need lies in ${v.place}.` })),
     ...verdicts.filter(v => v.verdict === 'skip' && !hunted.has(v.place)).map(v => ({
       kind: 'skip' as const, act: v.act, subject: v.place, text: `Do not waste your strength, my friend. There is nothing you need in ${v.place}.` })),
-    ...(doors ?? []).filter(d => d.entrance.field !== d.leadsTo.field).map(({ entrance: e, leadsTo }) => ({
-      kind: 'path' as const, act: e.act, subject: leadsTo.dungeonName,
+    ...(doors ?? []).filter(d => d.entrance.field !== d.inside.field).map(({ entrance: e, inside }) => ({
+      kind: 'path' as const, act: e.act, subject: inside.dungeonName,
       text: twoDoors(e.field)
-        ? `The old paths have shifted. A door in ${e.fieldName} now leads to ${leadsTo.dungeonName}.`
-        : `The old paths have shifted. The dungeon door in ${e.fieldName} now leads to ${leadsTo.dungeonName}.` })),
+        ? `The old paths have shifted. A door in ${e.fieldName} now leads to ${inside.dungeonName}.`
+        : `The old paths have shifted. The dungeon door in ${e.fieldName} now leads to ${inside.dungeonName}.` })),
     ...bounty.filter(b => b.moved).map(b => ({
       kind: 'sighting' as const, act: b.act, subject: b.name, text: `Travelers speak of ${b.name}. The fiend now haunts ${b.place}.` })),
   ];

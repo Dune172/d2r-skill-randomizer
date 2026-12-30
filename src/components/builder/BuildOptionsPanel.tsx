@@ -79,7 +79,7 @@ export default function BuildOptionsPanel({
     value.itemRando > 0 && `item stats ${ITEM_RANDO_LABELS[value.itemRando].toLowerCase()}`,
     value.enemyShuffle && 'monster shuffle',
     value.namedMonsters && 'named monster shuffle',
-    value.entrances && 'entrance shuffle',
+    value.entrances && (value.crossActs ? 'entrance shuffle across acts' : 'entrance shuffle'),
     value.clues && "Cain's clues",
     value.goal === 'bounty' && 'bounty hunt',
     value.openActs.shuffle && 'quest shuffle',

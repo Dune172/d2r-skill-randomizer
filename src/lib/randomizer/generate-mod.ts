@@ -36,7 +36,8 @@ import { challengeItemRando, challengeMonsterSelection } from '@/lib/challenge/r
 import { buildZip } from '@/lib/zip-builder';
 import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
-import { matchDungeonLevels } from '@/lib/randomizer/dungeon-levels';
+import { SPOTS_CLOSED_BY_GUESTS, applyGuests, contentsLevel, planGuests, withGuests } from '@/lib/randomizer/dungeon-guests';
+import { dungeonFloorLevels, matchDungeonLevels } from '@/lib/randomizer/dungeon-levels';
 import { ENTRANCE_QUEST_LINES, UNKNOWN_DUNGEON, shuffleEntrances } from '@/lib/randomizer/entrance-shuffle';
 import { cainClues } from '@/lib/randomizer/clues';
 import { BOUNTY_KILLS, bountyTargets } from '@/lib/bounties';
@@ -883,21 +884,34 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     summonIds, weeklyEnabled ? challengeMonsterSelection(weekNumber) : undefined,
   ) : null;
   // Dungeon doors: touches only the links between levels and the moved dungeons' door text.
-  const entranceLinks = exploration.entrances && levelsSrc ? shuffleEntrances(seed, levelsSrc, UNKNOWN_DUNGEON.key) : null;
+  let entranceLinks = exploration.entrances && levelsSrc ? shuffleEntrances(seed, levelsSrc, UNKNOWN_DUNGEON.key) : null;
+  // Dungeons from other acts: the contents of the dungeon levels trade places.
+  const guestTables = entranceLinks && exploration.crossActs ? { lvlmaze: txt('lvlmaze.txt'), lvlprest: txt('lvlprest.txt') } : null;
+  const levelsBeforeGuests = guestTables && levelsSrc ? dungeonFloorLevels(levelsSrc, monstatsSrc) : null;
+  let guestContents: Map<number, number> | null = null;
+  if (entranceLinks && guestTables && levelsSrc) {
+    const plan = planGuests(seed);
+    guestContents = applyGuests(plan, { levels: levelsSrc, ...guestTables }, UNKNOWN_DUNGEON.key);
+    entranceLinks = withGuests(entranceLinks, plan);
+  }
   const suSrc = txt('superuniques.txt');
   // monster id → HD token: shared by every step that adds monster rows.
   let monsterGraphics: Record<string, string> | undefined = enemies?.graphics;
   if ((exploration.namedMonsters || entranceLinks) && !monsterGraphics) monsterGraphics = readMonsterGraphics();
   // Enemies fit the door their dungeon is behind now.
   const dungeonLevels = entranceLinks && levelsSrc && monsterGraphics
-    ? matchDungeonLevels({ links: entranceLinks, levels: levelsSrc, monstats: monstatsSrc, superuniques: suSrc, graphics: monsterGraphics }) : null;
-  if (dungeonLevels && enemies && levelsSrc) refreshEnemyManifest(enemies.manifest, monstatsSrc, levelsSrc);
+    ? matchDungeonLevels({ links: entranceLinks, levels: levelsSrc, monstats: monstatsSrc, superuniques: suSrc, graphics: monsterGraphics,
+      guests: levelsBeforeGuests ? { before: levelsBeforeGuests, missiles: txt('missiles.txt') } : undefined }) : null;
+  if (dungeonLevels && enemies && levelsSrc) {
+    const contents = guestContents;
+    refreshEnemyManifest(enemies.manifest, monstatsSrc, levelsSrc, contents ? id => contentsLevel(contents, id) : undefined);
+  }
   // Named monsters trade places. Before the passes below, so their copies get the same
   // skill remap, substitute strip, players and XP scaling as every other monster.
   const namedMonsters = exploration.namedMonsters && monsterGraphics ? shuffleNamedMonsters({
     seed, monstats: monstatsSrc, monstats2: txt('monstats2.txt'), missiles: txt('missiles.txt'),
     superuniques: suSrc, graphics: monsterGraphics, spellLevels: dungeonLevels?.spellLevels,
-    reserved: hasMutation(mutationIds, 'krampus') ? new Set(KRAMPUS_SPAWNS.map(s => s.superunique)) : undefined,
+    reserved: new Set([...(hasMutation(mutationIds, 'krampus') ? KRAMPUS_SPAWNS.map(s => s.superunique) : []), ...(guestTables ? SPOTS_CLOSED_BY_GUESTS : [])]),
   }) : null;
   // The act each copied monster now lives in, which its scaling goes by.
   const destinationActs = namedMonsters || dungeonLevels
@@ -1089,6 +1103,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
 
   monstatsTxt     = serializeTxtFile(monstatsSrc.headers, monstatsSrc.rows);
   if (levelsSrc) levelsTxt = serializeTxtFile(levelsSrc.headers, levelsSrc.rows);
+  const lvlmazeTxt = guestTables ? serializeTxtFile(guestTables.lvlmaze.headers, guestTables.lvlmaze.rows) : undefined;
+  const lvlprestTxt = guestTables ? serializeTxtFile(guestTables.lvlprest.headers, guestTables.lvlprest.rows) : undefined;
   if (enemies) finalizeEnemyManifest(enemies.manifest, monstatsSrc);
   superuniquesTxt = serializeTxtFile(suSrc.headers, suSrc.rows);
   // Serialize tcTxt if any feature modified tcSrc (teleport staff, weekly mutations, Open Acts)
@@ -1266,7 +1282,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // Bounty hunt: the names come from the seed alone, so the tracker page lists the same ones.
   // Only a challenge can have Krampus, who takes some of their places.
   if (exploration.goal === 'bounty' && hasMutation(mutationIds, 'krampus')) throw new Error('The bounty hunt cannot be combined with Krampus');
-  const bounty = exploration.goal === 'bounty' ? bountyTargets(seed).map(target => {
+  const bounty = exploration.goal === 'bounty' ? bountyTargets(seed, !!guestTables).map(target => {
     const move = namedMonsters?.moves.find(m => m.monster === target.superunique);
     return { name: target.name, act: move?.slot.act ?? target.act, place: move?.slot.place ?? target.place, moved: !!move };
   }) : [];
@@ -1350,6 +1366,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     itemNamesJson,
     hirelingTxt: hirelingTxtContent,
     levelsTxt,
+    lvlmazeTxt,
+    lvlprestTxt,
     monsterGraphicsJson: monsterGraphics ? JSON.stringify(monsterGraphics, null, 2) : undefined,
     monumodTxt,
     monpropTxt,
@@ -1362,8 +1380,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       seed,
       namedMonsters: namedSpots?.map(({ monster, act, place }) => ({ monster, act, place })),
       // Two doors in one field are told apart by where they normally lead.
-      entrances: entranceLinks?.map(({ entrance: e, leadsTo }) => (
-        { act: e.act, field: e.fieldName, normally: e.dungeonName, leadsTo: leadsTo.dungeonName })),
+      entrances: entranceLinks?.map(({ entrance: e, inside }) => (
+        { act: e.act, field: e.fieldName, normally: e.dungeonName, leadsTo: inside.dungeonName })),
       bounty: bounty.length ? { kill: BOUNTY_KILLS, targets: bounty.map(({ name, act, place }) => ({ monster: name, act, place })) } : undefined,
     }, null, 2) : undefined,
     inventorySpellsJson,

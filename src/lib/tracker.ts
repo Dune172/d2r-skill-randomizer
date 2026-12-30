@@ -7,6 +7,9 @@
  * which Cain tells every player.
  */
 import { explorationFromParams, explorationParams, pickExploration, type ExplorationOptions } from './exploration';
+import { ACT5_GUESTS, ACT5_HOSTS, GUESTS, SPOTS_CLOSED_BY_GUESTS } from './randomizer/dungeon-guests';
+import { ENTRANCES, type Entrance } from './randomizer/entrance-shuffle';
+import { NAMED_MONSTER_SLOTS, type NamedMonsterSlot } from './randomizer/named-slots';
 import { DEFAULT_OPEN_ACTS, launchedPool, openActsFromParams, openActsToParams, withLaunchedPool, type OpenActsSettings } from './randomizer/open-acts/options';
 import { POOL_VERSIONS, type OpenActsOptions } from './randomizer/open-acts/pool';
 import { seedFromString } from './randomizer/seed';
@@ -51,6 +54,18 @@ export function parseTracker(text: string): TrackerConfig | null {
 export const questOptions = (c: TrackerConfig): OpenActsOptions => ({
   startWithCube: c.startWithCube, bossLocations: c.openActs.bosses, openActs: c.openActs.acts, pool: c.openActs.pool ?? 1,
 });
+
+/** Every dungeon that can be behind a door with these options, whatever the seed. */
+export function doorChoices(door: Entrance, { crossActs }: Pick<ExplorationOptions, 'crossActs'>): Entrance[] {
+  if (!crossActs) return ENTRANCES.filter(d => d.act === door.act);
+  const visits = (id: number) => (door.act === 5 ? ACT5_GUESTS.includes(id) : GUESTS.has(id));
+  const stays = (d: Entrance) => d.act === door.act && !GUESTS.has(d.dungeon) && !ACT5_HOSTS.includes(d.dungeon);
+  return ENTRANCES.filter(d => visits(d.dungeon) || stays(d));
+}
+
+/** The named monsters in play: dungeons from other acts leave four of them without a home. */
+export const monstersInPlay = ({ crossActs }: Pick<ExplorationOptions, 'crossActs'>): NamedMonsterSlot[] =>
+  NAMED_MONSTER_SLOTS.filter(s => !crossActs || !SPOTS_CLOSED_BY_GUESTS.has(s.superunique));
 
 export interface TrackerNotes {
   /** Quest spot id → item code, or EMPTY. */

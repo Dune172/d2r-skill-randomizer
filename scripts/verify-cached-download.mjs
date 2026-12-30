@@ -356,6 +356,11 @@ test('generation and download agree on the exploration key, in Race Mode too; ch
   assert.match(casual, /:named:doors:clues:bounty/);
   assert.equal(await downloaded(`&raceMode=0${on}`), casual);
   assert.notEqual(await generated({ raceMode: false }), casual);
+  // Dungeons from other acts have a key of their own, and nothing without the entrance shuffle.
+  const across = await generated({ raceMode: false, entrances: true, crossActs: true });
+  assert.match(across, /:doors:acts/);
+  assert.equal(await downloaded('&raceMode=0&entrances=1&crossActs=1'), across);
+  assert.equal(await generated({ raceMode: false, crossActs: true }), await generated({ raceMode: false }));
   const race = await generated({ raceMode: true, namedMonsters: true, entrances: true, clues: true, goal: 'bounty' });
   assert.match(race, /:named:doors:clues:bounty/);
   assert.equal(await downloaded(on), race);

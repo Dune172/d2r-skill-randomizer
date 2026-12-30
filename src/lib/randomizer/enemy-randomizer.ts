@@ -337,9 +337,14 @@ export function randomizeEnemies(
 }
 
 /** After dungeons took on their new door's level: the spawns and levels the player will meet. */
-export function refreshEnemyManifest(manifest: EnemyManifest, monstats: EnemyTable, levels: EnemyTable): void {
+/** `levelOf`, with dungeons from other acts: the level an area's contents are in now, or null when they are gone. */
+export function refreshEnemyManifest(manifest: EnemyManifest, monstats: EnemyTable, levels: EnemyTable, levelOf?: (areaId: number) => number | null): void {
   const monsters = new Map(records(monstats).map(m => [m.Id, m]));
   const areas = new Map(records(levels).map(a => [n(a.Id), a]));
+  if (levelOf) manifest.replacements = manifest.replacements.flatMap(r => {
+    const areaId = levelOf(r.areaId);
+    return areaId === null ? [] : [{ ...r, areaId, act: n(areas.get(areaId)!.Act) + 1 }];
+  });
   for (const r of manifest.replacements) {
     const area = areas.get(r.areaId)!;
     if (area[r.slot] !== r.clone) r.normalLevel = n(monsters.get(area[r.slot])?.Level);

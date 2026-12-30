@@ -16,6 +16,7 @@ const { CAIN_GOSSIP_KEYS } = load('src/lib/randomizer/open-acts/hints.ts');
 const { shuffleEntrances } = load('src/lib/randomizer/entrance-shuffle.ts');
 const { NAMED_MONSTER_SLOTS } = load('src/lib/randomizer/named-slots.ts');
 const { allClues, cainClues, placeVerdicts, spotPlace } = load('src/lib/randomizer/clues.ts');
+const { planGuests, withGuests } = load('src/lib/randomizer/dungeon-guests.ts');
 const { BOUNTY_COUNT, BOUNTY_KILLS, bountyTargets } = load('src/lib/bounties.ts');
 const tracker = load('src/lib/tracker.ts');
 const { DEFAULT_OPEN_ACTS } = load('src/lib/randomizer/open-acts/options.ts');
@@ -53,12 +54,20 @@ test(`every clue is true: ${SETUPS.length} setups, ${SEEDS} seeds each`, () => {
 
 test('what Cain says: true clues, no repeats, one needed place per act, no wasted lines', () => {
   const opts = { pool: 3, openActs: [2, 3], bossLocations: true, startWithCube: false };
+  // A door's choices on the tracker always include the dungeon that is really there.
+  for (let seed = 1; seed <= 300; seed++) {
+    const links = shuffleEntrances(seed, { headers: levels.headers, rows: levels.rows.map(r => [...r]) });
+    for (const l of links) assert.ok(tracker.doorChoices(l.entrance, { crossActs: false }).includes(l.inside));
+    for (const l of withGuests(links, planGuests(seed))) assert.ok(tracker.doorChoices(l.entrance, { crossActs: true }).includes(l.inside), `${l.entrance.fieldName} ${l.inside.dungeonName}`);
+  }
   let longest = 0;
   const kinds = {};
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const doors = shuffleEntrances(seed, { headers: levels.headers, rows: levels.rows.map(r => [...r]) });
+    // Every other seed with dungeons from other acts.
+    const crossActs = seed % 2 === 0, links = shuffleEntrances(seed, { headers: levels.headers, rows: levels.rows.map(r => [...r]) });
+    const doors = crossActs ? withGuests(links, planGuests(seed)) : links;
     const { placements } = shuffleOpenActs(seed, opts, modes);
-    const targets = bountyTargets(seed);
+    const targets = bountyTargets(seed, crossActs);
     // Any arrangement will do here: each target stands in the next one's place.
     const bounty = targets.map((t, i) => { const at = targets[(i + 1) % targets.length]; return { name: t.name, act: at.act, place: at.place, moved: true }; });
     const input = { seed, clues: true, bounty, doors, quest: { placements, opts } };
@@ -74,7 +83,7 @@ test('what Cain says: true clues, no repeats, one needed place per act, no waste
     for (const s of said) { const k = clues.get(s).kind; kinds[k] = (kinds[k] ?? 0) + 1; }
     for (const c of clues.values()) if (c.kind === 'skip') assert.ok(!bounty.some(b => b.place === c.subject), `${c.subject} hides a bounty`);
     // A dungeon still in its own field, behind the other door, is no news.
-    for (const d of doors) if (d.entrance.field === d.leadsTo.field) assert.ok(![...clues.values()].some(c => c.kind === 'path' && c.subject === d.leadsTo.dungeonName));
+    for (const d of doors) if (d.entrance.field === d.inside.field) assert.ok(![...clues.values()].some(c => c.kind === 'path' && c.act === d.entrance.act && c.subject === d.inside.dungeonName));
     longest = Math.max(longest, ...Object.values(lines).map(s => s.length));
     for (const s of Object.values(lines)) assert.doesNotMatch(s, /undefined|null|the the /);
     // Bounty only, and nothing to say.

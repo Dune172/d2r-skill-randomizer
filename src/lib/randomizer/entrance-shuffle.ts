@@ -14,8 +14,9 @@
  * Left alone: routes the game needs (sewers, palace, Tal Rasha's tombs, Durance, the main
  * ice caves), and Act IV, which has no side dungeons.
  *
- * Only within an act. Giving a dungeon another act (levels.txt Act, with a free Offset on that
- * act's map) crashes D2R on the way in, three times out of three on 2026-12-30; scripts/open-acts-spike/README.md.
+ * Doors only trade within an act: a level can't change acts (giving one another levels.txt Act
+ * crashes D2R; scripts/open-acts-spike/README.md). dungeon-guests.ts brings in dungeons from
+ * other acts by swapping what is inside the levels instead.
  *
  * The Underground Passage is a route too, the only one to the Dark Wood, so its near end
  * always sits behind a field you can walk to without it. Its far end stays in the Dark Wood.
@@ -114,8 +115,10 @@ export function dungeonFloors(dungeon: Entrance, levels: Table): number[] {
 export interface EntranceLink {
   /** The door, by its vanilla dungeon: some fields have two. */
   entrance: Entrance;
-  /** The dungeon it now opens onto, as that dungeon's vanilla entrance. */
+  /** The dungeon level it now opens onto, as that dungeon's vanilla entrance. */
   leadsTo: Entrance;
+  /** The dungeon the player finds there: another act's with the crossActs option (dungeon-guests.ts). */
+  inside: Entrance;
 }
 
 /**
@@ -172,5 +175,5 @@ export function shuffleEntrances(seed: number, levels: Table, hiddenNameKey?: st
     for (const s of sides[d].back) row(ENTRANCES[d].dungeon)[vis[s]] = String(ENTRANCES[i].field);
     if (hiddenNameKey && d !== i) row(ENTRANCES[d].dungeon)[nameCol] = hiddenNameKey;
   });
-  return best.map((d, i) => ({ entrance: ENTRANCES[i], leadsTo: ENTRANCES[d] }));
+  return best.map((d, i) => ({ entrance: ENTRANCES[i], leadsTo: ENTRANCES[d], inside: ENTRANCES[d] }));
 }

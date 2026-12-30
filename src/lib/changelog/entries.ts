@@ -18,6 +18,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.377',
+    date: 'January 2027',
+    tagline: 'Dungeon doors can open onto another act',
+    notes: [
+      'New experimental option under Shuffle dungeon entrances: Across acts. 13 side dungeons of Acts I, II and III can be in each other’s acts, so the cave in the Cold Plains could hold the Stony Tomb, and a Kurast temple could be in the Tamoe Highland',
+      'They bring their own rooms, monsters and chests, and it works whether or not the other acts are open. In Act V, a crypt, tomb or spider lair takes the place of the Drifter Cavern and the Icy Cellar',
+      'Enemies still match the door. In Normal, spellcasters that would be far too strong for an early door give way to other monsters from the same dungeon',
+      'Dungeons with a quest stay in their own act, and so do the Ancient Tunnels',
+      'Bonebreaker, Coldcrow, Creeping Feature and Snapchip Shatter can lose their homes this way, so with the option on they aren’t shuffled or hunted',
+      'It is part of the Expedition preset and an option in the Class Builder, and the tracker lists the extra dungeons. Seeds without it are unchanged',
+    ],
+  },
+  {
     version: 'v0.376',
     date: 'January 2027',
     tagline: 'The Tree of Inifuss works again, and dungeons fit their new doors',

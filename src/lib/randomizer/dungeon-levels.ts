@@ -12,10 +12,16 @@
  * monster of the same base. An underling that isn't in the area's list keeps its row, and
  * the engine picks its variant by the area's level, which is why MonLvl moves in Normal too.
  *
+ * With dungeons from other acts (dungeon-guests.ts) the drop can be 20 levels, and spells don't
+ * follow the level: a temple's vampires would open with Meteor on a new character. So a caster
+ * more than CASTER_LEVEL_DROP levels above such a place gives way in Normal to the other
+ * monsters of its dungeon. Nightmare and Hell keep them.
+ *
  * Run after the enemy shuffle (it reads the final spawn lists) and before the named monster
  * shuffle (which takes a spot's level from the monster standing there).
  */
 import { ENTRANCES, dungeonFloors, type EntranceLink } from './entrance-shuffle';
+import { CASTER_LEVEL_DROP, isCaster } from './named-monsters';
 import { NAMED_MONSTER_SLOTS } from './named-slots';
 
 interface Table { headers: string[]; rows: string[][] }
@@ -38,17 +44,39 @@ export interface DungeonLevels {
   shifts: Map<number, number>;
 }
 
+interface FloorLevels { id: number; cells: string[]; average: number }
+
+const col = (tb: Table, name: string) => {
+  const i = tb.headers.indexOf(name);
+  if (i === -1) throw new Error(`dungeon levels: no ${name} column`);
+  return i;
+};
+
+const record = (tb: Table, row: string[]) => Object.fromEntries(tb.headers.map((h, i) => [h, row[i] ?? '']));
+
+/** Each dungeon's floors with monsters: their levels.txt levels and their average Normal monster. */
+export function dungeonFloorLevels(levels: Table, monstats: Table): Map<number, FloorLevels[]> {
+  const idCol = col(levels, 'Id'), lvCols = LEVEL_COLS.map(c => col(levels, c));
+  const normalCols = levels.headers.flatMap((h, i) => (/^mon\d+$/.test(h) ? [i] : []));
+  const area = new Map(levels.rows.map(r => [Number(r[idCol]), r]));
+  const mId = col(monstats, 'Id'), mLevel = col(monstats, 'Level');
+  const monsters = new Map(monstats.rows.map(r => [r[mId], r]));
+  // The Forgotten Tower's ground floor has no monsters, so no expansion level either.
+  return new Map(ENTRANCES.map(e => [e.dungeon, dungeonFloors(e, levels).filter(id => Number(area.get(id)![lvCols[3]])).map(id => {
+    const row = area.get(id)!;
+    const own = normalCols.map(c => row[c]).filter(Boolean).map(m => Number(monsters.get(m)?.[mLevel]) || 0).filter(Boolean);
+    if (!own.length) throw new Error(`dungeon levels: level ${id} has no monsters`);
+    return { id, cells: lvCols.map(c => row[c]), average: own.reduce((a, b) => a + b, 0) / own.length };
+  })]));
+}
+
 export function matchDungeonLevels(t: {
   links: readonly EntranceLink[]; levels: Table; monstats: Table; superuniques: Table; graphics: Record<string, string>;
+  /** With dungeons from other acts: dungeonFloorLevels from before they moved in, and missiles.txt. */
+  guests?: { before: ReadonlyMap<number, FloorLevels[]>; missiles: Table };
 }): DungeonLevels {
-  const col = (tb: Table, name: string) => {
-    const i = tb.headers.indexOf(name);
-    if (i === -1) throw new Error(`dungeon levels: no ${name} column`);
-    return i;
-  };
   const idCol = col(t.levels, 'Id'), lvCols = LEVEL_COLS.map(c => col(t.levels, c));
   const spawnCols = t.levels.headers.flatMap((h, i) => (/^u?mon\d+$/.test(h) ? [i] : []));
-  const normalCols = t.levels.headers.flatMap((h, i) => (/^mon\d+$/.test(h) ? [i] : []));
   const area = new Map(t.levels.rows.map(r => [Number(r[idCol]), r]));
   const mId = col(t.monstats, 'Id'), mLevel = col(t.monstats, 'Level'), mNext = col(t.monstats, 'NextInClass');
   const minionCols = ['minion1', 'minion2'].map(c => col(t.monstats, c));
@@ -56,14 +84,16 @@ export function matchDungeonLevels(t: {
   const monsters = new Map(t.monstats.rows.map(r => [r[mId], r]));
   const suKey = col(t.superuniques, 'Superunique'), suClass = col(t.superuniques, 'Class');
 
-  // Read every dungeon before writing any: they trade levels with each other.
-  // The Forgotten Tower's ground floor has no monsters, so no expansion level either.
-  const before = new Map(ENTRANCES.map(e => [e.dungeon, dungeonFloors(e, t.levels).filter(id => Number(area.get(id)![lvCols[3]])).map(id => {
-    const row = area.get(id)!;
-    const own = normalCols.map(c => row[c]).filter(Boolean).map(m => Number(monsters.get(m)?.[mLevel]) || 0).filter(Boolean);
-    if (!own.length) throw new Error(`dungeon levels: level ${id} has no monsters`);
-    return { id, cells: lvCols.map(c => row[c]), average: own.reduce((a, b) => a + b, 0) / own.length };
-  })]));
+  // Read every dungeon before writing any: they trade levels with each other. A door asks for
+  // the levels of the base game's dungeon, so those are from before any guest moved in.
+  const current = dungeonFloorLevels(t.levels, t.monstats);
+  const vanilla = t.guests?.before ?? current;
+  const missiles = new Map((t.guests?.missiles.rows ?? []).map(r => [r[t.guests!.missiles.headers.indexOf('Missile')], record(t.guests!.missiles, r)]));
+  /** Too strong for its new place: its spells don't weaken with its level. */
+  const overpowered = (id: string, shift: number) => {
+    const m = monsters.get(id);
+    return !!m && shift < -CASTER_LEVEL_DROP && isCaster(record(t.monstats, m), missiles);
+  };
 
   const destinationActs = new Map<string, number>();
   const copies: DungeonLevels['copies'] = [];
@@ -87,9 +117,10 @@ export function matchDungeonLevels(t: {
   };
   let nextCopy = 0, nextBoss = 0;
 
-  for (const { entrance, leadsTo } of t.links) {
-    if (entrance === leadsTo) continue;
-    const theirs = before.get(entrance.dungeon)!, floors = before.get(leadsTo.dungeon)!;
+  for (const { entrance, leadsTo, inside } of t.links) {
+    const guest = inside !== leadsTo;
+    if (entrance === leadsTo && !guest) continue;
+    const theirs = vanilla.get(entrance.dungeon)!, floors = current.get(leadsTo.dungeon)!;
     // Decided before copying: a pack's underling is copied with it if it also spawns here.
     const listed = new Set(floors.flatMap(f => spawnCols.map(c => area.get(f.id)![c])).filter(Boolean));
     const made = new Map<string, string>();
@@ -114,9 +145,15 @@ export function matchDungeonLevels(t: {
       shifts.set(floor.id, shift);
       lvCols.forEach((c, i) => { row[c] = model.cells[i]; });
       if (!shift) return;
+      if (guest) for (const group of [/^mon\d+$/, /^umon\d+$/]) {
+        const cells = spawnCols.filter(c => group.test(t.levels.headers[c]) && row[c]);
+        const safe = cells.map(c => row[c]).filter(m => !overpowered(m, shift));
+        if (safe.length) cells.filter(c => overpowered(row[c], shift)).forEach((c, i) => { row[c] = safe[i % safe.length]; });
+      }
       for (const c of spawnCols) if (row[c]) row[c] = copyOf(row[c], shift);
 
-      const bosses = [...NAMED_MONSTER_SLOTS.filter(s => s.areas.includes(floor.id)).map(s => s.superunique),
+      // The named monsters of a place are gone while it holds another dungeon.
+      const bosses = guest ? [] : [...NAMED_MONSTER_SLOTS.filter(s => s.areas.includes(floor.id)).map(s => s.superunique),
         ...FIXED_BOSSES.filter(b => b.area === floor.id).map(b => b.superunique)];
       for (const boss of bosses) {
         const su = t.superuniques.rows.find(r => r[suKey] === boss);

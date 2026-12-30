@@ -7,7 +7,12 @@ import { load } from './lib/load-ts.mjs';
 
 const { loadTxtFile } = load('src/lib/data-loader.ts');
 const { ENTRANCES, shuffleEntrances } = load('src/lib/randomizer/entrance-shuffle.ts');
-const { GUESTS, ACT5_HOSTS, planGuests, applyGuests, closedSpots } = load('src/lib/randomizer/dungeon-guests.ts');
+const { GUESTS, ACT5_HOSTS, SPOTS_CLOSED_BY_GUESTS, planGuests, applyGuests, contentsLevel, withGuests } = load('src/lib/randomizer/dungeon-guests.ts');
+const { dungeonFloorLevels, matchDungeonLevels } = load('src/lib/randomizer/dungeon-levels.ts');
+const { CASTER_LEVEL_DROP, isCaster } = load('src/lib/randomizer/named-monsters.ts');
+const { NAMED_MONSTER_SLOTS } = load('src/lib/randomizer/named-slots.ts');
+const { randomizeEnemies, refreshEnemyManifest } = load('src/lib/randomizer/enemy-randomizer.ts');
+const { bountyTargets } = load('src/lib/bounties.ts');
 const { LOCATIONS } = load('src/lib/randomizer/open-acts/pool.ts');
 const SEEDS = 2000;
 const S = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -133,9 +138,66 @@ test('quest places, the route and the Ancient Tunnels take no part', () => {
   for (const l of LOCATIONS) for (const name of names) assert.ok(!new RegExp(`\\b${name}\\b`, 'i').test(l.name), `${l.name} is in ${name}`);
 });
 
-test('same seed, same plan; closed spots follow it', () => {
+test('named monsters pushed out are never hunted, and hold no quest item', () => {
   assert.deepEqual(planGuests(42), planGuests(42));
-  assert.deepEqual([...closedSpots([{ host: 9, guest: 84 }, { host: 18, guest: 18 }, { host: 119, guest: 55 }])], ['Coldcrow', 'Snapchip Shatter']);
+  // Every named monster whose place can hold another dungeon is on the closed list, and no other.
+  const lost = NAMED_MONSTER_SLOTS.filter(s => s.areas.some(a => TOUCHED.has(a))).map(s => s.superunique);
+  assert.deepEqual(lost.sort(), [...SPOTS_CLOSED_BY_GUESTS].sort());
+  assert.ok(!LOCATIONS.some(l => SPOTS_CLOSED_BY_GUESTS.has(l.superunique)));
+  for (let seed = 1; seed <= 500; seed++) {
+    const targets = bountyTargets(seed, true);
+    assert.equal(targets.length, 7);
+    assert.ok(!targets.some(t => SPOTS_CLOSED_BY_GUESTS.has(t.superunique)));
+  }
+});
+
+for (const shuffled of [false, true]) test(`enemies fit the door ${shuffled ? 'with' : 'without'} the monster shuffle`, () => {
+  const src = Object.fromEntries(['levels', 'lvlmaze', 'lvlprest', 'monstats', 'monstats2', 'missiles', 'superuniques'].map(f => [f, loadTxtFile(`${f}.txt`)]));
+  const graphics0 = JSON.parse(fs.readFileSync('data/hd/character/monsters.json', 'utf8'));
+  const rec = (t, r) => Object.fromEntries(t.headers.map((h, i) => [h, r[i]]));
+  const missiles = new Map(src.missiles.rows.map(r => [r[0], rec(src.missiles, r)]));
+  let worst = 0, swapped = 0, copies = 0;
+  for (let n = 1; n <= (shuffled ? 20 : 60); n++) {
+    const seed = n * 7919, t = Object.fromEntries(Object.entries(src).map(([k, v]) => [k, clone(v)]));
+    const enemies = shuffled ? randomizeEnemies(seed, t.monstats, t.levels, t.monstats2, t.missiles, graphics0) : null;
+    const start = dungeonFloorLevels(t.levels, t.monstats), startMonsters = new Map(t.monstats.rows.map(r => [r[0], rec(t.monstats, r)]));
+    let links = shuffleEntrances(seed, t.levels);
+    const plan = planGuests(seed), before = dungeonFloorLevels(t.levels, t.monstats);
+    const contents = applyGuests(plan, t), entered = clone(t.levels);
+    links = withGuests(links, plan);
+    const result = matchDungeonLevels({ links, levels: t.levels, monstats: t.monstats, superuniques: t.superuniques, graphics: { ...(enemies?.graphics ?? graphics0) }, guests: { before, missiles: src.missiles } });
+    copies = Math.max(copies, result.copies.length);
+    const now = dungeonFloorLevels(t.levels, t.monstats), monsters = new Map(t.monstats.rows.map(r => [r[0], rec(t.monstats, r)]));
+    const source = new Map(result.copies.map(c => [c.id, c.source]));
+    for (const { entrance, leadsTo, inside } of links) {
+      const want = start.get(entrance.dungeon);
+      now.get(leadsTo.dungeon).forEach((floor, depth) => {
+        const model = want[Math.min(depth, want.length - 1)];
+        assert.deepEqual(floor.cells, model.cells);
+        worst = Math.max(worst, Math.abs(floor.average - model.average));
+        if (inside === leadsTo) return;
+        // No spellcaster far below its own level, and nobody from outside this dungeon.
+        const row = rec(t.levels, t.levels.rows.find(r => Number(r[t.levels.headers.indexOf('Id')]) === floor.id));
+        const own = rec(entered, entered.rows.find(r => Number(r[entered.headers.indexOf('Id')]) === floor.id));
+        for (const h of t.levels.headers.filter(x => /^u?mon\d+$/.test(x))) {
+          assert.equal(!row[h], !own[h], `${h} of level ${floor.id}`);
+          if (!row[h]) continue;
+          const was = source.get(row[h]) ?? row[h], drop = Number(startMonsters.get(was).Level) - Number(monsters.get(row[h]).Level);
+          assert.ok(drop <= CASTER_LEVEL_DROP || !isCaster(startMonsters.get(was), missiles), `${was} is ${drop} levels too strong in level ${floor.id}, seed ${seed}`);
+          assert.ok(Object.entries(own).some(([k, v]) => /^u?mon\d+$/.test(k) && v === was), `${was} doesn't belong in level ${floor.id}`);
+          if (was !== own[h]) swapped++;
+        }
+      });
+    }
+    if (enemies) {
+      const total = enemies.manifest.replacements.length;
+      refreshEnemyManifest(enemies.manifest, t.monstats, t.levels, id => contentsLevel(contents, id));
+      assert.ok(enemies.manifest.replacements.length <= total);
+      for (const r of enemies.manifest.replacements) assert.equal(actOf(r.areaId) + 1, r.act);
+    }
+  }
+  assert.ok(worst <= 3, `a floor is ${worst} levels off`);
+  console.log(`  at most ${worst.toFixed(1)} levels off, ${swapped} casters replaced, up to ${copies} monster rows added`);
 });
 
 // Needs the extracted game files; skipped elsewhere.

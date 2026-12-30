@@ -147,7 +147,7 @@ const OPEN_ACTS_PRESET: FormState = {
 
 // Expedition: Open Acts plus a world that isn't where you left it. Later exploration
 // options (src/lib/exploration.ts) join this preset.
-const EXPEDITION_PRESET: FormState = { ...OPEN_ACTS_PRESET, enemyShuffle: true, namedMonsters: true, entrances: true, clues: true };
+const EXPEDITION_PRESET: FormState = { ...OPEN_ACTS_PRESET, enemyShuffle: true, namedMonsters: true, entrances: true, crossActs: true, clues: true };
 
 /** Preset descriptions: the tooltip next to the picker, and each option's title. */
 const PRESET_DESC: Record<Exclude<Preset, 'custom'>, string> = {

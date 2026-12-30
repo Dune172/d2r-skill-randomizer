@@ -23,9 +23,12 @@ const { LOCATIONS } = load('src/lib/randomizer/open-acts/pool.ts');
 const ON = { ...ex.DEFAULT_EXPLORATION, namedMonsters: true };
 const DOORS = { ...ex.DEFAULT_EXPLORATION, entrances: true };
 const BOTH = { ...ON, entrances: true };
+const CROSS = { ...DOORS, crossActs: true };
 const CLUES = { ...ex.DEFAULT_EXPLORATION, clues: true };
 const BOUNTY = { ...ex.DEFAULT_EXPLORATION, goal: 'bounty' };
 const ALL = { ...BOTH, clues: true, goal: 'bounty' };
+const ALL_CROSS = { ...ALL, crossActs: true };
+const EACH = [ON, DOORS, CROSS, BOTH, CLUES, BOUNTY, ALL, ALL_CROSS];
 const KRAMPUS = 20; // src/lib/mutations/registry.ts: its names share monsters.json with the door text
 const OPTS = {
   classBuild: null, weeklyEnabled: false, weekNumber: 0, forgottenArts: false, enablePrereqs: true,
@@ -66,15 +69,17 @@ test('defaults add nothing; the option round-trips', () => {
   assert.deepEqual(ex.explorationFeatureKeys(ex.DEFAULT_EXPLORATION), []);
   assert.equal(ex.explorationParams(ON).join('&'), 'namedMonsters=1'); // Stage 1 links and keys stay as they were
   assert.equal(ex.explorationCacheSegment(ON), ':named');
-  for (const o of [ON, DOORS, BOTH, CLUES, BOUNTY, ALL]) {
+  assert.equal(ex.explorationCacheSegment(DOORS), ':doors');
+  assert.equal(ex.explorationCacheSegment({ ...ON, crossActs: true }), ':named'); // nothing without entrances
+  for (const o of EACH) {
     const p = new URLSearchParams(ex.explorationParams(o).join('&'));
     assert.deepEqual(ex.explorationFromParams(k => p.get(k)), o);
   }
-  assert.equal(new Set([ex.DEFAULT_EXPLORATION, ON, DOORS, BOTH, CLUES, BOUNTY, ALL].map(ex.explorationCacheSegment)).size, 7);
+  assert.equal(new Set([ex.DEFAULT_EXPLORATION, ...EACH].map(ex.explorationCacheSegment)).size, EACH.length + 1);
 
   const d = modOptions.DEFAULT_MOD_OPTIONS;
-  assert.doesNotMatch(modOptions.optionParams(d), /namedMonsters|entrances|clues|goal/);
-  for (const o of [ON, DOORS, BOTH, CLUES, BOUNTY, ALL]) {
+  assert.doesNotMatch(modOptions.optionParams(d), /namedMonsters|entrances|crossActs|clues|goal/);
+  for (const o of EACH) {
     const opts = { ...d, ...o };
     const back = modOptions.parseModOptions(new URLSearchParams(modOptions.optionParams(opts).slice(1)));
     assert.deepEqual(ex.pickExploration(back), o);
@@ -220,6 +225,49 @@ test('entrances compose with the monster shuffle, quest hunt, mutations and base
   for (const [key, text] of q) if (text !== p.get(key)) assert.equal(text, ENTRANCE_QUEST_LINES[key], key);
   // Krampus's names and the door text share one file.
   assert.ok(krampus.text('monsters.json').some(s => s.id === 42000));
+});
+
+test('dungeons from other acts: the finished mod, its spoilers and its races agree', async () => {
+  const { headers, rows } = loadTxtFile('levels.txt');
+  const nameOf = new Map(rows.map(r => [Number(r[headers.indexOf('Id')]), r[headers.indexOf('LevelName')]]));
+  const { GUESTS, ACT5_HOSTS, SPOTS_CLOSED_BY_GUESTS } = load('src/lib/randomizer/dungeon-guests.ts');
+  const [doors, cross, full, race, base, off] = [
+    await build(4242, { exploration: DOORS }), await build(4242, { exploration: CROSS }), await build(4242, { ...EXPEDITION, exploration: ALL_CROSS }),
+    await build(4242, { ...EXPEDITION, raceMode: true, openActs: { ...EXPEDITION.openActs, spoiler: false }, exploration: ALL_CROSS }),
+    await build(5, { baseGame: true, exploration: CROSS }), await build(4242, { exploration: { ...ex.DEFAULT_EXPLORATION, crossActs: true } }),
+  ];
+  assert.ok(![...doors.files.keys(), ...off.files.keys()].some(k => /lvl(maze|prest)\.txt$/.test(k)));
+  assert.equal(off.json('exploration.json'), undefined);
+  const allowed = ['exploration.json', 'levels.txt', 'lvlmaze.txt', 'lvlprest.txt', 'monpet.txt', 'monprop.txt', 'monstats.txt', 'monsters.json', 'superuniques.txt'];
+  assert.deepEqual(changed(doors, cross).filter(f => !allowed.includes(f)), []);
+  for (const m of [cross, full, race, base]) for (const f of ['lvlmaze', 'lvlprest']) assert.ok([...m.files.keys()].some(k => k.endsWith(`/${f}.txt`)), f);
+  for (const m of [cross, full, base]) {
+    // Each door opens onto a level of that name, and it leads back to the door's field.
+    const levels = new Map([...m.table('levels.txt').values()].map(r => [Number(r.Id), r]));
+    const monsters = m.table('monstats.txt'), models = JSON.parse([...m.files].find(([k]) => k.endsWith('/hd/character/monsters.json'))[1].toString('utf8'));
+    const vis = r => [0, 1, 2, 3, 4, 5, 6, 7].map(i => Number(r[`Vis${i}`])).filter(Boolean);
+    let abroad = 0;
+    m.json('exploration.json').entrances.forEach((r, i) => {
+      const e = ENTRANCES[i], to = ENTRANCES.find(d => d.dungeonName === r.leadsTo);
+      const behind = vis(levels.get(e.field)).filter(id => levels.get(id).LevelName === nameOf.get(to.dungeon));
+      assert.ok(behind.length && behind.some(id => vis(levels.get(id)).includes(e.field)), `${r.field} leads to ${r.leadsTo}`);
+      if (to.act !== e.act) { abroad++; assert.ok(GUESTS.has(to.dungeon) && behind.every(id => levels.get(id).LevelWarp === UNKNOWN_DUNGEON.key)); }
+      assert.ok(!ACT5_HOSTS.includes(to.dungeon));
+    });
+    assert.ok(abroad >= 8, `${abroad} dungeons abroad`);
+    for (const r of levels.values()) for (const [h, v] of Object.entries(r)) if (v && /^[nu]?mon\d+$/.test(h)) assert.ok(monsters.get(v) && models[v], `${v} in ${r.Name}`);
+  }
+  // The four named monsters without a home are neither moved nor hunted.
+  const closed = NAMED_MONSTER_SLOTS.filter(s => SPOTS_CLOSED_BY_GUESTS.has(s.superunique));
+  const { namedMonsters, bounty } = full.json('exploration.json');
+  for (const s of closed) {
+    assert.ok(!namedMonsters.some(m => m.monster === s.name || m.place === s.place), s.name);
+    assert.ok(!bounty.targets.some(t => t.monster === s.name), s.name);
+  }
+  // A race gets the same world and no answers.
+  for (const f of ['levels.txt', 'lvlmaze.txt', 'lvlprest.txt', 'superuniques.txt']) assert.deepEqual([...race.table(f)], [...full.table(f)], f);
+  assert.equal(race.json('exploration.json'), undefined);
+  assert.equal(race.json('enemy-shuffle.json'), undefined);
 });
 
 test('clues and the bounty hunt change only what Cain says', async () => {

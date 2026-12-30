@@ -80,7 +80,7 @@ The dumps are in `%LOCALAPPDATA%\Temp\BlizzardError`. Tries 1 and 2: `Unrecovera
 The likely reason, read from classic source and not proven in D2R: the game works out a level's act from its Id (`DRLG_GetActNoFromLevelId`), not from the `Act` column, so it looks for the dungeon on the wrong act's map.
 
 ## Dungeons from other acts session
-Go/no-go for `src/lib/randomizer/dungeon-guests.ts`, on seed 1440. Every level keeps its Id and act, and the contents trade places: tiles, maze, rooms, monsters, light and name.
+For the "Across acts" option (`src/lib/randomizer/dungeon-guests.ts`), on seed 1440. Every level keeps its Id and act, and the contents trade places: tiles, maze, rooms, monsters, light and name.
 
 1. Build: `node scripts/open-acts-spike/build-world-test.mjs "<D2R>/mods" --guests`, copy both saves in `mods/d2rr_guests_test/starter-saves/` to `Saved Games/Diablo II Resurrected/mods/d2rr_guests_test/`, and `node scripts/open-acts-spike/build-observe.mjs`.
 2. `powershell -ExecutionPolicy Bypass -File scripts\open-acts-spike\run-session.ps1 -Guests` starts the watcher and the game.
@@ -101,3 +101,5 @@ Go/no-go for `src/lib/randomizer/dungeon-guests.ts`, on seed 1440. Every level k
 If G1 crashes, the whole idea is out. If only one kind of dungeon does, take that kind out of `GUESTS`.
 
 Played on 2026-12-30: **G1 passed** (in three times, out twice by the door and once by town portal, in a fresh game with no other act visited), so contents can be swapped across acts. G5 half: in and out of the Swampy Pit's first floor three times, stairs not taken. G2, G3, G4 and G6 not played yet, so second floors, fixed-map temples, mazes moved to a free map square and Act V places are unproven in game.
+
+The option was wired into the generator on 2026-12-30 (v0.377), after G1 and before the rest. Play the rest before it goes live. This test mod has only the swap: enemy levels that match the door, and the spellcasters replaced in Normal, are only in mods built by the site.

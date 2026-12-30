@@ -35,6 +35,15 @@ export default function ExplorationFields({
         label="Shuffle dungeon entrances"
         tooltip="Experimental. The cave in the Blood Moor could lead to the Mausoleum. 25 side dungeons in Acts I, II, III and V and the Underground Passage trade doors within their act, and going back out returns you to the door you came in by. Enemies match the level of the door. A moved dungeon's door only says “To an unknown dungeon”. You can always walk to the Dark Wood, and Tristram and the other main routes stay as they are."
       />
+      <fieldset disabled={!value.entrances} className={`pl-7 ${value.entrances ? '' : 'opacity-40 pointer-events-none'}`}>
+        <Checkbox
+          id={`${idPrefix}crossActs`}
+          checked={value.entrances && value.crossActs}
+          onChange={v => onChange({ ...value, crossActs: v })}
+          label="Across acts"
+          tooltip="Experimental. 13 side dungeons of Acts I, II and III can be in each other's acts, so the cave in the Cold Plains could hold the Stony Tomb. They bring their own rooms, monsters and chests. Dungeons with a quest stay in their act, and so do the Ancient Tunnels. In Act V a crypt, tomb or spider lair takes the place of the Drifter Cavern and the Icy Cellar. Bonebreaker, Coldcrow, Creeping Feature and Snapchip Shatter lose their homes and sit this one out."
+        />
+      </fieldset>
       <fieldset disabled={!hasClues} className={hasClues ? undefined : 'opacity-40 pointer-events-none'}>
         <Checkbox
           id={`${idPrefix}clues`}

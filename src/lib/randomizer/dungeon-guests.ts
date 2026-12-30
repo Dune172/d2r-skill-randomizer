@@ -16,10 +16,11 @@
  * - Drifter Cavern and Icy Cellar can't leave Act V for the same reason, but can be replaced.
  *
  * Rooms name their own act in the .ds1 file, so chests and fixed monsters come along. The few
- * named monsters placed by level Id (`closedSpots`) do not.
+ * named monsters placed by level Id (`SPOTS_CLOSED_BY_GUESTS`) do not.
  *
  * Run after shuffleEntrances: it moves doors between fields, this changes what is behind them.
  */
+import { ENTRANCES, type EntranceLink } from './entrance-shuffle';
 import { createRNG } from './seed';
 
 interface Table { headers: string[]; rows: string[][] }
@@ -60,7 +61,7 @@ const TOMB_2 = 59, SWAMPY = 86, SWAMPY_MIDDLE = 87;
 
 /** Act V places, which receive a copy of a guest that needs no room of its own in lvlprest.txt. */
 export const ACT5_HOSTS: readonly number[] = [116, 119];
-const ACT5_GUESTS: readonly number[] = [18, 55, 84];
+export const ACT5_GUESTS: readonly number[] = [18, 55, 84];
 
 /**
  * Free squares on each act's map, for a dungeon bigger than the one its place held.
@@ -77,15 +78,13 @@ const actOf = (id: number): number => (id < 40 ? 1 : id < 75 ? 2 : id < 103 ? 3 
 /** `host`: the place, by its vanilla entrance level. `guest`: the dungeon inside it now. */
 export interface GuestLink { host: number; guest: number }
 
-/** Named monsters the maze code places by level Id: gone once that place holds another dungeon. */
-const ID_PLACED: ReadonlyMap<number, string> = new Map([
-  [9, 'Coldcrow'], [18, 'Bonebreak'], [55, 'Leatherarm'], [119, 'Snapchip Shatter'],
-]);
-
-/** Superuniques.txt keys of the named monsters that have no spot in this plan. */
-export function closedSpots(plan: readonly GuestLink[]): Set<string> {
-  return new Set(plan.filter(g => g.host !== g.guest && ID_PLACED.has(g.host)).map(g => ID_PLACED.get(g.host)!));
-}
+/**
+ * Named monsters (superuniques.txt keys) the maze code places by level Id: Coldcrow in 9,
+ * Bonebreaker in 18, Creeping Feature in 59 and Snapchip in 119. They are gone once that place
+ * holds another dungeon, so with this option on they sit out the named monster shuffle and the
+ * bounty hunt, whatever the seed: leaving out only the lost ones would give the plan away.
+ */
+export const SPOTS_CLOSED_BY_GUESTS: ReadonlySet<string> = new Set(['Coldcrow', 'Bonebreak', 'Leatherarm', 'Snapchip Shatter']);
 
 /**
  * Picks what is inside each place: every guest exactly once in Acts I-III, as many as possible
@@ -124,9 +123,10 @@ const SLOTS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 /**
  * Edits the three tables to match the plan. `hiddenNameKey`, when given, becomes the hover
- * text of every place that holds another dungeon.
+ * text of every place that holds another dungeon. Returns which level's contents each changed
+ * level has now (vanilla Ids).
  */
-export function applyGuests(plan: readonly GuestLink[], t: { levels: Table; lvlmaze: Table; lvlprest: Table }, hiddenNameKey?: string): void {
+export function applyGuests(plan: readonly GuestLink[], t: { levels: Table; lvlmaze: Table; lvlprest: Table }, hiddenNameKey?: string): Map<number, number> {
   const col = (tb: Table, name: string) => {
     const i = tb.headers.indexOf(name);
     if (i === -1) throw new Error(`dungeon guests: no ${name} column`);
@@ -210,6 +210,19 @@ export function applyGuests(plan: readonly GuestLink[], t: { levels: Table; lvlm
     row.forEach((_, i) => { row![i] = cells[i]; });
     row[mazeLevel] = String(level);
   }
+  return fill;
+}
+
+/** The entrance shuffle's links, with the dungeon a player finds behind each door. */
+export function withGuests(links: readonly EntranceLink[], plan: readonly GuestLink[]): EntranceLink[] {
+  return links.map(l => ({ ...l, inside: ENTRANCES.find(e => e.dungeon === dungeonInside(plan, l.leadsTo.dungeon))! }));
+}
+
+/** The level that has a level's vanilla contents now (the first, when copied), or null when none does. */
+export function contentsLevel(contents: ReadonlyMap<number, number>, id: number): number | null {
+  const now = [...contents].find(([, from]) => from === id)?.[0];
+  if (now !== undefined) return now;
+  return contents.has(id) || (id === SWAMPY_MIDDLE && contents.has(SWAMPY)) ? null : id;
 }
 
 /** The guest dungeon inside a place, or the place's own when it takes no part. */

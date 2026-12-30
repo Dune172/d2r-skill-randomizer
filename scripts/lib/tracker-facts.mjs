@@ -43,12 +43,17 @@ export function readMod(modDir) {
 
   // Some fields have two doors that look the same. The door's own slot tells them apart.
   const vis = rows => new Map(rows.map(r => [Number(r.Id), [0, 1, 2, 3, 4, 5, 6, 7].map(i => Number(r[`Vis${i}`]))]));
-  const now = vis(read('levels.txt')), vanilla = vis(table(path.join(root, 'data', 'txt', 'levels.txt')));
+  const levelRows = read('levels.txt'), vanillaRows = table(path.join(root, 'data', 'txt', 'levels.txt'));
+  const now = vis(levelRows), vanilla = vis(vanillaRows);
+  // Dungeons from other acts: the level keeps its Id, and its name says which dungeon is inside.
+  const levelName = (rows, id) => rows.find(r => Number(r.Id) === id).LevelName;
+  const inside = id => ENTRANCES.find(e => levelName(vanillaRows, e.dungeon) === levelName(levelRows, id)).dungeon;
   const doors = new Map();
   for (const e of ENTRANCES) {
     const to = now.get(e.field)[vanilla.get(e.field).indexOf(e.dungeon)];
-    doors.set(`${e.field}>${to}`, { key: String(e.dungeon), value: String(to) });
-    doors.set(`${to}>${e.field}`, { key: String(e.dungeon), value: String(to) });
+    const door = { key: String(e.dungeon), value: String(inside(to)) };
+    doors.set(`${e.field}>${to}`, door);
+    doors.set(`${to}>${e.field}`, door);
   }
 
   const monsters = read('monstats.txt'), uniques = read('superuniques.txt');

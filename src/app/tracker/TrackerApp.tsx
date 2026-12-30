@@ -10,7 +10,7 @@ import { NAMED_MONSTER_SLOTS } from '@/lib/randomizer/named-slots';
 import { scrollPinned } from '@/lib/randomizer/open-acts/fill';
 import { ITEMS, LOCATIONS, activeLocations, cainRescued, fillerItems, keyItems, type ItemCode } from '@/lib/randomizer/open-acts/pool';
 import {
-  EMPTY, LINK_URL, NO_NOTES, applyFacts, notesKey, parseTracker, questOptions, readNotes, trackable, trackerParams, wantsLink,
+  EMPTY, LINK_URL, NO_NOTES, applyFacts, doorChoices, monstersInPlay, notesKey, parseTracker, questOptions, readNotes, trackable, trackerParams, wantsLink,
   type GameFact, type LinkState, type TrackerConfig, type TrackerNotes,
 } from '@/lib/tracker';
 
@@ -186,7 +186,7 @@ export default function TrackerApp() {
     const needed = keys.filter(k => !(k === 'bks' && cainRescued(opts)));
     return { spots: activeLocations(opts), needed, others };
   }, [config]);
-  const bounty = useMemo(() => (config?.goal === 'bounty' ? bountyTargets(config.seed) : []), [config]);
+  const bounty = useMemo(() => (config?.goal === 'bounty' ? bountyTargets(config.seed, config.crossActs) : []), [config]);
 
   if (config === undefined) return <p className="text-sm text-[#a89060]">Loading&hellip;</p>;
   if (!config) return <OpenLink message="Paste the share link of a seed, or use the tracker link under the download button." />;
@@ -206,9 +206,12 @@ export default function TrackerApp() {
 
   const used = {
     spots: new Set(Object.values(notes.spots).filter(v => v !== EMPTY)),
-    doors: new Set(Object.values(notes.doors)),
     monsters: new Set(Object.values(notes.monsters)),
   };
+  // Act V has copies of dungeons that are also somewhere else, so its doors count apart.
+  const actOfDoor = (key: string) => ENTRANCES.find(e => String(e.dungeon) === key)?.act;
+  const usedDoors = (act: number) => new Set(Object.entries(notes.doors).filter(([k]) => (actOfDoor(k) === 5) === (act === 5)).map(([, v]) => v));
+  const monsters = monstersInPlay(config);
   const doorTo = (place: string) => ENTRANCES.find(e => ENTRANCES.find(d => d.dungeonName === place)?.dungeon === Number(notes.doors[e.dungeon]));
   const nameOf = (key: string) => NAMED_MONSTER_SLOTS.find(s => s.superunique === key)?.name;
   const placeOfMonster = (key: string) => NAMED_MONSTER_SLOTS.find(s => notes.monsters[s.superunique] === key)?.place;
@@ -272,8 +275,8 @@ export default function TrackerApp() {
           <ByAct rows={ENTRANCES}>
             {e => (
               <Row key={e.dungeon} id={`door-${e.dungeon}`} label={cap(e.fieldName)} note={`Used to lead to ${e.dungeonName}`}
-                value={notes.doors[e.dungeon] ?? ''} used={used.doors} onChange={v => put('doors', String(e.dungeon), v)}
-                choices={ENTRANCES.filter(d => d.act === e.act).map(d => ({ value: String(d.dungeon), label: cap(d.dungeonName.replace(/^the /, '')) }))} />
+                value={notes.doors[e.dungeon] ?? ''} used={usedDoors(e.act)} onChange={v => put('doors', String(e.dungeon), v)}
+                choices={doorChoices(e, config).map(d => ({ value: String(d.dungeon), label: cap(d.dungeonName.replace(/^the /, '')), group: config.crossActs ? ACTS[d.act] : undefined }))} />
             )}
           </ByAct>
         </Section>
@@ -307,11 +310,11 @@ export default function TrackerApp() {
 
       {config.namedMonsters && (
         <Section title="Named monsters" hint="Who you met in each place.">
-          <ByAct rows={NAMED_MONSTER_SLOTS}>
+          <ByAct rows={monsters}>
             {s => (
               <Row key={s.superunique} id={`monster-${idOf(s.superunique)}`} label={cap(s.place)} note={`${s.name}'s old spot`}
                 value={notes.monsters[s.superunique] ?? ''} used={used.monsters} onChange={v => put('monsters', s.superunique, v)}
-                choices={[...NAMED_MONSTER_SLOTS].sort((a, b) => a.name.localeCompare(b.name)).map(m => ({ value: m.superunique, label: m.name }))} />
+                choices={[...monsters].sort((a, b) => a.name.localeCompare(b.name)).map(m => ({ value: m.superunique, label: m.name }))} />
             )}
           </ByAct>
         </Section>

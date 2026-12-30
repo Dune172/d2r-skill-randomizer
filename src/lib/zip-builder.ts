@@ -54,6 +54,8 @@ export interface ZipContents {
   experienceTxt?: string;           // experience.txt modified by weekly mutations
   miscTxt?: string;                 // misc.txt modified by weekly mutations (e.g. antidote potion cost)
   levelsTxt?: string;               // levels.txt modified by weekly mutations (monster density / special pack counts)
+  lvlmazeTxt?: string;              // lvlmaze.txt: maze sizes, with dungeons from other acts
+  lvlprestTxt?: string;             // lvlprest.txt: which level a fixed room is for, with dungeons from other acts
   monumodTxt?: string;              // monumod.txt — Aura Enchanted off; Cold Snap's Cold Enchanted weights
   monpropTxt?: string;              // monprop.txt — superunique auras; Cold Snap, Krampus
   monpetTxt?: string;               // monpet.txt — Bind Demon rows for the shuffle's and the aura copies
@@ -337,6 +339,8 @@ export function buildZip(contents: ZipContents): Buffer {
   if (contents.levelsTxt) {
     zip.addFile(`${d}/data/${xl}/levels.txt`, str(contents.levelsTxt));
   }
+  if (contents.lvlmazeTxt) zip.addFile(`${d}/data/${xl}/lvlmaze.txt`, str(contents.lvlmazeTxt));
+  if (contents.lvlprestTxt) zip.addFile(`${d}/data/${xl}/lvlprest.txt`, str(contents.lvlprestTxt));
   if (contents.gambleTxt) {
     zip.addFile(`${d}/data/${xl}/gamble.txt`, str(contents.gambleTxt));
   }
