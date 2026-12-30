@@ -24,6 +24,7 @@
     "test:enginerefs": "node --test scripts/verify-engine-refs.mjs",
     "test:named": "node --test scripts/verify-named-monsters.mjs",
     "test:exploration": "node --test scripts/verify-exploration.mjs",
+    "test:clues": "node --test scripts/verify-clues.mjs",
     "test:entrances": "node --test scripts/verify-entrance-shuffle.mjs",
     "start": "VIPS_CONCURRENCY=2 UV_THREADPOOL_SIZE=4 next start"
   },

@@ -1,0 +1,134 @@
+/**
+ * Cain's clues, the bounty list and the tracker's options: node --test scripts/verify-clues.mjs
+ * Clues are proven against the seed's own logic rather than against the code that made them.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { load, root } from './lib/load-ts.mjs';
+
+process.chdir(root);
+const { loadTxtFile } = load('src/lib/data-loader.ts');
+const { hostModes } = load('src/lib/randomizer/open-acts/apply.ts');
+const { shuffleOpenActs, sweep } = load('src/lib/randomizer/open-acts/fill.ts');
+const pool = load('src/lib/randomizer/open-acts/pool.ts');
+const { CAIN_GOSSIP_KEYS } = load('src/lib/randomizer/open-acts/hints.ts');
+const { shuffleEntrances } = load('src/lib/randomizer/entrance-shuffle.ts');
+const { NAMED_MONSTER_SLOTS } = load('src/lib/randomizer/named-slots.ts');
+const { allClues, cainClues, placeVerdicts, spotPlace } = load('src/lib/randomizer/clues.ts');
+const { BOUNTY_COUNT, BOUNTY_KILLS, bountyTargets } = load('src/lib/bounties.ts');
+const tracker = load('src/lib/tracker.ts');
+const { DEFAULT_OPEN_ACTS } = load('src/lib/randomizer/open-acts/options.ts');
+const { DEFAULT_EXPLORATION } = load('src/lib/exploration.ts');
+
+const modes = hostModes(loadTxtFile('objects.txt'));
+const levels = loadTxtFile('levels.txt');
+const SEEDS = 400;
+const SETUPS = [];
+for (const version of [1, 3]) for (const openActs of [[], [2], [2, 3], [2, 3, 4, 5]]) for (const bossLocations of [true, false]) for (const startWithCube of [true, false])
+  SETUPS.push({ pool: version, openActs, bossLocations, startWithCube });
+
+test(`every clue is true: ${SETUPS.length} setups, ${SEEDS} seeds each`, () => {
+  const count = { needed: 0, skip: 0, other: 0 };
+  for (const opts of SETUPS) for (let seed = 1; seed <= SEEDS; seed++) {
+    const { placements } = shuffleOpenActs(seed * 7919, opts, modes);
+    const locs = pool.activeLocations(opts);
+    const start = [...(opts.startWithCube ? ['box'] : []), ...(pool.cainRescued(opts) ? ['bks'] : [])];
+    /** Can the seed be finished if nobody ever sets foot in `place`? */
+    const without = place => pool.goalReached(sweep(locs.filter(l => spotPlace(l) !== place), placements, start, opts).owned);
+    for (const { place, act, verdict } of placeVerdicts({ placements, opts })) {
+      count[verdict]++;
+      if (verdict === 'needed') assert.ok(!without(place), `seed ${seed} can do without ${place}: ${JSON.stringify(opts)}`);
+      if (verdict === 'skip') {
+        assert.ok(without(place), `seed ${seed} needs ${place}: ${JSON.stringify(opts)}`);
+        for (const l of locs) if (spotPlace(l) === place) assert.ok(!pool.keyItems(opts).includes(placements.get(l.id)), `${place} holds a key item`);
+        assert.ok(opts.pool >= 2 || place !== 'the Claw Viper Temple', 'the vanilla Amulet is there');
+      }
+      assert.ok(locs.some(l => spotPlace(l) === place && l.act === act));
+    }
+  }
+  assert.ok(count.needed && count.skip && count.other, JSON.stringify(count));
+  console.log(`  places: ${JSON.stringify(count)}`);
+});
+
+test('what Cain says: true clues, no repeats, one needed place per act, no wasted lines', () => {
+  const opts = { pool: 3, openActs: [2, 3], bossLocations: true, startWithCube: false };
+  let longest = 0;
+  const kinds = {};
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const doors = shuffleEntrances(seed, { headers: levels.headers, rows: levels.rows.map(r => [...r]) });
+    const { placements } = shuffleOpenActs(seed, opts, modes);
+    const targets = bountyTargets(seed);
+    // Any arrangement will do here: each target stands in the next one's place.
+    const bounty = targets.map((t, i) => { const at = targets[(i + 1) % targets.length]; return { name: t.name, act: at.act, place: at.place, moved: true }; });
+    const input = { seed, clues: true, bounty, doors, quest: { placements, opts } };
+    const lines = cainClues(input);
+    assert.deepEqual(cainClues(input), lines);
+    assert.deepEqual(Object.keys(lines).sort(), CAIN_GOSSIP_KEYS.filter(k => !/Gossip1$/.test(k)).sort());
+    const clues = new Map(allClues(input).map(c => [c.text, c]));
+    const said = Object.entries(lines).filter(([k]) => !/Gossip2$/.test(k)).map(([, v]) => v);
+    assert.equal(new Set(said).size, said.length, 'a clue is repeated');
+    const needed = said.map(s => clues.get(s)).filter(c => c.kind === 'needed');
+    assert.ok(said.every(s => clues.has(s)));
+    assert.equal(new Set(needed.map(c => c.act)).size, needed.length);
+    for (const s of said) { const k = clues.get(s).kind; kinds[k] = (kinds[k] ?? 0) + 1; }
+    for (const c of clues.values()) if (c.kind === 'skip') assert.ok(!bounty.some(b => b.place === c.subject), `${c.subject} hides a bounty`);
+    // A dungeon still in its own field, behind the other door, is no news.
+    for (const d of doors) if (d.entrance.field === d.leadsTo.field) assert.ok(![...clues.values()].some(c => c.kind === 'path' && c.subject === d.leadsTo.dungeonName));
+    longest = Math.max(longest, ...Object.values(lines).map(s => s.length));
+    for (const s of Object.values(lines)) assert.doesNotMatch(s, /undefined|null|the the /);
+    // Bounty only, and nothing to say.
+    assert.equal(Object.keys(cainClues({ ...input, clues: false })).length, 3);
+    assert.deepEqual(cainClues({ seed, clues: true, bounty: [], doors: null, quest: null }), {});
+  }
+  assert.ok(longest <= 330, `longest line ${longest}`); // vanilla Cain gossip runs to 324
+  console.log(`  longest line ${longest}; clues per seed: ${Object.entries(kinds).map(([k, v]) => `${k} ${(v / SEEDS).toFixed(1)}`).join(', ')}`);
+});
+
+test('bounty list: seven targets from the seed, at most two per act, under the names the game shows', () => {
+  const strings = new Map(JSON.parse(fs.readFileSync('data/local/strings/monsters.json', 'utf8').replace(/^\uFEFF/, '')).map(e => [e.Key, e.enUS]));
+  const su = loadTxtFile('superuniques.txt');
+  for (const s of NAMED_MONSTER_SLOTS) {
+    const row = su.rows.find(r => r[su.headers.indexOf('Superunique')] === s.superunique);
+    assert.equal(s.name, strings.get(row[su.headers.indexOf('Name')]), s.superunique);
+  }
+  const seen = new Set();
+  for (let seed = -500; seed < 3000; seed++) {
+    const t = bountyTargets(seed);
+    assert.equal(new Set(t.map(s => s.name)).size, BOUNTY_COUNT);
+    for (const act of [1, 2, 3, 5]) assert.ok(t.filter(s => s.act === act).length <= 2);
+    assert.deepEqual(t, bountyTargets(seed));
+    t.forEach(s => seen.add(s.name));
+  }
+  assert.ok(BOUNTY_KILLS < BOUNTY_COUNT && seen.size === NAMED_MONSTER_SLOTS.length);
+});
+
+test('tracker: links carry the options and no answers, share links open too, damaged notes are dropped', () => {
+  const quest = { ...DEFAULT_OPEN_ACTS, shuffle: true, bosses: false, acts: [2, 3], name: 'Someone', hardcore: true, spoiler: true };
+  const c = { ...DEFAULT_EXPLORATION, namedMonsters: true, clues: true, goal: 'bounty', seed: -42, openActs: quest, startWithCube: true };
+  const href = tracker.trackerHref(c);
+  assert.match(href, /^\/tracker#seed=-42&/); // after the #, so it is never sent to the server
+  assert.doesNotMatch(href, /Someone|starter/);
+  const back = tracker.parseTracker(href);
+  assert.deepEqual([back.seed, back.namedMonsters, back.entrances, back.clues, back.goal, back.startWithCube], [-42, true, false, true, 'bounty', true]);
+  assert.deepEqual([back.openActs.shuffle, back.openActs.bosses, back.openActs.acts], [true, false, [2, 3]]);
+  assert.equal(tracker.trackerHref(back), href);
+  const share = 'https://d2rrandomizer.com/generate?seed=-42&raceMode=0&namedMonsters=1&clues=1&goal=bounty&cube=1&shuffleQuests=1&questBosses=0&openActs=2,3&starterHc=1&starterName=Someone&mut=1.5';
+  assert.equal(tracker.notesKey(tracker.parseTracker(share)), tracker.notesKey(back));
+  // The link keeps the quest-item pool the mod was made with, across the switch on 2027-01-01.
+  for (const pool of [1, 3]) {
+    const made = tracker.parseTracker(tracker.trackerHref({ ...c, openActs: { ...quest, pool } }));
+    assert.equal(tracker.questOptions(made).pool, pool);
+  }
+  assert.doesNotMatch(tracker.trackerHref({ ...c, openActs: DEFAULT_OPEN_ACTS }), /pool/);
+  // A pasted share link is rewritten the same way, so its notes survive the switch and the name stays out.
+  const pasted = tracker.trackerParams(tracker.parseTracker(share));
+  assert.match(pasted, /&pool=\d$/);
+  assert.doesNotMatch(pasted, /Someone|starter|mut=/);
+  assert.equal(tracker.notesKey(tracker.parseTracker(`#${pasted}`)), tracker.notesKey(tracker.parseTracker(share)));
+  // Race Mode has no exploration options, whatever the link says.
+  assert.equal(tracker.trackable(tracker.parseTracker('?seed=1&entrances=1')), false);
+  assert.equal(tracker.trackable(tracker.parseTracker('?seed=1&entrances=1&raceMode=0')), true);
+  for (const bad of ['', 'hello', 'https://d2rrandomizer.com/generate?b=abc&entrances=1']) assert.equal(tracker.parseTracker(bad), null);
+  for (const bad of [null, '', '{', 'null', '[]', '{"spots":[1],"kills":{"a":1},"text":5}']) assert.deepEqual(tracker.readNotes(bad), tracker.NO_NOTES);
+});

@@ -17,6 +17,9 @@ const NAME = 'Explorer';
 const { loadTxtFile, serializeTxtFile } = load('src/lib/data-loader.ts');
 const { shuffleNamedMonsters, NAMED_MONSTER_SLOTS } = load('src/lib/randomizer/named-monsters.ts');
 const { shuffleEntrances, UNKNOWN_DUNGEON } = load('src/lib/randomizer/entrance-shuffle.ts');
+const { cainClues } = load('src/lib/randomizer/clues.ts');
+const { applyDialogue } = load('src/lib/randomizer/open-acts/hints.ts');
+const { bountyTargets } = load('src/lib/bounties.ts');
 const { patchStarterSave, d2sChecksum } = load('src/lib/randomizer/open-acts/starter-save.ts');
 const json = p => JSON.parse(fs.readFileSync(path.join(root, 'data', p), 'utf8').replace(/^\uFEFF/, ''));
 const strings = json('local/strings/monsters.json');
@@ -74,6 +77,15 @@ for (const r of charstats.rows) if (r[0] && r[0] !== 'Expansion') {
 const locales = Object.keys(strings[0]).filter(k => k !== 'id' && k !== 'Key');
 strings.push({ id: UNKNOWN_DUNGEON.id, Key: UNKNOWN_DUNGEON.key, ...Object.fromEntries(locales.map(l => [l, UNKNOWN_DUNGEON.text])) });
 
+// Cain's clues and the bounty list, as a site mod writes them (no quest items are shuffled here).
+const bounty = bountyTargets(world.seed).map(t => {
+  const move = world.named.moves.find(m => m.monster === t.superunique);
+  return { name: t.name, act: move?.slot.act ?? t.act, place: move?.slot.place ?? t.place, moved: !!move };
+});
+const cain = cainClues({ seed: world.seed, clues: true, bounty, doors: world.links, quest: null });
+const vo = json('local/strings/vo.json');
+applyDialogue(vo, cain);
+
 // ── the character ──────────────────────────────────────────────────────────
 const saveFile = patchStarterSave(fs.readFileSync(path.join(root, 'data/starter-saves/barbarian.d2s')),
   { name: NAME, startSkillSlot: null, openActs: [2, 3, 4, 5], rescueCain: true });
@@ -87,6 +99,7 @@ const put = (rel, body) => { const f = path.join(mpq, 'data', rel); fs.mkdirSync
 for (const [name, t] of Object.entries({ monstats, superuniques, levels, charstats })) put(`global/excel/${name}.txt`, serializeTxtFile(t.headers, t.rows));
 put('hd/character/monsters.json', JSON.stringify(world.graphics, null, 2));
 put('local/lng/strings/monsters.json', '\uFEFF' + JSON.stringify(strings, null, 2).replace(/\n/g, '\r\n'));
+put('local/lng/strings/vo.json', '\uFEFF' + JSON.stringify(vo, null, 2).replace(/\n/g, '\r\n'));
 put('global/DataVersionBuild.txt', fs.readFileSync(path.join(root, 'data', 'dataversionbuild.txt'), 'utf8').trim());
 fs.writeFileSync(path.join(mpq, 'modinfo.json'), JSON.stringify({ name: MOD, savepath: MOD }));
 fs.mkdirSync(path.join(modDir, 'starter-saves'), { recursive: true });
@@ -104,5 +117,6 @@ const answers = {
 function superVanilla(key) { return loadTxtFile('superuniques.txt').rows.find(r => r[0] === key)[1]; }
 fs.writeFileSync(path.join(modDir, 'world-test.json'), JSON.stringify(answers, null, 1));
 console.log(`wrote ${modDir} (seed ${world.seed})`);
+for (const [key, line] of Object.entries(cain)) console.log(`  ${key}: ${line}`);
 for (const d of answers.doors) console.log(`  ${d.act}  ${d.fieldName} -> ${d.dungeonName}${d.vanilla === d.dungeon ? ' (unchanged)' : ''}`);
 for (const m of answers.monsters) console.log(`  ${m.place}: ${m.name} (was ${m.was})${m.pack ? ' + own pack' : ''}`);

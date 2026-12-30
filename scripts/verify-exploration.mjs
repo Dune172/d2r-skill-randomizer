@@ -16,11 +16,15 @@ const { generateMod } = load('src/lib/randomizer/generate-mod.ts');
 const { DEFAULT_OPEN_ACTS, normalizeOpenActs } = load('src/lib/randomizer/open-acts/options.ts');
 const { NAMED_MONSTER_SLOTS } = load('src/lib/randomizer/named-monsters.ts');
 const { ENTRANCES, ENTRANCE_QUEST_LINES, UNKNOWN_DUNGEON } = load('src/lib/randomizer/entrance-shuffle.ts');
+const { bountyTargets } = load('src/lib/bounties.ts');
 const { LOCATIONS } = load('src/lib/randomizer/open-acts/pool.ts');
 
-const ON = { namedMonsters: true, entrances: false };
-const DOORS = { namedMonsters: false, entrances: true };
-const BOTH = { namedMonsters: true, entrances: true };
+const ON = { ...ex.DEFAULT_EXPLORATION, namedMonsters: true };
+const DOORS = { ...ex.DEFAULT_EXPLORATION, entrances: true };
+const BOTH = { ...ON, entrances: true };
+const CLUES = { ...ex.DEFAULT_EXPLORATION, clues: true };
+const BOUNTY = { ...ex.DEFAULT_EXPLORATION, goal: 'bounty' };
+const ALL = { ...BOTH, clues: true, goal: 'bounty' };
 const KRAMPUS = 20; // src/lib/mutations/registry.ts: its names share monsters.json with the door text
 const OPTS = {
   classBuild: null, weeklyEnabled: false, weekNumber: 0, forgottenArts: false, enablePrereqs: true,
@@ -62,19 +66,19 @@ test('defaults add nothing; the option round-trips; Race Mode turns it off', () 
   assert.deepEqual(ex.normalizeExploration(ON, true), ex.DEFAULT_EXPLORATION);
   assert.equal(ex.explorationParams(ON).join('&'), 'namedMonsters=1'); // Stage 1 links and keys stay as they were
   assert.equal(ex.explorationCacheSegment(ON), ':named');
-  for (const o of [ON, DOORS, BOTH]) {
+  for (const o of [ON, DOORS, BOTH, CLUES, BOUNTY, ALL]) {
     const p = new URLSearchParams(ex.explorationParams(o).join('&'));
     assert.deepEqual(ex.explorationFromParams(k => p.get(k), false), o);
     assert.deepEqual(ex.explorationFromParams(k => p.get(k), true), ex.DEFAULT_EXPLORATION);
   }
-  assert.equal(new Set([ex.DEFAULT_EXPLORATION, ON, DOORS, BOTH].map(ex.explorationCacheSegment)).size, 4);
+  assert.equal(new Set([ex.DEFAULT_EXPLORATION, ON, DOORS, BOTH, CLUES, BOUNTY, ALL].map(ex.explorationCacheSegment)).size, 7);
 
   const d = modOptions.DEFAULT_MOD_OPTIONS;
-  assert.doesNotMatch(modOptions.optionParams(d), /namedMonsters|entrances/);
-  for (const o of [ON, DOORS, BOTH]) {
+  assert.doesNotMatch(modOptions.optionParams(d), /namedMonsters|entrances|clues|goal/);
+  for (const o of [ON, DOORS, BOTH, CLUES, BOUNTY, ALL]) {
     const opts = { ...d, ...o };
     const back = modOptions.parseModOptions(new URLSearchParams(modOptions.optionParams(opts).slice(1)));
-    assert.deepEqual({ namedMonsters: back.namedMonsters, entrances: back.entrances }, o);
+    assert.deepEqual(ex.pickExploration(back), o);
     assert.deepEqual(ex.normalizeExploration(JSON.parse(modOptions.buildRandomizeBody('x', opts)), false), o);
   }
 });
@@ -194,12 +198,40 @@ test('entrances compose with the monster shuffle, quest hunt, mutations and base
   assert.ok(krampus.text('monsters.json').some(s => s.id === 42000));
 });
 
+test('clues and the bounty hunt change only what Cain says', async () => {
+  const targets = bountyTargets(4242).map(t => t.name);
+  const [plain, bounty, quest, clues, all] = [
+    await build(4242), await build(4242, { exploration: BOUNTY }), await build(4242, EXPEDITION),
+    await build(4242, { ...EXPEDITION, exploration: CLUES }), await build(4242, { ...EXPEDITION, exploration: ALL }),
+  ];
+  const cain = m => new Map(m.text('vo.json').map(s => [s.Key, s.enUS]));
+  assert.deepEqual(changed(plain, bounty), ['exploration.json', 'vo.json']);
+  assert.deepEqual(bounty.json('exploration.json').bounty.targets.map(t => t.monster), targets);
+  assert.deepEqual(changed(quest, clues), ['vo.json']);
+  const [q, c, a] = [cain(quest), cain(clues), cain(all)];
+  for (const [key, line] of c) if (line !== q.get(key)) assert.match(key, /^Cain(Act[23])?Gossip\d$/, key);
+  // The count of items per act is still the first thing he can say in each act.
+  for (const key of ['CainGossip1', 'CainAct2Gossip1', 'CainAct3Gossip1']) assert.equal(a.get(key), q.get(key));
+  for (const key of ['CainGossip2', 'CainAct2Gossip2', 'CainAct3Gossip2']) for (const n of targets) assert.ok(a.get(key).includes(n), `${key} ${n}`);
+  // His clues agree with the finished mod's own spoiler files.
+  const { entrances, bounty: b, namedMonsters } = all.json('exploration.json');
+  const said = [...a].filter(([k, v]) => /^Cain(Act[23])?Gossip/.test(k) && v !== q.get(k)).map(([, v]) => v);
+  const paths = said.map(s => /(?:A|The dungeon) door in (.+) now leads to (.+)\.$/.exec(s)).filter(Boolean);
+  const sightings = said.map(s => /speak of (.+)\. The fiend now haunts (.+)\.$/.exec(s)).filter(Boolean);
+  assert.ok(paths.length >= 3 && sightings.length >= 1, said.join('\n'));
+  for (const [, field, to] of paths) assert.ok(entrances.some(e => e.field === field && e.leadsTo === to && e.normally !== to), `${field} ${to}`);
+  for (const [, name, place] of sightings) {
+    assert.ok(b.targets.some(t => t.monster === name && t.place === place));
+    assert.ok(namedMonsters.some(t => t.monster === name && t.place === place));
+  }
+});
+
 test('spoiler setting, base game and refused combinations', async () => {
   const secret = await build(5, { ...EXPEDITION, openActs: { ...EXPEDITION.openActs, spoiler: false }, exploration: ON });
   assert.equal(secret.json('exploration.json'), undefined);
   assert.equal(secret.json('quest-shuffle.json'), undefined);
   const base = await build(5, { baseGame: true, exploration: ON });
   assert.ok(base.table('superuniques.txt').get('Bishibosh') && base.json('exploration.json').namedMonsters.length >= 20);
-  for (const o of [ON, DOORS]) await assert.rejects(build(5, { raceMode: true, exploration: o }), /Race Mode/);
+  for (const o of [ON, DOORS, CLUES, BOUNTY]) await assert.rejects(build(5, { raceMode: true, exploration: o }), /Race Mode/);
   await assert.rejects(build(5, { weeklyEnabled: true, weekNumber: 1, exploration: ON }), /challenges/);
 });

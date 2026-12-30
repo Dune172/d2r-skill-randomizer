@@ -80,6 +80,8 @@ export default function BuildOptionsPanel({
     value.enemyShuffle && 'monster shuffle',
     value.namedMonsters && 'named monster shuffle',
     value.entrances && 'entrance shuffle',
+    value.clues && "Cain's clues",
+    value.goal === 'bounty' && 'bounty hunt',
     value.openActs.shuffle && 'quest shuffle',
     value.openActs.acts.length > 0 && `${openActsLabel(value.openActs.acts)} open`,
     ...value.mutations.map(mutationName),
@@ -316,7 +318,8 @@ export default function BuildOptionsPanel({
           </div>
 
           <SectionDivider label="Exploration" />
-          <ExplorationFields idPrefix="b-" value={value} onChange={v => onChange({ ...value, ...v })} />
+          <ExplorationFields idPrefix="b-" value={value} onChange={v => onChange({ ...value, ...v })}
+            questHints={value.openActs.shuffle && value.openActs.hints} />
 
           <SectionDivider label="Open Acts" />
           {openActsBlocked && <p className="text-xs text-[#8a7040] italic">{openActsBlocked}</p>}

@@ -10,6 +10,7 @@ import { pickRaceClassName } from '@/lib/classes';
 import type { PreviewData } from '@/lib/randomizer/types';
 import { generateMod } from '@/lib/generate-mod';
 import AdUnit from './AdUnit';
+import TrackerLink from './TrackerLink';
 import { DEFAULT_OPEN_ACTS, openActsFromParams, openActsToParams, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
 import { encodeMutationParam, parseMutationParam } from '@/lib/mutations/custom';
 import { parseSkillPoints } from '@/lib/skill-points';
@@ -17,14 +18,14 @@ import { parseShuffleAmount, shuffleAmountParam } from '@/lib/shuffle-amount';
 import { leftOutParam, ownClassSkillsParam, parseLeftOutClasses, parseOwnClassSkills } from '@/lib/skill-mix';
 import { modExtrasFromParams, modExtrasParams } from '@/lib/mod-extras';
 import { DEFAULT_QOL, qolFromParams, qolParams } from '@/lib/qol';
-import { DEFAULT_EXPLORATION, explorationFromParams, explorationParams } from '@/lib/exploration';
+import { DEFAULT_EXPLORATION, explorationFromParams, explorationParams, pickExploration, type ExplorationOptions } from '@/lib/exploration';
 import { baseGameFromParams, baseGameParams } from '@/lib/base-game';
 import { itemRandoParam, parseItemRando, type ItemRandoLevel } from '@/lib/item-rando';
 import { SITE_UPDATED, SITE_VERSION } from '@/lib/site-version';
 
 type Status = 'idle' | 'generating' | 'building' | 'ready' | 'error';
 
-interface Options {
+interface Options extends ExplorationOptions {
   enablePrereqs: boolean;
   playersEnabled: boolean;
   playersCount: number;
@@ -59,10 +60,6 @@ interface Options {
   itemRando: ItemRandoLevel;
   raceMode: boolean;
   enemyShuffle: boolean;
-  /** Named monsters trade places (src/lib/exploration.ts). */
-  namedMonsters: boolean;
-  /** Dungeon doors lead elsewhere in their act. */
-  entrances: boolean;
   forgottenArts: boolean;
   openActs: OpenActsSettings;
   /** Player-picked mutation ids (sorted). */
@@ -218,7 +215,7 @@ export default function RandomizerApp() {
 
       setStatus('building');
       const buildingStart = Date.now();
-      const buildBody = JSON.stringify({ seed: data.seed, enablePrereqs: options.enablePrereqs, playersEnabled: options.playersEnabled, playersCount: options.playersCount, playersActs: options.playersActs, startingItems: options.startingItems, hirelingAura: options.hirelingAura, disableChat: options.disableChat, xpMultiplier: options.xpMultiplier, xpActs: options.xpActs, xpDifficulties: options.xpDifficulties, skillPoints: options.skillPoints, shuffleAmount: options.shuffleAmount, ownClassSkills: options.ownClassSkills, leftOutClasses: options.leftOutClasses, seasonal: options.seasonal, anyClassItems: options.anyClassItems, statPoints: options.statPoints, townSkills: options.townSkills, leftClick: options.leftClick, baseGame: options.baseGame, itemRando: options.itemRando, raceMode: options.raceMode, enemyShuffle: options.enemyShuffle, namedMonsters: options.namedMonsters, entrances: options.entrances, forgottenArts: options.forgottenArts, openActs: options.openActs, mutations: options.mutations });
+      const buildBody = JSON.stringify({ seed: data.seed, enablePrereqs: options.enablePrereqs, playersEnabled: options.playersEnabled, playersCount: options.playersCount, playersActs: options.playersActs, startingItems: options.startingItems, hirelingAura: options.hirelingAura, disableChat: options.disableChat, xpMultiplier: options.xpMultiplier, xpActs: options.xpActs, xpDifficulties: options.xpDifficulties, skillPoints: options.skillPoints, shuffleAmount: options.shuffleAmount, ownClassSkills: options.ownClassSkills, leftOutClasses: options.leftOutClasses, seasonal: options.seasonal, anyClassItems: options.anyClassItems, statPoints: options.statPoints, townSkills: options.townSkills, leftClick: options.leftClick, baseGame: options.baseGame, itemRando: options.itemRando, raceMode: options.raceMode, enemyShuffle: options.enemyShuffle, ...pickExploration(options), forgottenArts: options.forgottenArts, openActs: options.openActs, mutations: options.mutations });
 
       await generateMod(buildBody, setErrorMessage);
 
@@ -265,6 +262,8 @@ export default function RandomizerApp() {
             >
               Download Zip
             </button>
+
+            {currentSeed !== null && <TrackerLink seed={currentSeed} options={currentOptions} />}
 
             {currentOptions.raceMode && currentSeed !== null && (
               <div className="rounded p-3 bg-[#0a2010]/60 border border-[#2a5a2a] text-center space-y-1">

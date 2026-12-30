@@ -18,6 +18,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.374',
+    date: 'January 2027',
+    tagline: 'Expedition: Cain’s clues, a bounty hunt and a seed tracker',
+    notes: [
+      'New option: Cain’s clues. Talk to Deckard Cain in Acts I, II and III and he names a place that holds something you need, dungeons you can skip and where some of the moved doors lead. It needs shuffled entrances, or shuffled quest items with hints on',
+      'Every clue is true for your seed. A place he says you need can’t be skipped, and a place he says to skip holds no quest item you need and nobody with a bounty',
+      'New option: Goal. Defeat Baal is the goal as always. In a Bounty hunt the seed names seven monsters: kill any five, then defeat Baal. Cain lists the names. The game can’t check it, so you’re on your honour',
+      'New page: the Seed Tracker. The download now links to a page for your seed’s options, where you note which door leads where, what each quest spot held and who you met. It never shows answers, and your notes stay in your browser',
+      'The Expedition preset now includes Cain’s clues. The goal stays Defeat Baal unless you change it',
+      'Not available in Race Mode or challenges yet, except that the tracker also works for shuffled quest items in Race Mode. Seeds you already have don’t change',
+    ],
+  },
+  {
     version: 'v0.373',
     date: 'January 2027',
     tagline: 'Expedition: dungeon doors now lead to other dungeons',

@@ -351,15 +351,15 @@ test('generation and download agree on the exploration key; Race Mode and challe
     await downloadRoute(k => { key = k; return Buffer.from('cached'); }).GET(new Request(`http://localhost/api/download?seed=42${query}`));
     return key;
   };
-  const on = '&' + exploration.explorationParams({ namedMonsters: true, entrances: true }).join('&');
-  const casual = await generated({ raceMode: false, namedMonsters: true, entrances: true });
-  assert.match(casual, /:named:doors/);
+  const on = '&' + exploration.explorationParams({ namedMonsters: true, entrances: true, clues: true, goal: 'bounty' }).join('&');
+  const casual = await generated({ raceMode: false, namedMonsters: true, entrances: true, clues: true, goal: 'bounty' });
+  assert.match(casual, /:named:doors:clues:bounty/);
   assert.equal(await downloaded(`&raceMode=0${on}`), casual);
   assert.notEqual(await generated({ raceMode: false }), casual);
   // A race link that carries the option anyway gives the plain race mod on both routes.
-  assert.equal(await generated({ raceMode: true, namedMonsters: true, entrances: true }), await generated({ raceMode: true }));
+  assert.equal(await generated({ raceMode: true, namedMonsters: true, entrances: true, clues: true, goal: 'bounty' }), await generated({ raceMode: true }));
   assert.equal(await downloaded(on), await generated({ raceMode: true }));
-  assert.doesNotMatch(await generated({ raceMode: false, namedMonsters: true, entrances: true, weeklyChallenge: { enabled: true } }), /:named|:doors/);
+  assert.doesNotMatch(await generated({ raceMode: false, namedMonsters: true, entrances: true, clues: true, goal: 'bounty', weeklyChallenge: { enabled: true } }), /:named|:doors|:clues|:bounty/);
 });
 
 test('challenge 15 starts September 21; rollout follows absolute challenge number across rotations', () => {

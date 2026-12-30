@@ -1,0 +1,264 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Checkbox } from '@/components/builder/FormControls';
+import { BOUNTY_KILLS, bountyTargets } from '@/lib/bounties';
+import { spotPlace } from '@/lib/randomizer/clues';
+import { ENTRANCES } from '@/lib/randomizer/entrance-shuffle';
+import { NAMED_MONSTER_SLOTS } from '@/lib/randomizer/named-slots';
+import { scrollPinned } from '@/lib/randomizer/open-acts/fill';
+import { ITEMS, activeLocations, cainRescued, fillerItems, keyItems, type ItemCode } from '@/lib/randomizer/open-acts/pool';
+import {
+  EMPTY, NO_NOTES, notesKey, parseTracker, questOptions, readNotes, trackable, trackerParams, type TrackerConfig, type TrackerNotes,
+} from '@/lib/tracker';
+
+const ACTS = ['', 'Act I', 'Act II', 'Act III', 'Act IV', 'Act V'];
+const FIELD = 'rounded border border-[#3a1510] bg-[#090203] text-sm text-[#e8d5a0] placeholder:text-[#6a5030] focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40';
+const BUTTON = 'rounded border border-[#5c2218] bg-[#160607] px-4 py-2 text-xs font-cinzel tracking-[0.12em] uppercase text-[#c8a870] hover:border-[#8b2820] hover:text-[#f0d090] transition-colors';
+/** superuniques.txt keys have spaces, which an element id can't. */
+const idOf = (key: string) => key.replace(/\W+/g, '-');
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+interface Choice { value: string; label: string; group?: string }
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-lg border border-[#4a1e14] bg-[#0c0405]/80 p-4 md:p-5 space-y-4">
+      <div>
+        <h2 className="font-cinzel font-bold tracking-[0.14em] uppercase text-[#c8942a]">{title}</h2>
+        {hint && <p className="mt-1 text-xs text-[#a89060]">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** One thing to fill in. Choices already used elsewhere are greyed out: each exists once. */
+function Row({ id, label, note, value, choices, used, onChange }: {
+  id: string; label: string; note?: string; value: string; choices: Choice[]; used: ReadonlySet<string>; onChange: (v: string) => void;
+}) {
+  const groups = [...new Set(choices.map(c => c.group))];
+  const option = (c: Choice) => (
+    <option key={c.value} value={c.value} disabled={c.value !== value && used.has(c.value)}>{c.label}</option>
+  );
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)] items-center gap-3">
+      <label htmlFor={id} className={`text-sm leading-snug ${value ? 'text-[#e8d5a0]' : 'text-[#c8a870]'}`}>
+        {label}
+        {note && <span className="block text-xs text-[#a89060]">{note}</span>}
+      </label>
+      <select id={id} value={value} onChange={e => onChange(e.target.value)} className={`${FIELD} w-full px-2 py-1.5`}>
+        <option value="">Unknown</option>
+        {groups.map(g => (g
+          ? <optgroup key={g} label={g}>{choices.filter(c => c.group === g).map(option)}</optgroup>
+          : choices.filter(c => !c.group).map(option)))}
+      </select>
+    </div>
+  );
+}
+
+function ByAct<T extends { act: number }>({ rows, children }: { rows: readonly T[]; children: (row: T) => React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6">
+      {[1, 2, 3, 4, 5].filter(act => rows.some(r => r.act === act)).map(act => (
+        <div key={act} className="space-y-2.5 min-w-0">
+          <h3 className="font-cinzel text-xs tracking-[0.2em] uppercase text-[#c8a870] border-b border-[#3a1510] pb-1">{ACTS[act]}</h3>
+          {rows.filter(r => r.act === act).map(children)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function OpenLink({ message }: { message: string }) {
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  return (
+    <Section title="Open a seed" hint={message}>
+      <form
+        className="flex flex-col sm:flex-row gap-3"
+        onSubmit={e => {
+          e.preventDefault();
+          const config = parseTracker(text);
+          if (!config) {
+            setError(/[?&#](b|build)=/.test(text)
+              ? 'Class Builder links don’t show the seed. Build the mod, then use the tracker link under the download button.'
+              : 'That link has no seed in it. Copy the whole address of the Generate page after generating your mod.');
+          } else if (!trackable(config)) setError('Nothing is hidden in that seed. Turn on shuffled quest items, named monsters, dungeon entrances or a bounty hunt.');
+          else window.location.hash = trackerParams(config);
+        }}
+      >
+        <label htmlFor="tracker-link" className="sr-only">Share link</label>
+        <input id="tracker-link" value={text} onChange={e => { setText(e.target.value); setError(''); }}
+          placeholder="https://d2rrandomizer.com/generate?seed=…" autoComplete="off" spellCheck={false} className={`${FIELD} flex-1 min-w-0 px-3 py-2`} />
+        <button type="submit" className={BUTTON}>Open tracker</button>
+      </form>
+      {error && <p role="alert" className="text-sm text-[#e07050]">{error}</p>}
+      <p className="text-sm text-[#c8a870]">
+        No seed yet? <Link href="/generate" className="text-[#c8942a] underline underline-offset-4 hover:text-[#e0ac4a]">Generate one</Link> with
+        the Expedition preset.
+      </p>
+    </Section>
+  );
+}
+
+export default function TrackerApp() {
+  // undefined until the address is read: the page is static, and only the browser knows the #.
+  const [config, setConfig] = useState<TrackerConfig | null | undefined>(undefined);
+  const [notes, setNotes] = useState<TrackerNotes>(NO_NOTES);
+
+  useEffect(() => {
+    const load = () => {
+      const next = parseTracker(window.location.hash);
+      setConfig(next);
+      let saved: string | null = null;
+      try { saved = next && localStorage.getItem(notesKey(next)); } catch { /* storage blocked: notes last until the tab closes */ }
+      setNotes(readNotes(saved));
+    };
+    load();
+    window.addEventListener('hashchange', load);
+    return () => window.removeEventListener('hashchange', load);
+  }, []);
+
+  const quest = useMemo(() => {
+    if (!config?.openActs.shuffle) return null;
+    const opts = questOptions(config);
+    const keys = keyItems(opts);
+    const others = [...fillerItems(opts), ...(scrollPinned(opts) ? ['bks' as ItemCode] : [])].filter(c => !keys.includes(c));
+    // With Cain rescued the Scroll of Inifuss never drops, so it isn't worth looking for.
+    const needed = keys.filter(k => !(k === 'bks' && cainRescued(opts)));
+    return { spots: activeLocations(opts), needed, others };
+  }, [config]);
+  const bounty = useMemo(() => (config?.goal === 'bounty' ? bountyTargets(config.seed) : []), [config]);
+
+  if (config === undefined) return <p className="text-sm text-[#a89060]">Loading&hellip;</p>;
+  if (!config) return <OpenLink message="Paste the share link of a seed, or use the tracker link under the download button." />;
+  if (!trackable(config)) return <OpenLink message="Nothing is hidden in this seed, so there is nothing to track. Open another one." />;
+
+  const save = (next: TrackerNotes) => {
+    setNotes(next);
+    try { localStorage.setItem(notesKey(config), JSON.stringify(next)); } catch { /* storage full or blocked */ }
+  };
+  const put = (field: 'spots' | 'doors' | 'monsters', key: string, value: string) => {
+    const map = { ...notes[field] };
+    if (value) map[key] = value; else delete map[key];
+    save({ ...notes, [field]: map });
+  };
+  const toggle = (field: 'kills' | 'have', key: string, on: boolean) =>
+    save({ ...notes, [field]: on ? [...notes[field].filter(k => k !== key), key] : notes[field].filter(k => k !== key) });
+
+  const used = {
+    spots: new Set(Object.values(notes.spots).filter(v => v !== EMPTY)),
+    doors: new Set(Object.values(notes.doors)),
+    monsters: new Set(Object.values(notes.monsters)),
+  };
+  const doorTo = (place: string) => ENTRANCES.find(e => ENTRANCES.find(d => d.dungeonName === place)?.dungeon === Number(notes.doors[e.dungeon]));
+  const nameOf = (key: string) => NAMED_MONSTER_SLOTS.find(s => s.superunique === key)?.name;
+  const placeOfMonster = (key: string) => NAMED_MONSTER_SLOTS.find(s => notes.monsters[s.superunique] === key)?.place;
+  const kills = bounty.filter(b => notes.kills.includes(b.superunique)).length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-[#c8a870]">Seed <span className="text-[#e8d5a0] font-semibold">{config.seed}</span></p>
+        <button type="button" className={BUTTON}
+          onClick={() => { if (window.confirm('Clear every note for this seed?')) save(NO_NOTES); }}>
+          Clear notes
+        </button>
+      </div>
+
+      {bounty.length > 0 && (
+        <Section title="Bounty hunt" hint={`Kill any ${BOUNTY_KILLS} of these ${bounty.length}, then defeat Baal. The game can't check it, so you're on your honour.`}>
+          <p className="text-sm text-[#e8d5a0]" aria-live="polite">
+            {kills >= BOUNTY_KILLS ? `${kills} killed. Now go and defeat Baal.` : `${kills} of ${BOUNTY_KILLS} killed`}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {bounty.map(b => {
+              const place = config.namedMonsters ? placeOfMonster(b.superunique) : b.place;
+              return (
+                <div key={b.superunique}>
+                  <Checkbox id={`kill-${idOf(b.superunique)}`} checked={notes.kills.includes(b.superunique)}
+                    onChange={v => toggle('kills', b.superunique, v)} label={b.name} />
+                  <p className="ml-7 text-xs text-[#a89060]">{place ? cap(place) : 'Whereabouts unknown'}</p>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      )}
+
+      {quest && (
+        <Section title="Items you need" hint="Tick what you have. Where you found it comes from the quest spots below.">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {quest.needed.map(code => {
+              const spot = quest.spots.find(l => notes.spots[l.id] === code);
+              return (
+                <div key={code}>
+                  <Checkbox id={`have-${code}`} checked={notes.have.includes(code)} onChange={v => toggle('have', code, v)} label={ITEMS[code].name} />
+                  <p className="ml-7 text-xs text-[#a89060]">{spot ? cap(spotPlace(spot)) : 'Not found yet'}</p>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      )}
+
+      {config.entrances && (
+        <Section title="Dungeon doors" hint="Where each door leads. A field with two doors is listed by the dungeon each one used to open onto.">
+          <ByAct rows={ENTRANCES}>
+            {e => (
+              <Row key={e.dungeon} id={`door-${e.dungeon}`} label={cap(e.fieldName)} note={`Used to lead to ${e.dungeonName}`}
+                value={notes.doors[e.dungeon] ?? ''} used={used.doors} onChange={v => put('doors', String(e.dungeon), v)}
+                choices={ENTRANCES.filter(d => d.act === e.act).map(d => ({ value: String(d.dungeon), label: cap(d.dungeonName.replace(/^the /, '')) }))} />
+            )}
+          </ByAct>
+        </Section>
+      )}
+
+      {quest && (
+        <Section title="Quest spots" hint="Every place that can hold a quest item in this seed.">
+          <ByAct rows={quest.spots}>
+            {l => {
+              const place = spotPlace(l);
+              const slot = config.namedMonsters && l.kind === 'boss' ? NAMED_MONSTER_SLOTS.find(s => s.superunique === l.superunique) : undefined;
+              const door = config.entrances ? doorTo(place) : undefined;
+              const label = slot ? nameOf(notes.monsters[slot.superunique] ?? '') ?? `Named monster in ${place}` : cap(l.name);
+              const note = [
+                slot ? (notes.monsters[slot.superunique] ? `In ${place}` : `${slot.name}'s old spot`) : !l.name.includes(place) && `In ${place}`,
+                door && `door in ${door.fieldName}`,
+              ].filter(Boolean).join(', ');
+              return (
+                <Row key={l.id} id={`spot-${l.id}`} label={label} note={note ? cap(note) : undefined} value={notes.spots[l.id] ?? ''}
+                  used={used.spots} onChange={v => put('spots', l.id, v)}
+                  choices={[
+                    { value: EMPTY, label: 'Nothing' },
+                    ...quest.needed.map(c => ({ value: c, label: ITEMS[c].name, group: 'Items you need' })),
+                    ...quest.others.map(c => ({ value: c, label: ITEMS[c].name, group: 'Other quest items' })),
+                  ]} />
+              );
+            }}
+          </ByAct>
+        </Section>
+      )}
+
+      {config.namedMonsters && (
+        <Section title="Named monsters" hint="Who you met in each place.">
+          <ByAct rows={NAMED_MONSTER_SLOTS}>
+            {s => (
+              <Row key={s.superunique} id={`monster-${idOf(s.superunique)}`} label={cap(s.place)} note={`${s.name}'s old spot`}
+                value={notes.monsters[s.superunique] ?? ''} used={used.monsters} onChange={v => put('monsters', s.superunique, v)}
+                choices={[...NAMED_MONSTER_SLOTS].sort((a, b) => a.name.localeCompare(b.name)).map(m => ({ value: m.superunique, label: m.name }))} />
+            )}
+          </ByAct>
+        </Section>
+      )}
+
+      <Section title="Notes">
+        <label htmlFor="tracker-notes" className="sr-only">Notes</label>
+        <textarea id="tracker-notes" rows={5} value={notes.text} onChange={e => save({ ...notes, text: e.target.value })}
+          placeholder="What Cain said, doors to come back to…" className={`${FIELD} w-full px-3 py-2`} />
+      </Section>
+    </div>
+  );
+}

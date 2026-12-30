@@ -5,7 +5,7 @@ import { applyOpenActsShuffle, hostModes, type OpenActsTables, type Table } from
 import { shuffleFromPlacement, shuffleOpenActs, type OpenActsShuffle } from './fill';
 import { applyDialogue, applyHints, dialogueStrings, hintStrings, neutralStrings, type QuestString } from './hints';
 import { openActsLabel, starterName, type OpenActsSettings } from './options';
-import { LOCATIONS } from './pool';
+import { LOCATIONS, type OpenActsOptions } from './pool';
 import { patchStarterSave, startSkillSlot } from './starter-save';
 import type { SaveItem } from './save-item';
 import { INSTALL_SCRIPT_NAME, starterInstallScript } from './install-script';
@@ -14,6 +14,14 @@ import { INSTALL_SCRIPT_NAME, starterInstallScript } from './install-script';
  * Generator glue for Open Acts (Node only). The route calls runOpenActsShuffle in the
  * table phase, then buildOpenActsFiles once the mod's skills and charstats are final.
  */
+
+/** The fill's options for these settings. */
+export function shuffleOptions(settings: OpenActsSettings, startWithCube: boolean): OpenActsOptions {
+  return {
+    startWithCube, bossLocations: settings.bosses, openActs: settings.acts,
+    ...(settings.pool && settings.pool > 1 ? { pool: settings.pool } : {}),
+  };
+}
 
 /**
  * Shuffle and write the result into the tables. Null when the shuffle is off. With a
@@ -25,10 +33,7 @@ export function runOpenActsShuffle(
   preset?: ReadonlyMap<string, string>,
 ): OpenActsShuffle | null {
   if (!settings.shuffle) return null;
-  const opts = {
-    startWithCube, bossLocations: settings.bosses, openActs: settings.acts,
-    ...(settings.pool && settings.pool > 1 ? { pool: settings.pool } : {}),
-  };
+  const opts = shuffleOptions(settings, startWithCube);
   const modes = hostModes(tables.objects);
   const shuffle = preset ? shuffleFromPlacement(preset, opts, modes) : shuffleOpenActs(seed, opts, modes);
   applyOpenActsShuffle(shuffle, tables);
@@ -50,6 +55,8 @@ export interface OpenActsFilesInput {
   bossNames?: ReadonlyMap<string, string>;
   /** Quest-log lines to change whatever else is on (entrance shuffle); the shuffle's hints win. */
   questLines?: Readonly<Record<string, string>>;
+  /** NPC lines to change last, whatever else is on (Cain's clues and the bounty list, clues.ts). */
+  dialogue?: Readonly<Record<string, string>>;
   /** Race Mode ships only this class's starter (CLASS_DEFS code), otherwise all eight. */
   raceClassCode: string | null;
   charstats: Table;
@@ -81,7 +88,7 @@ function fingerprint(seed: number, classIndex: number, item: number): number {
 export interface OpenActsFiles {
   /** quests.json with the hint (or neutral) lines; only with the shuffle or questLines. */
   questsJson?: string;
-  /** vo.json with the NPC subtitles that named vanilla spots rewritten; only with the shuffle. */
+  /** vo.json with the NPC subtitles that named vanilla spots rewritten; only with the shuffle or dialogue. */
   voJson?: string;
   /** quest-shuffle.json for the mod folder; only with the shuffle and spoiler on. */
   spoilerJson?: string;
@@ -111,14 +118,17 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
     files.questsJson = '﻿' + JSON.stringify(entries, null, 2).replace(/\n/g, '\r\n');
   }
 
-  if (shuffle) {
-    const pooled = new Set(shuffle.placements.values());
+  if (shuffle || Object.keys(input.dialogue ?? {}).length) {
     // NPC subtitles that named the vanilla spots (the voices stay vanilla).
     const voRaw = fs.readFileSync(path.join(input.dataDir, 'local', 'strings', 'vo.json'), 'utf-8');
     const vo = JSON.parse(voRaw.replace(/^﻿/, '')) as QuestString[];
-    applyDialogue(vo, dialogueStrings(settings.hints ? shuffle.manifest : null, pooled, settings.pool));
+    if (shuffle) {
+      const pooled = new Set(shuffle.placements.values());
+      applyDialogue(vo, dialogueStrings(settings.hints ? shuffle.manifest : null, pooled, settings.pool));
+    }
+    applyDialogue(vo, input.dialogue ?? {});
     files.voJson = '﻿' + JSON.stringify(vo, null, 2).replace(/\n/g, '\r\n');
-    if (settings.spoiler) {
+    if (shuffle && settings.spoiler) {
       files.spoilerJson = JSON.stringify({
         seed: input.seed,
         openActs: settings.acts,

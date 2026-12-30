@@ -6,6 +6,10 @@
  *   places across the acts (src/lib/randomizer/named-monsters.ts).
  * - entrances: dungeon doors lead to another dungeon of the same act
  *   (src/lib/randomizer/entrance-shuffle.ts).
+ * - clues: Deckard Cain also says which places matter, which to skip and where moved
+ *   doors lead (src/lib/randomizer/clues.ts). It adds to the quest-item hints.
+ * - goal: 'baal' as ever, or 'bounty' (kill any five of seven named monsters first;
+ *   src/lib/bounties.ts). On the honour system: the game can't check it.
  *
  * Each rolls its own RNG, so a seed keeps its trees, quest items and monsters whatever is
  * on. The defaults add nothing to any request, share link or cache key, so every existing
@@ -14,31 +18,51 @@
  *
  * Browser-safe: the forms and routes share these.
  */
+export type Goal = 'baal' | 'bounty';
+
 export interface ExplorationOptions {
   namedMonsters: boolean;
   entrances: boolean;
+  clues: boolean;
+  goal: Goal;
 }
 
-export const DEFAULT_EXPLORATION: ExplorationOptions = { namedMonsters: false, entrances: false };
+export const DEFAULT_EXPLORATION: ExplorationOptions = { namedMonsters: false, entrances: false, clues: false, goal: 'baal' };
+
+/** Only the exploration options out of a bigger options object. */
+export function pickExploration({ namedMonsters, entrances, clues, goal }: ExplorationOptions): ExplorationOptions {
+  return { namedMonsters, entrances, clues, goal };
+}
+
+export const explorationActive = (e: ExplorationOptions): boolean => explorationParams(e).length > 0;
 
 /** From an /api/randomize body: anything but an explicit true is off, and Race Mode turns all of it off. */
-export function normalizeExploration(body: { namedMonsters?: unknown; entrances?: unknown } | null | undefined, raceMode: boolean): ExplorationOptions {
-  return raceMode ? DEFAULT_EXPLORATION : { namedMonsters: body?.namedMonsters === true, entrances: body?.entrances === true };
+export function normalizeExploration(body: { [K in keyof ExplorationOptions]?: unknown } | null | undefined, raceMode: boolean): ExplorationOptions {
+  return raceMode ? DEFAULT_EXPLORATION : {
+    namedMonsters: body?.namedMonsters === true,
+    entrances: body?.entrances === true,
+    clues: body?.clues === true,
+    goal: body?.goal === 'bounty' ? 'bounty' : 'baal',
+  };
 }
 
 /** From a query string (/api/download, share links). */
 export function explorationFromParams(get: (name: string) => string | null, raceMode: boolean): ExplorationOptions {
-  return normalizeExploration({ namedMonsters: get('namedMonsters') === '1', entrances: get('entrances') === '1' }, raceMode);
+  return normalizeExploration({
+    namedMonsters: get('namedMonsters') === '1', entrances: get('entrances') === '1', clues: get('clues') === '1', goal: get('goal'),
+  }, raceMode);
 }
+
+const present = (parts: (string | false)[]) => parts.filter((p): p is string => !!p);
 
 /** Query params without leading '&', default values omitted. */
 export function explorationParams(e: ExplorationOptions): string[] {
-  return [e.namedMonsters && 'namedMonsters=1', e.entrances && 'entrances=1'].filter((p): p is string => !!p);
+  return present([e.namedMonsters && 'namedMonsters=1', e.entrances && 'entrances=1', e.clues && 'clues=1', e.goal === 'bounty' && 'goal=bounty']);
 }
 
 /** Cache-key segment: empty at the defaults so every existing key is unchanged. */
 export const explorationCacheSegment = (e: ExplorationOptions): string =>
-  `${e.namedMonsters ? ':named' : ''}${e.entrances ? ':doors' : ''}`;
+  present([e.namedMonsters && ':named', e.entrances && ':doors', e.clues && ':clues', e.goal === 'bounty' && ':bounty']).join('');
 
 export const explorationFeatureKeys = (e: ExplorationOptions): string[] =>
-  [e.namedMonsters && 'named-monsters', e.entrances && 'entrances'].filter((k): k is string => !!k);
+  present([e.namedMonsters && 'named-monsters', e.entrances && 'entrances', e.clues && 'clues', e.goal === 'bounty' && 'goal:bounty']);

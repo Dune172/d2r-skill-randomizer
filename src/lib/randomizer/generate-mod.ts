@@ -37,6 +37,8 @@ import { buildZip } from '@/lib/zip-builder';
 import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { ENTRANCE_QUEST_LINES, UNKNOWN_DUNGEON, shuffleEntrances } from '@/lib/randomizer/entrance-shuffle';
+import { cainClues } from '@/lib/randomizer/clues';
+import { BOUNTY_KILLS, bountyTargets } from '@/lib/bounties';
 import { shuffleNamedMonsters } from '@/lib/randomizer/named-monsters';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { addMonsterCopyPetRows, type MonsterCopy } from '@/lib/randomizer/monster-pets';
@@ -55,7 +57,7 @@ import { activeClassDefs } from '@/lib/randomizer/config';
 import { baseGameModName, baseGameSavepath, BASE_GAME_README } from '@/lib/base-game';
 import { applySkillPoints } from '@/lib/skill-points';
 import { DEFAULT_QOL, applyStatPoints, applyTownSkills, type QolOptions } from '@/lib/qol';
-import { DEFAULT_EXPLORATION, type ExplorationOptions } from '@/lib/exploration';
+import { DEFAULT_EXPLORATION, explorationActive, type ExplorationOptions } from '@/lib/exploration';
 import { shuffleShareOf } from '@/lib/shuffle-amount';
 import { DEFAULT_MOD_EXTRAS, openClassItems, type ModExtras } from '@/lib/mod-extras';
 import { scaleExperienceRows } from '@/lib/randomizer/experience-scaler';
@@ -74,7 +76,7 @@ import { buildGlobalSkillIcons } from '@/lib/sprites/global-skill-icons';
 import { buildForgottenArtsItemAssets } from '@/lib/sprites/forgotten-arts-items';
 import { seasonDateFor, seasonFilesForNow } from '@/lib/seasons/overlay';
 import { openActsSavepath, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
-import { buildOpenActsFiles, runOpenActsShuffle, type StarterItem } from '@/lib/randomizer/open-acts/generate';
+import { buildOpenActsFiles, runOpenActsShuffle, shuffleOptions, type StarterItem } from '@/lib/randomizer/open-acts/generate';
 import type { OpenActsShuffle } from '@/lib/randomizer/open-acts/fill';
 import { ApModeOptions, ApManifest, ApTables, applyApCharstats, applyApTables, buildApLayoutFiles, buildApManifest } from '@/lib/randomizer/ap-mode';
 
@@ -120,7 +122,7 @@ export interface GenerateModOptions {
   qol?: QolOptions;
   raceMode: boolean;
   enemyShuffle: boolean;
-  /** Named monster and entrance shuffles (src/lib/exploration.ts); absent is off. Challenges, Race Mode and AP never set it. */
+  /** Named monster and entrance shuffles, Cain's clues and the goal (src/lib/exploration.ts); absent is off. Challenges, Race Mode and AP never set it. */
   exploration?: ExplorationOptions;
   /**
    * A mod for players without Reign of the Warlock (src/lib/base-game.ts): built from the
@@ -232,7 +234,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     || openActs.acts.length || openActs.shuffle)) {
     throw new Error('A base-game mod cannot be combined with challenges, mutations, Open Acts or Archipelago');
   }
-  if ((exploration.namedMonsters || exploration.entrances) && (ap || weeklyEnabled || forgottenArts || raceMode)) {
+  if (explorationActive(exploration) && (ap || weeklyEnabled || forgottenArts || raceMode)) {
     throw new Error('The exploration options cannot be combined with challenges, Race Mode or Archipelago');
   }
   const gameData: GameData = baseGame ? 'base' : 'rotw';
@@ -1253,7 +1255,19 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   const namedSpots = namedMonsters?.moves.map(m => ({
     superunique: m.slot.superunique, monster: monsterNames?.get(m.nameKey) ?? m.monster, act: m.slot.act, place: m.slot.place,
   }));
+  // Bounty hunt: the names come from the seed alone, so the tracker page lists the same ones.
+  // Only a challenge can have Krampus, who takes some of their places.
+  if (exploration.goal === 'bounty' && hasMutation(mutationIds, 'krampus')) throw new Error('The bounty hunt cannot be combined with Krampus');
+  const bounty = exploration.goal === 'bounty' ? bountyTargets(seed).map(target => {
+    const move = namedMonsters?.moves.find(m => m.monster === target.superunique);
+    return { name: target.name, act: move?.slot.act ?? target.act, place: move?.slot.place ?? target.place, moved: !!move };
+  }) : [];
   const openActsFiles = buildOpenActsFiles({
+    dialogue: cainClues({
+      seed, clues: exploration.clues, bounty, doors: entranceLinks,
+      quest: openActsShuffle && openActs.hints
+        ? { placements: openActsShuffle.placements, opts: shuffleOptions(openActs, startingHoradricCube) } : null,
+    }),
     dataDir: DATA_DIR, seed, modName, savepath, settings: openActs, shuffle: openActsShuffle,
     questLines: entranceLinks ? ENTRANCE_QUEST_LINES : undefined,
     bossNames: namedSpots && new Map(namedSpots.map(s => [s.superunique, `${s.monster}, in ${s.place}`])),
@@ -1335,12 +1349,13 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     monsterStringsJson,
     mutationAssets,
     enemyManifestJson: enemies ? JSON.stringify(enemies.manifest, null, 2) : undefined,
-    explorationJson: (namedSpots || entranceLinks) && (!openActs.shuffle || openActs.spoiler) ? JSON.stringify({
+    explorationJson: (namedSpots || entranceLinks || bounty.length) && (!openActs.shuffle || openActs.spoiler) ? JSON.stringify({
       seed,
       namedMonsters: namedSpots?.map(({ monster, act, place }) => ({ monster, act, place })),
       // Two doors in one field are told apart by where they normally lead.
       entrances: entranceLinks?.map(({ entrance: e, leadsTo }) => (
         { act: e.act, field: e.fieldName, normally: e.dungeonName, leadsTo: leadsTo.dungeonName })),
+      bounty: bounty.length ? { kill: BOUNTY_KILLS, targets: bounty.map(({ name, act, place }) => ({ monster: name, act, place })) } : undefined,
     }, null, 2) : undefined,
     inventorySpellsJson,
     globalSkillIcons,

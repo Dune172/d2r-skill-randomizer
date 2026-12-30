@@ -59,7 +59,8 @@ Go/no-go for `src/lib/randomizer/named-monsters.ts` and `entrance-shuffle.ts`, o
 | N2 | Frigid Highlands | kill Fangskin, near the waypoint | |
 | N3 | Harrogath, then the Bloody Foothills | kill Ancient Kaa and a skeleton | |
 
-5. Save and exit, load Explorer in **Hell**, enter one door again and kill Pindleskin in the Cold Plains (E9, H1).
-6. Quit D2R. The grades print and are saved in `logs/`.
+5. Talk to **Cain** in the Rogue Encampment, choose Talk, then his gossip, a few times. The subtitles list seven bounties and say where doors lead (C1, by eye; the voice still speaks the old lines).
+6. Save and exit, load Explorer in **Hell**, enter one door again and kill Pindleskin in the Cold Plains (E9, H1).
+7. Quit D2R. The grades print and are saved in `logs/`.
 
-The shortest useful run is E2, N1, E4, E6 and N2.
+E1, E2, E8 and N1 passed on 2026-12-29. Still unplayed, and the shortest useful run now: E3, E4, E5, E6, E7, N2, N3, C1, then E9 and H1.

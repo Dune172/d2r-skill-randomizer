@@ -7,6 +7,7 @@ import PagePicker, { MiniLayout } from '@/components/builder/PagePicker';
 import SkillPalette from '@/components/builder/SkillPalette';
 import ClassTreeCard from '@/components/ClassTreeCard';
 import { InstallInstructions } from './InstallInstructions';
+import TrackerLink from './TrackerLink';
 import type { BuilderCatalog } from '@/lib/builder/catalog';
 import {
   type BuildIssue,
@@ -716,6 +717,8 @@ export default function BuilderApp({ catalog }: { catalog: BuilderCatalog }) {
               {copied ? 'Link copied!' : 'Copy share link'}
             </button>
           </div>
+
+          {isBuilt && built && <TrackerLink seed={built.seed} options={options} />}
 
           {isBuilt && built && (
             <div className="rounded-lg border border-[#3a1510] bg-[#0c0304] p-4">

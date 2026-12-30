@@ -1,0 +1,84 @@
+/**
+ * The tracker page's options (src/app/tracker). They travel after the # of /tracker, in the
+ * same words as a share link: the server never sees them, and the static page stays cached
+ * (a query string would miss Cloudflare's copy). A pasted share link reads the same way.
+ *
+ * The page never works out an answer. The only thing taken from the seed is the bounty list,
+ * which Cain tells every player.
+ */
+import { explorationFromParams, explorationParams, pickExploration, type ExplorationOptions } from './exploration';
+import { DEFAULT_OPEN_ACTS, launchedPool, openActsFromParams, openActsToParams, withLaunchedPool, type OpenActsSettings } from './randomizer/open-acts/options';
+import { POOL_VERSIONS, type OpenActsOptions } from './randomizer/open-acts/pool';
+import { seedFromString } from './randomizer/seed';
+
+export interface TrackerOptions extends ExplorationOptions {
+  openActs: OpenActsSettings;
+  /** The character starts with the Cube, so it isn't hidden. */
+  startWithCube: boolean;
+}
+
+export interface TrackerConfig extends TrackerOptions { seed: number }
+
+/** Whether these options hide anything worth tracking. */
+export const trackable = (o: TrackerOptions): boolean => o.openActs.shuffle || o.namedMonsters || o.entrances || o.goal === 'bounty';
+
+/** Only what the tracker needs, in share-link params: starter names and the rest stay out. */
+export function trackerParams(c: TrackerConfig): string {
+  const { shuffle, bosses, acts } = c.openActs;
+  // Which spots exist depends on when the mod was made (QUEST_SHUFFLE_LAUNCH), not on today.
+  const pool = shuffle ? `&pool=${c.openActs.pool ?? launchedPool()}` : '';
+  const extra = [...explorationParams(pickExploration(c)), c.startWithCube && 'cube=1'].filter(Boolean).map(p => `&${p}`).join('');
+  return `seed=${c.seed}&raceMode=0${extra}${openActsToParams({ ...DEFAULT_OPEN_ACTS, shuffle, bosses, acts })}${pool}`;
+}
+
+export const trackerHref = (c: TrackerConfig): string => `/tracker#${trackerParams(c)}`;
+
+/** Reads a tracker hash or a whole share link; null when it has no seed. */
+export function parseTracker(text: string): TrackerConfig | null {
+  const p = new URLSearchParams(text.trim().replace(/^[^?#]*[?#]/, ''));
+  const raw = p.get('seed')?.trim();
+  if (!raw) return null;
+  const get = (name: string) => p.get(name);
+  const raceMode = p.get('raceMode') !== '0';
+  const settings = p.get('baseGame') === '1' ? DEFAULT_OPEN_ACTS : withLaunchedPool(openActsFromParams(get, raceMode));
+  const pool = POOL_VERSIONS.find(v => String(v) === p.get('pool'));
+  const openActs = settings.shuffle && pool ? { ...settings, pool } : settings;
+  return {
+    seed: Number.isNaN(Number(raw)) ? seedFromString(raw) : Number(raw),
+    ...explorationFromParams(get, raceMode), openActs, startWithCube: p.get('cube') === '1',
+  };
+}
+
+export const questOptions = (c: TrackerConfig): OpenActsOptions => ({
+  startWithCube: c.startWithCube, bossLocations: c.openActs.bosses, openActs: c.openActs.acts, pool: c.openActs.pool ?? 1,
+});
+
+export interface TrackerNotes {
+  /** Quest spot id → item code, or EMPTY. */
+  spots: Record<string, string>;
+  /** Door (its vanilla dungeon's id) → dungeon id. */
+  doors: Record<string, string>;
+  /** Named monster spot → who is there (superuniques.txt key). */
+  monsters: Record<string, string>;
+  kills: string[];
+  /** Item codes in hand. */
+  have: string[];
+  text: string;
+}
+export const EMPTY = '-';
+export const NO_NOTES: TrackerNotes = { spots: {}, doors: {}, monsters: {}, kills: [], have: [], text: '' };
+
+export const notesKey = (c: TrackerConfig): string => `d2rr-tracker:${trackerParams(c)}`;
+
+/** Saved notes, or empty ones for anything missing or damaged. */
+export function readNotes(saved: string | null): TrackerNotes {
+  let raw: Partial<Record<keyof TrackerNotes, unknown>>;
+  try { raw = JSON.parse(saved ?? '{}') ?? {}; } catch { return NO_NOTES; }
+  const map = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string')) : {});
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  return {
+    spots: map(raw.spots), doors: map(raw.doors), monsters: map(raw.monsters), kills: list(raw.kills), have: list(raw.have),
+    text: typeof raw.text === 'string' ? raw.text : '',
+  };
+}

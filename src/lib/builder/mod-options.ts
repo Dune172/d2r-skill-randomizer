@@ -13,11 +13,11 @@ import { encodeMutationParam, normalizeMutationIds, parseMutationParam } from '@
 import { normalizeSkillPoints, parseSkillPoints, skillPointsParam } from '@/lib/skill-points';
 import { DEFAULT_MOD_EXTRAS, modExtrasFromParams, modExtrasParams } from '@/lib/mod-extras';
 import { DEFAULT_QOL, normalizeStatPoints, qolFromParams, qolParams } from '@/lib/qol';
-import { DEFAULT_EXPLORATION, explorationFromParams, explorationParams } from '@/lib/exploration';
+import { DEFAULT_EXPLORATION, explorationFromParams, explorationParams, pickExploration, type ExplorationOptions } from '@/lib/exploration';
 import { baseGameFromParams, baseGameParams } from '@/lib/base-game';
 import { itemRandoParam, normalizeItemRando, parseItemRando, type ItemRandoLevel } from '@/lib/item-rando';
 
-export interface ModOptions {
+export interface ModOptions extends ExplorationOptions {
   enablePrereqs: boolean;
   playersEnabled: boolean;
   playersCount: number;
@@ -51,10 +51,6 @@ export interface ModOptions {
   /** Unique, set and runeword properties: 0 vanilla, 1 partly, 2 fully random (src/lib/item-rando.ts). */
   itemRando: ItemRandoLevel;
   enemyShuffle: boolean;
-  /** Named monsters trade places (src/lib/exploration.ts). */
-  namedMonsters: boolean;
-  /** Dungeon doors lead elsewhere in their act (src/lib/exploration.ts). */
-  entrances: boolean;
   openActs: OpenActsSettings;
   /** Player-picked mutation ids (sorted). */
   mutations: number[];
@@ -197,8 +193,7 @@ export function buildRandomizeBody(code: string, opts: ModOptions): string {
     baseGame: opts.baseGame,
     itemRando: normalizeItemRando(opts.itemRando),
     enemyShuffle: opts.enemyShuffle,
-    namedMonsters: opts.namedMonsters,
-    entrances: opts.entrances,
+    ...pickExploration(opts),
     openActs: normalizeOpenActs(opts.openActs),
     mutations: normalizeMutationIds(opts.mutations),
   });
