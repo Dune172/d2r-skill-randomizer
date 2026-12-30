@@ -137,6 +137,29 @@ test('off: Leaf and Black grant the skills they name in vanilla', async () => {
   assert.equal(checked, 16);
 });
 
+test('off: every proc and charge keeps its vanilla skill, buffs included', async () => {
+  const was = source('skills.txt'), PROC = /^(charged|(hit|att|gethit|kill|death|levelup)-skill(-noc)?)$/;
+  const MECHANICS = ['srvdofunc', 'srvmissile', 'summon', 'passivestate', 'aurastate'];
+  const seen = new Set();
+  for (const [seed, options] of [[5, {}], [6, {}], [7, { raceMode: true }]]) {
+    const mod = await build(seed, options), skills = mod.table('skills.txt');
+    const nameOf = (t, param) => (/^[0-9]+$/.test(param) ? t.rows[Number(param)]?.[0] : param);
+    for (const name of ['uniqueitems.txt', 'setitems.txt', 'sets.txt', 'runes.txt']) {
+      const src = source(name), out = mod.table(name);
+      for (let i = 0; i < src.rows.length; i++) for (const [c, p] of lines(src, SLOTS[name])) {
+        if (!PROC.test(src.rows[i][c] ?? '')) continue;
+        const before = nameOf(was, src.rows[i][p]), after = nameOf(skills, out.rows[i][p]);
+        if (after === before) { seen.add(`${before}`); continue; }
+        // Only a skill whose row the seed replaced may make way for another.
+        const own = was.rows.find(r => r[0] === before), now = skills.rows.find(r => r[0] === before);
+        assert.ok(MECHANICS.some(m => own[was.headers.indexOf(m)] !== now[skills.headers.indexOf(m)]),
+          `seed ${seed} ${name} ${src.rows[i][0]}: ${before} became ${after}`);
+      }
+    }
+  }
+  for (const buff of ['Fade', 'Venom', 'Enchant', 'Chilling Armor', 'Cyclone Armor', 'Blaze']) assert.ok(seen.has(buff), `${buff} was never kept`);
+});
+
 test('fully random: lines change, skills.txt and trees do not, output is deterministic', async () => {
   for (const seed of [1, 42, 777, 2026]) {
     const off = await build(seed);
@@ -235,9 +258,11 @@ test('kept charges and procs follow their skill through the shuffle', async () =
           const after = skills.rows[Number(out.rows[i][p])];
           if (after[0] !== before[0]) {
             if (vanillaLines.has([code, after[0], src.rows[i][mi], src.rows[i][ma]].join('|'))) continue; // swapped
-            // Re-rolled only when the skill's row now holds an aura or passive (a substitute).
+            // Re-rolled only when the skill's row was replaced by an aura, passive or buff.
             const now = skills.rows.find(r => r[0] === before[0]);
-            assert.ok(now[passive] === '1' || now[skills.headers.indexOf('aurastate')],
+            const replaced = ['srvdofunc', 'srvmissile', 'summon', 'passivestate', 'aurastate']
+              .some(c => now[skills.headers.indexOf(c)] !== before[vanillaSkills.headers.indexOf(c)]);
+            assert.ok(replaced && (now[passive] === '1' || now[skills.headers.indexOf('aurastate')]),
               `seed ${seed} ${name} ${src.rows[i][0]}: ${code} ${before[0]} became ${after[0]}`);
           }
           checked++;

@@ -468,6 +468,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     skills: skillsTxt, placements, mechanicsOf, formula: formulaSubstitutions, displayPicks,
   };
   if (engineFixes) shareSubstituteSynergies(missileSynergies);
+  // Item procs of a skill that kept its own row are left alone (item-skills-writer.ts).
+  const procSubstitutes = engineFixes ? new Set(substitutes.map(s => s.droppedSkill.skill)) : undefined;
 
   // Assign prerequisites based on grid position (or empty map if disabled)
   const prereqAssignments = enablePrereqs
@@ -539,7 +541,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   /** cubemain.txt with its skill refs moved to this seed's rows (every copy that ships). */
   const loadCubemain = () => {
     const cubemain = txt('cubemain.txt');
-    if (engineFixes) remapCubeSkills(cubemain, placements, idMapping, createRNG(seed ^ 0x43554245)); // 'CUBE'
+    if (engineFixes) remapCubeSkills(cubemain, placements, idMapping, createRNG(seed ^ 0x43554245), procSubstitutes); // 'CUBE'
     return cubemain;
   };
 
@@ -555,8 +557,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // Separate stream for re-rolling vanilla procs whose row became an aura/passive,
   // so those re-rolls never shift the injected-proc picks above.
   const procRerollRng = createRNG(seed ^ 0x5245524f); // 'RERO'
-  magicPrefixTxt.rows = remapClassItemSkills(magicPrefixTxt.headers, magicPrefixTxt.rows, placements, idMapping, procRng, procRerollRng);
-  magicSuffixTxt.rows = remapClassItemSkills(magicSuffixTxt.headers, magicSuffixTxt.rows, placements, idMapping, procRng, procRerollRng);
+  magicPrefixTxt.rows = remapClassItemSkills(magicPrefixTxt.headers, magicPrefixTxt.rows, placements, idMapping, procRng, procRerollRng, procSubstitutes);
+  magicSuffixTxt.rows = remapClassItemSkills(magicSuffixTxt.headers, magicSuffixTxt.rows, placements, idMapping, procRng, procRerollRng, procSubstitutes);
   let magicPrefixContent = serializeTxtFile(magicPrefixTxt.headers, magicPrefixTxt.rows);
   let magicSuffixContent = serializeTxtFile(magicSuffixTxt.headers, magicSuffixTxt.rows);
 
@@ -745,7 +747,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
         }, itemRando, createRNG(seed ^ 0x4954454d), { vanilla: skills, placements }, // 'ITEM'
           matchesItemStrength(weekNumber, ap !== undefined));
       }
-      ui.rows = remapUniqueItemSkills(ui.headers, ui.rows, placements, idMapping, procRerollRng);
+      ui.rows = remapUniqueItemSkills(ui.headers, ui.rows, placements, idMapping, procRerollRng, procSubstitutes);
       if (startingTeleportStaff) {
         ui.rows = applyTeleportStaffUnique(ui.headers, ui.rows, teleportStaffLevel, idMapping, teleportStaffSpeed);
       }
@@ -758,7 +760,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
         setitems: pairs([...SETITEM_PROP_NAMES, ...SETITEM_APROP_NAMES]),
         sets: pairs([...SET_PARTIAL_NAMES, ...SET_FULL_NAMES]),
         runes: pairs(RUNEWORD_PROP_NAMES),
-      }, placements, idMapping, createRNG(seed ^ 0x53455452)); // 'SETR'
+      }, placements, idMapping, createRNG(seed ^ 0x53455452), procSubstitutes); // 'SETR'
     }
 
     // Class items' skills were picked from this seed's trees, so the remaps above must not

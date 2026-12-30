@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.379',
+    date: 'January 2027',
+    tagline: 'Treachery casts Fade again',
+    notes: [
+      'Items that cast a buff, or have charges of one, keep that buff. Treachery casts Venom and Fade again, Fortitude casts Chilling Armor, Grief casts Venom, and Demonlimb has its Enchant charges. Before, each seed swapped these for a random skill',
+      'This covers unique items, set items, runewords and magic items. Skill trees do not change',
+      'A mod you already downloaded keeps its old items. Challenge 18 and Archipelago rooms are unchanged',
+    ],
+  },
+  {
     version: 'v0.378',
     date: 'January 2027',
     tagline: 'The townspeople tell you where to go next',
