@@ -79,6 +79,9 @@ const freshTables = () => ({
         if (seed <= 3) {
           const t = freshTables();
           apply.applyOpenActsShuffle(r, t);
+          // The one repair since the freeze: an item in the tree is reachable (verify-inifuss-tree.mjs).
+          const { headers: th, rows: tr } = t.objects;
+          for (const row of tr) if (row[th.indexOf('Class')] === 'InifussTree') row[th.indexOf('InitFn')] = '9';
           hash.update(JSON.stringify(t));
         }
       }
@@ -169,7 +172,7 @@ for (const opts of actCombos) {
         if (cell(t, 'InitFn') !== (r.placements.has('tower-tome') ? '0' : '4')) fail(`seed ${seed}: Moldy Tome InitFn ${cell(t, 'InitFn')}`);
         const init = t.objects.headers.indexOf('InitFn'), op = t.objects.headers.indexOf('OperateFn'), cls = t.objects.headers.indexOf('Class');
         t.objects.rows.forEach((row, i) => row.forEach((v, c) => {
-          if (v !== was.objects.rows[i][c] && c !== op && !(c === init && row[cls] === 'TowerTome')) fail(`seed ${seed}: objects.txt ${row[cls]} column ${c} changed`);
+          if (v !== was.objects.rows[i][c] && c !== op && !(c === init && (row[cls] === 'TowerTome' || (rescued && row[cls] === 'InifussTree' && v === '0')))) fail(`seed ${seed}: objects.txt ${row[cls]} column ${c} changed`);
         }));
       }
     }

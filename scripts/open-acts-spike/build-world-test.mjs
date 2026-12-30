@@ -8,6 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 import { load, root } from '../lib/load-ts.mjs';
+import { readStats, withStats } from './save-stats.mjs';
 
 const [modsDir] = process.argv.slice(2);
 if (!modsDir || !fs.existsSync(modsDir)) throw new Error('usage: node build-world-test.mjs <modsDir>');
@@ -20,7 +21,7 @@ const { shuffleEntrances, UNKNOWN_DUNGEON } = load('src/lib/randomizer/entrance-
 const { cainClues } = load('src/lib/randomizer/clues.ts');
 const { applyDialogue } = load('src/lib/randomizer/open-acts/hints.ts');
 const { bountyTargets } = load('src/lib/bounties.ts');
-const { patchStarterSave, d2sChecksum } = load('src/lib/randomizer/open-acts/starter-save.ts');
+const { patchStarterSave, d2sChecksum, startSkillSlot } = load('src/lib/randomizer/open-acts/starter-save.ts');
 const json = p => JSON.parse(fs.readFileSync(path.join(root, 'data', p), 'utf8').replace(/^\uFEFF/, ''));
 const strings = json('local/strings/monsters.json');
 const nameOf = key => strings.find(e => e.Key === key)?.enUS ?? key;
@@ -93,10 +94,33 @@ saveFile[21] = 10; // Normal and Nightmare finished: Hell selectable
 for (let d = 0; d < 3; d++) for (let bit = 0; bit <= 38; bit++) saveFile[701 + 8 + d * 24 + 2 + (bit >> 3)] |= 1 << (bit & 7);
 saveFile.writeUInt32LE(d2sChecksum(saveFile), 12);
 
+// Hell needs more than a level 1 character with a starting axe: 1 HP becomes about 42 there.
+// The Hand Axe both characters start with hits for 250 or more (the field is one byte).
+const weapons = loadTxtFile('weapons.txt');
+const axe = weapons.rows.find(r => r[weapons.headers.indexOf('code')] === 'hax');
+for (const [c, v] of Object.entries({ mindam: 250, maxdam: 255, speed: -40, rangeadder: 4 })) set(weapons, axe, c, String(v));
+const veteran = Buffer.from(saveFile);
+veteran.fill(0, 299, 315); veteran.write('Veteran', 299, 'latin1');
+const tough = withStats(veteran, {
+  level: 80, experience: Number(loadTxtFile('experience.txt').rows.find(r => r[0] === '80')[1]),
+  mana: 2000 * 256, maxmana: 2000 * 256,
+  strength: 200, dexterity: 200, vitality: 200, hitpoints: 5000 * 256, maxhp: 5000 * 256, stamina: 1000 * 256, maxstamina: 1000 * 256,
+});
+
+// Skill points, by row order within the class. Berserk's magic damage is for physical immunes.
+const VETERAN_SKILLS = {
+  Bash: 1, 'Double Swing': 1, Stun: 1, Concentrate: 1, Howl: 1, Taunt: 1, Shout: 1, Leap: 10, 'Leap Attack': 5, 'Battle Orders': 5,
+  'Axe Mastery': 10, 'Increased Stamina': 1, 'Increased Speed': 10, 'Iron Skin': 1, 'Natural Resistance': 3, Whirlwind: 20, Berserk: 20,
+};
+const skillsTxt = loadTxtFile('skills.txt');
+const slots = tough.indexOf('if', readStats(tough).end, 'latin1') + 2;
+for (const [skill, points] of Object.entries(VETERAN_SKILLS)) tough[slots + startSkillSlot(skillsTxt.headers, skillsTxt.rows, 'bar', skill)] = points;
+tough.writeUInt32LE(d2sChecksum(tough), 12);
+
 // ── write ──────────────────────────────────────────────────────────────────
 const modDir = path.join(modsDir, MOD), mpq = path.join(modDir, `${MOD}.mpq`);
 const put = (rel, body) => { const f = path.join(mpq, 'data', rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); };
-for (const [name, t] of Object.entries({ monstats, superuniques, levels, charstats })) put(`global/excel/${name}.txt`, serializeTxtFile(t.headers, t.rows));
+for (const [name, t] of Object.entries({ monstats, superuniques, levels, charstats, weapons })) put(`global/excel/${name}.txt`, serializeTxtFile(t.headers, t.rows));
 put('hd/character/monsters.json', JSON.stringify(world.graphics, null, 2));
 put('local/lng/strings/monsters.json', '\uFEFF' + JSON.stringify(strings, null, 2).replace(/\n/g, '\r\n'));
 put('local/lng/strings/vo.json', '\uFEFF' + JSON.stringify(vo, null, 2).replace(/\n/g, '\r\n'));
@@ -104,6 +128,7 @@ put('global/DataVersionBuild.txt', fs.readFileSync(path.join(root, 'data', 'data
 fs.writeFileSync(path.join(mpq, 'modinfo.json'), JSON.stringify({ name: MOD, savepath: MOD }));
 fs.mkdirSync(path.join(modDir, 'starter-saves'), { recursive: true });
 fs.writeFileSync(path.join(modDir, 'starter-saves', `${NAME}.d2s`), saveFile);
+fs.writeFileSync(path.join(modDir, 'starter-saves', 'Veteran.d2s'), tough);
 
 const ids = new Map(monstats.rows.filter(r => r[0] !== 'Expansion').map((r, i) => [r[0], i]));
 const answers = {

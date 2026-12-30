@@ -48,7 +48,7 @@ export function applyOpenActsShuffle(shuffle: OpenActsShuffle, t: OpenActsTables
     for (const row of rows) row[operateFn] = String(handler);
   }
   for (const loc of LOCATIONS) {
-    if (loc.kind !== 'object' || !loc.clearInit || !shuffle.placements.has(loc.id)) continue;
+    if (loc.kind !== 'object' || !shuffle.clearedInits.has(loc.objectClass)) continue;
     const initFn = col(t.objects, 'InitFn');
     for (const row of t.objects.rows) if (row[cls] === loc.objectClass) row[initFn] = '0';
   }

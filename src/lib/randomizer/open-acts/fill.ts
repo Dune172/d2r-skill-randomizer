@@ -27,6 +27,8 @@ export interface OpenActsShuffle {
   placements: Map<LocationId, ItemCode>;
   /** OperateFn for every object host in the pool, including vacant ones. */
   objectHandlers: Map<string, number>;
+  /** Object hosts whose InitFn would leave them unclickable, so it is cleared. */
+  clearedInits: Set<string>;
   /** Boss rows that get a guaranteed drop. */
   bossDrops: { location: PoolLocation; item: ItemCode }[];
   manifest: ManifestEntry[];
@@ -273,16 +275,31 @@ function vacantHandler(loc: ObjectLocation, opts: OpenActsOptions, modes: HostMo
   return filler.handler;
 }
 
+/**
+ * Whether the spot's InitFn has to go. The Moldy Tome's locks it once it holds an item. The
+ * Tree of Inifuss's (9) shows a used tree in every game of a character whose Cain is rescued,
+ * which is every starter, and a used tree can't be clicked (found in play 2026-12-30). From
+ * pool 3 on the empty tree is freed too, or being clickable would give the item away.
+ */
+function clearsInit(loc: ObjectLocation, holds: boolean, opts: OpenActsOptions): boolean {
+  if (loc.vanilla === 'bks') return cainRescued(opts) && (holds || (opts.pool ?? 1) >= 3);
+  return !!loc.clearInit && holds;
+}
+
 /** The handlers, boss drops and playthrough of a finished placement. */
 export function buildShuffle(
   placed: Map<LocationId, ItemCode>, opts: OpenActsOptions, modes: HostModes, tries: number,
 ): OpenActsShuffle {
   const locs = activeLocations(opts);
   const objectHandlers = new Map<string, number>();
+  const clearedInits = new Set<string>();
   const bossDrops: OpenActsShuffle['bossDrops'] = [];
   for (const loc of locs) {
     const item = placed.get(loc.id);
-    if (loc.kind === 'object') objectHandlers.set(loc.objectClass, item ? ITEMS[item].handler! : vacantHandler(loc, opts, modes));
+    if (loc.kind === 'object') {
+      objectHandlers.set(loc.objectClass, item ? ITEMS[item].handler! : vacantHandler(loc, opts, modes));
+      if (clearsInit(loc, !!item, opts)) clearedInits.add(loc.objectClass);
+    }
     else if (item) bossDrops.push({ location: loc, item });
   }
 
@@ -300,7 +317,7 @@ export function buildShuffle(
       };
     })
     .sort((a, b) => a.sphere - b.sphere || Number(b.key) - Number(a.key) || a.act - b.act);
-  return { placements: placed, objectHandlers, bossDrops, manifest, tries };
+  return { placements: placed, objectHandlers, clearedInits, bossDrops, manifest, tries };
 }
 
 /** Build a placement chosen elsewhere (Archipelago); throws when it is not valid. */

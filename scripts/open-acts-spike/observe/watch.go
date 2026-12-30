@@ -15,6 +15,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// meetRange is about half a screen, in tiles: close enough to have seen the monster.
+const meetRange = 20
+
 // watch polls the game and appends one JSON line per event, so a short play session
 // can be graded afterwards by check-arena.mjs. Events:
 //
@@ -22,9 +25,11 @@ import (
 //	area     player changed area
 //	monlevel highest monster level seen in a new area (tells Normal from Nightmare)
 //	open     an object left its idle mode (chest opened, corpse searched, tree used)
-//	kill     a monster entered its death/dead mode
+//	meet     first monster of a class within a screen of the player, per area
+//	kill     a monster entered its death/dead mode (su: the super-unique flag is set)
 //	drop     a new item on the ground, credited to the nearest open/kill in the last 4 s
 //	pickup   an item joined the inventory, belt, cube, stash or equipment
+//	carry    an item already carried when the game was joined
 //	gone     a carried item disappeared (handed to an NPC, consumed, dropped)
 //	quest    a quest's state list changed
 //	wptab    the waypoint menu's visible tab changed
@@ -39,7 +44,9 @@ func watch(gr *memory.GameReader, path string) int {
 	defer f.Close()
 	emit := func(ev string, fields map[string]any) {
 		fields["ev"] = ev
-		fields["t"] = time.Now().Format("15:04:05.000")
+		now := time.Now()
+		fields["t"] = now.Format("15:04:05.000")
+		fields["ms"] = now.UnixMilli()
 		b, _ := json.Marshal(fields)
 		f.Write(append(b, '\n'))
 		fmt.Println(string(b))
@@ -55,6 +62,7 @@ func watch(gr *memory.GameReader, path string) int {
 		area       = -1
 		objModes   = map[int]mode.ObjectMode{}
 		dead       = map[int]bool{}
+		met        = map[string]bool{}
 		ground     = map[int]bool{}
 		carried    = map[int]string{}
 		quests     = map[int]string{}
@@ -88,7 +96,7 @@ func watch(gr *memory.GameReader, path string) int {
 				emit("left", map[string]any{})
 				inGame, area, firstTick = false, -1, true
 				objModes, dead, ground, carried, quests = map[int]mode.ObjectMode{}, map[int]bool{}, map[int]bool{}, map[int]string{}, map[int]string{}
-				levelAreas = map[int]bool{}
+				levelAreas, met = map[int]bool{}, map[string]bool{}
 			}
 			if !processAlive(gr) {
 				emit("exit", map[string]any{})
@@ -139,10 +147,17 @@ func watch(gr *memory.GameReader, path string) int {
 		}
 		for _, m := range d.Monsters {
 			id := int(m.UnitID)
+			su := m.Type == data.MonsterTypeSuperUnique
+			p := d.PlayerUnit.Position
+			key := fmt.Sprint(area, m.Name, su)
+			if !met[key] && math.Hypot(float64(m.Position.X-p.X), float64(m.Position.Y-p.Y)) <= meetRange {
+				met[key] = true
+				emit("meet", map[string]any{"monster": int(m.Name), "su": su, "areaId": area})
+			}
 			if (m.Mode == mode.NpcDeath || m.Mode == mode.NpcDead) && !dead[id] {
 				dead[id] = true
 				if !firstTick {
-					emit("kill", map[string]any{"monster": int(m.Name), "level": m.Stats[stat.Level], "x": m.Position.X, "y": m.Position.Y, "areaId": area})
+					emit("kill", map[string]any{"monster": int(m.Name), "level": m.Stats[stat.Level], "x": m.Position.X, "y": m.Position.Y, "areaId": area, "su": su})
 					recent = append(recent, source{"kill", fmt.Sprintf("mon%d", int(m.Name)), m.Position.X, m.Position.Y, now})
 				}
 			}
@@ -174,8 +189,12 @@ func watch(gr *memory.GameReader, path string) int {
 				continue
 			}
 			nowCarried[id] = itemName(it.ID, it.Name)
-			if _, had := carried[id]; !had && !firstTick {
-				emit("pickup", map[string]any{"item": itemName(it.ID, it.Name), "classId": it.ID, "where": string(it.Location.LocationType)})
+			if _, had := carried[id]; !had {
+				ev := "pickup"
+				if firstTick {
+					ev = "carry"
+				}
+				emit(ev, map[string]any{"item": itemName(it.ID, it.Name), "classId": it.ID, "where": string(it.Location.LocationType)})
 			}
 		}
 		for id, name := range carried {

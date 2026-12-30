@@ -550,7 +550,7 @@ async function verifyCase(c) {
         const got = handlerOf(loc.objectClass);
         check(failures, got.length > 0 && got.every(h => h === String(POOL.ITEMS[code].handler)),
           `${spot} (${loc.objectClass}) runs handler ${got.join('/')}, expected ${POOL.ITEMS[code].handler} for ${code}`);
-        if (loc.clearInit) {
+        if (loc.clearInit || (spot === 'inifuss-tree' && code !== 'bks')) {
           const init = objects.rows.filter(r => r[col(objects.headers, 'Class')] === loc.objectClass).map(r => r[col(objects.headers, 'InitFn')]);
           check(failures, init.every(v => v === '0'), `${spot} (${loc.objectClass}) holds ${code} but keeps InitFn ${init.join('/')}`);
         }

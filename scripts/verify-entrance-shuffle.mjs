@@ -4,7 +4,7 @@ import test from 'node:test';
 import { load } from './lib/load-ts.mjs';
 
 const { loadTxtFile } = load('src/lib/data-loader.ts');
-const { ENTRANCES, ACT1_LEVEL_RISE, shuffleEntrances } = load('src/lib/randomizer/entrance-shuffle.ts');
+const { ENTRANCES, PASSAGE, PASSAGE_EXIT, dungeonFloors, shuffleEntrances } = load('src/lib/randomizer/entrance-shuffle.ts');
 const { LOCATIONS } = load('src/lib/randomizer/open-acts/pool.ts');
 const SEEDS = 2000;
 const base = loadTxtFile('levels.txt');
@@ -13,8 +13,10 @@ const c = name => base.headers.indexOf(name);
 const S = [0, 1, 2, 3, 4, 5, 6, 7];
 const get = (t, id, name) => t.rows.find(r => Number(r[c('Id')]) === id)[c(name)];
 const links = (t, id) => S.filter(i => Number(get(t, id, `Vis${i}`)) > 0 && Number(get(t, id, `Warp${i}`)) >= 0).map(i => Number(get(t, id, `Vis${i}`)));
-const level = id => Number(get(base, id, 'MonLvlEx')) || Number(get(base, id, 'MonLvl'));
 const real = base.rows.map(r => Number(r[c('Id')])).filter(id => id > 0 && id <= 132);
+
+/** Fields with a walking route from the Rogue Encampment that skips the passage. */
+const BEFORE = new Set([2, 3, 4, 17]);
 
 /** Every level reachable through doors from a set of starts. */
 function reach(t, starts) {
@@ -29,8 +31,8 @@ test('the entrance list matches the game data', () => {
     assert.equal(Number(get(base, e.field, 'Act')), e.act - 1);
     assert.equal(Number(get(base, e.dungeon, 'Act')), e.act - 1);
   }
-  // Tristram stays open: its road runs through the Stony Field, which has no door here.
-  assert.ok(!ENTRANCES.some(e => [4, 38].includes(e.field) || [4, 38].includes(e.dungeon)));
+  // Tristram stays open: its portal is an object in the Stony Field, not a door.
+  assert.ok(!ENTRANCES.some(e => e.field === 38 || e.dungeon === 38));
 });
 
 test(`doors and way back over ${SEEDS} seeds`, () => {
@@ -44,7 +46,6 @@ test(`doors and way back over ${SEEDS} seeds`, () => {
     assert.equal(new Set(result.map(l => l.leadsTo.dungeon)).size, ENTRANCES.length, 'every dungeon used once');
     result.forEach((l, i) => {
       assert.equal(l.entrance.act, l.leadsTo.act);
-      if (l.entrance.act === 1) assert.ok(level(l.leadsTo.dungeon) <= level(l.entrance.dungeon) + ACT1_LEVEL_RISE);
       assert.ok(links(t, l.entrance.field).includes(l.leadsTo.dungeon));
       // Both exits of a temple go back to the same, right field.
       const up = links(t, l.leadsTo.dungeon).filter(id => fields.includes(id));
@@ -58,6 +59,12 @@ test(`doors and way back over ${SEEDS} seeds`, () => {
     }
     for (const e of ENTRANCES) assert.ok(links(t, e.dungeon).includes(result.find(l => l.leadsTo === e).entrance.field));
     assert.deepEqual(new Set(reach(t, fields)), vanillaReach);
+    // From the Rogue Encampment you can always walk to the Dark Wood and beyond, without
+    // needing the far end of the passage to get to its near end.
+    const near = result.find(l => l.leadsTo.dungeon === PASSAGE).entrance.field;
+    assert.ok(BEFORE.has(near), `the passage is in level ${near} on seed ${seed}`);
+    assert.ok(links(t, PASSAGE).includes(PASSAGE_EXIT) && links(t, PASSAGE_EXIT).includes(PASSAGE));
+    for (const e of ENTRANCES) assert.deepEqual(dungeonFloors(e, t), dungeonFloors(e, base));
     // Only Vis cells change, and never whether a slot is in use.
     t.rows.forEach((r, y) => r.forEach((v, x) => {
       if (v === base.rows[y][x]) return;
@@ -65,7 +72,8 @@ test(`doors and way back over ${SEEDS} seeds`, () => {
       assert.ok(Number(v) > 0 && Number(base.rows[y][x]) > 0);
     }));
   }
-  const possible = i => ENTRANCES.filter(e => e.act === ENTRANCES[i].act && (e.act !== 1 || level(e.dungeon) <= level(ENTRANCES[i].dungeon) + ACT1_LEVEL_RISE)).length;
+  const possible = i => ENTRANCES.filter(e => e.act === ENTRANCES[i].act
+    && (e.dungeon !== PASSAGE || BEFORE.has(ENTRANCES[i].field))).length;
   seen.forEach((s, i) => assert.equal(s.size, possible(i), `${ENTRANCES[i].dungeonName}'s door reaches every dungeon allowed`));
   console.log(`  dungeons left behind their own field: ${(100 * stayed / SEEDS / ENTRANCES.length).toFixed(1)}%`);
   console.log(`  Blood Moor: ${[...seen[0]].map(d => ENTRANCES.find(e => e.dungeon === d).dungeonName).join(', ')}`);

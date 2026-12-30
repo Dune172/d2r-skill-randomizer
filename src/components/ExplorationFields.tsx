@@ -33,7 +33,7 @@ export default function ExplorationFields({
         checked={value.entrances}
         onChange={v => onChange({ ...value, entrances: v })}
         label="Shuffle dungeon entrances"
-        tooltip="Experimental. The cave in the Blood Moor could lead to the Mausoleum. 25 side dungeons in Acts I, II, III and V trade doors within their act, and going back out returns you to the door you came in by. A moved dungeon's door only says “To an unknown dungeon”. In Act I a door never leads to a much harder dungeon. Main routes and Tristram stay as they are."
+        tooltip="Experimental. The cave in the Blood Moor could lead to the Mausoleum. 25 side dungeons in Acts I, II, III and V and the Underground Passage trade doors within their act, and going back out returns you to the door you came in by. Enemies match the level of the door. A moved dungeon's door only says “To an unknown dungeon”. You can always walk to the Dark Wood, and Tristram and the other main routes stay as they are."
       />
       <fieldset disabled={!hasClues} className={hasClues ? undefined : 'opacity-40 pointer-events-none'}>
         <Checkbox

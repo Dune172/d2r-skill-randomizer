@@ -10,6 +10,7 @@ import AdmZip from 'adm-zip';
 import { load, root } from './lib/load-ts.mjs';
 
 process.chdir(root); // the data loader reads data/ from the working directory
+const { loadTxtFile } = load('src/lib/data-loader.ts');
 const ex = load('src/lib/exploration.ts');
 const modOptions = load('src/lib/builder/mod-options.ts');
 const { generateMod } = load('src/lib/randomizer/generate-mod.ts');
@@ -158,6 +159,28 @@ function checkDoors(mod) {
   return levels;
 }
 
+/** Every level copy in a finished mod has a model and is the same monster as the one it stands in for. */
+function checkCopies(plain, on) {
+  // A mod without any option that edits levels.txt doesn't ship one: the game's own applies.
+  const { headers, rows } = loadTxtFile('levels.txt');
+  const vanilla = new Map(rows.map(r => [r[0], Object.fromEntries(headers.map((h, i) => [h, r[i] ?? '']))]));
+  const ships = [...plain.files.keys()].some(k => k.endsWith('/excel/levels.txt'));
+  const [l0, l1, m0, m1] = [ships ? plain.table('levels.txt') : vanilla, on.table('levels.txt'), plain.table('monstats.txt'), on.table('monstats.txt')];
+  const models = JSON.parse([...on.files].find(([k]) => k.endsWith('/hd/character/monsters.json'))[1].toString('utf8'));
+  let copies = 0;
+  for (const [name, row] of l0) for (const [h, was] of Object.entries(row)) {
+    const now = l1.get(name)[h];
+    if (!/^u?mon\d+$/.test(h) || now === was) continue;
+    copies++;
+    const [a, b] = [m0.get(was), m1.get(now)];
+    assert.ok(a && b && models[now], `${now} for ${was}`);
+    for (const c of ['BaseId', 'NameStr', 'MonStatsEx', 'AI', 'TreasureClass', 'Skill1', 'A1MinD', 'minHP']) assert.equal(b[c], a[c], `${now} ${c}`);
+    assert.notEqual(b.Level, a.Level);
+  }
+  assert.ok(copies > 20, `${copies} copies`);
+  for (const [id, row] of m0) if (!id.startsWith('d2rr_') && id !== 'maggotqueen1') assert.deepEqual(m1.get(id), row, id);
+}
+
 /** Quest-log lines that still pair a shuffled dungeon with the field its door used to be in. */
 const staleLines = mod => {
   const bare = s => s.replace(/^the /, '');
@@ -165,10 +188,12 @@ const staleLines = mod => {
     .map(s => `${s.Key}: ${s.enUS}`);
 };
 
-test('entrances change only doors, door text and the quest lines about them', async () => {
+test('entrances change only doors, their enemies\' levels, door text and the quest lines about them', async () => {
   const plain = await build(4242), on = await build(4242, { exploration: DOORS });
-  assert.deepEqual(changed(plain, on), ['exploration.json', 'levels.txt', 'monsters.json', 'quests.json']);
+  const allowed = ['exploration.json', 'levels.txt', 'monpet.txt', 'monprop.txt', 'monstats.txt', 'monsters.json', 'quests.json', 'superuniques.txt'];
+  assert.deepEqual(changed(plain, on).filter(f => !allowed.includes(f)), []);
   checkDoors(on);
+  checkCopies(plain, on);
   assert.equal(on.json('exploration.json').namedMonsters, undefined);
   assert.deepEqual(staleLines(on), []);
   const text = new Map(on.text('quests.json').map(s => [s.Key, s.enUS]));
@@ -183,9 +208,10 @@ test('entrances compose with the monster shuffle, quest hunt, mutations and base
     await build(7, { baseGame: true, exploration: DOORS }),
   ];
   for (const m of [both, noHints, krampus, base]) { checkDoors(m); assert.deepEqual(staleLines(m), []); }
-  // Which monsters live in a dungeon is untouched: only links and door text differ.
+  // The same monsters live in a dungeon, at another level (verify-dungeon-levels.mjs has the numbers).
+  checkCopies(plain, both);
   const [a, b] = [plain.table('levels.txt'), both.table('levels.txt')];
-  for (const [name, row] of a) for (const [h, v] of Object.entries(row)) if (b.get(name)[h] !== v) assert.match(h, /^(Vis\d|LevelWarp)$/);
+  for (const [name, row] of a) for (const [h, v] of Object.entries(row)) if (b.get(name)[h] !== v) assert.match(h, /^(Vis\d|LevelWarp|MonLvl(Ex)?(\([NH]\))?|u?mon\d+)$/);
   // Same quest items in the same places, and the hunt's own hints win.
   const spots = m => m.json('quest-shuffle.json').playthrough.map(p => p.item ?? p.items);
   assert.deepEqual(spots(both), spots(plain));

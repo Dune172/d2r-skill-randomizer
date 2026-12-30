@@ -26,6 +26,8 @@
     "test:exploration": "node --test scripts/verify-exploration.mjs",
     "test:clues": "node --test scripts/verify-clues.mjs",
     "test:entrances": "node --test scripts/verify-entrance-shuffle.mjs",
+    "test:dungeonlevels": "node --test scripts/verify-dungeon-levels.mjs",
+    "test:tree": "node --test scripts/verify-inifuss-tree.mjs",
     "start": "VIPS_CONCURRENCY=2 UV_THREADPOOL_SIZE=4 next start"
   },
   "dependencies": {

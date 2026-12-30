@@ -157,4 +157,9 @@
 // the icon copies under global/ui/spells/, which the game never read, are gone (16 MB).
 // v90: Race Mode mods no longer ship enemy-shuffle.json, which listed where the shuffled
 // monsters went. No game file changes, and every other mod is unchanged.
-export const PIPELINE_VERSION = 90;
+// v91: Open Acts seeds that hide a quest item in the Tree of Inifuss clear its InitFn. The
+// starters have Cain rescued, and the game then shows the tree used up and unclickable, so
+// the item was out of reach. Challenge 18's tree is empty and unchanged. With shuffled
+// entrances, enemies take the level of their dungeon's new door and the Underground Passage
+// moves too, which re-rolls the doors.
+export const PIPELINE_VERSION = 91;

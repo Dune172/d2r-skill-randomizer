@@ -131,6 +131,7 @@ export interface ObjectLocation extends LocationBase {
   /**
    * The host's InitFn is cleared while it holds an item. The Moldy Tome's puts it in a mode
    * no handler accepts once the Forgotten Tower quest is done, which would strand the item.
+   * The Tree of Inifuss has its own rule: fill.ts clearsInit.
    */
   clearInit?: boolean;
 }

@@ -63,4 +63,18 @@ Go/no-go for `src/lib/randomizer/named-monsters.ts` and `entrance-shuffle.ts`, o
 6. Save and exit, load Explorer in **Hell**, enter one door again and kill Pindleskin in the Cold Plains (E9, H1).
 7. Quit D2R. The grades print and are saved in `logs/`.
 
-E1, E2, E8 and N1 passed on 2026-12-29. Still unplayed, and the shortest useful run now: E3, E4, E5, E6, E7, N2, N3, C1, then E9 and H1.
+Passed on 2026-12-29: E1, E2, E8, N1. Passed on 2026-12-30: E4, E6 (one exit), E8, N2, C1, and E9 (the Blood Moor cave led to the Mausoleum in Normal and, a day later, in Hell). Passed later that day in Hell: E3, H1, N1 and both Burial Grounds doors. Still unplayed: E5, E7 and N3 (Ancient Kaa is in the long middle stretch of the Bloody Foothills, away from both ends). Play those in one Hell game with **Veteran** (`starter-saves/Veteran.d2s`: level 80, 5,000 life, Whirlwind, Berserk and a very strong Hand Axe, made by `save-stats.mjs`); a level 2 Explorer dies fast in Hell.
+
+The same watcher feeds the tracker page while you play: `node scripts/tracker-link.mjs [mod] [--site]`, then open the
+tracker with `&live=1` at the end of its address. Checked by `scripts/verify-tracker-link.mjs`.
+
+## Dungeons in another act: tried, does not work
+Tested on 2026-12-30 in its own mod (seed 228): a dungeon moved to another act by giving all its floors that act in levels.txt `Act`, plus a free `OffsetX`/`OffsetY` on that act's map, with `Vis` linked both ways.
+
+- Try 1, dungeons placed below every vanilla level: crash on clicking the Cold Plains cave (Halls of the Dead behind it).
+- Try 2, dungeons placed inside the vanilla map: the same crash, with the same call stack.
+- Try 3, same mod, but Lut Gholein and Kurast visited first in the same game: the player got into Halls of the Dead level 1, the Act II tomb's map and HD files loaded, and 0.75 s later D2R crashed in another place.
+
+The dumps are in `%LOCALAPPDATA%\Temp\BlizzardError`. Tries 1 and 2: `Unrecoverable internal error` at D2R.exe+0x37AB79 (build 95032), with a position inside the moved dungeon that is right for each try's offset, so where it stands on the map is not the cause. Try 3: a read of address 0 at D2R.exe+0x2F5748. Two separate faults, then, the first one gone once the dungeon's own act had been visited. What either function was doing is not known.
+
+Not tried: leaving every level in its act and giving it another dungeon's look instead (`LevelType`, `Pal`, `Warp`, monsters, and its row in lvlmaze.txt). D2R's own Act V levels 133-137 use tile sets of other acts. Quest chests and fixed named monsters would stay behind.

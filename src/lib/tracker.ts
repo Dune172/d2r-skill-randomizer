@@ -63,9 +63,11 @@ export interface TrackerNotes {
   /** Item codes in hand. */
   have: string[];
   text: string;
+  /** Time of the last game event filled in (game link only), so each is filled in once. */
+  linked: number;
 }
 export const EMPTY = '-';
-export const NO_NOTES: TrackerNotes = { spots: {}, doors: {}, monsters: {}, kills: [], have: [], text: '' };
+export const NO_NOTES: TrackerNotes = { spots: {}, doors: {}, monsters: {}, kills: [], have: [], text: '', linked: 0 };
 
 export const notesKey = (c: TrackerConfig): string => `d2rr-tracker:${trackerParams(c)}`;
 
@@ -79,5 +81,35 @@ export function readNotes(saved: string | null): TrackerNotes {
   return {
     spots: map(raw.spots), doors: map(raw.doors), monsters: map(raw.monsters), kills: list(raw.kills), have: list(raw.have),
     text: typeof raw.text === 'string' ? raw.text : '',
+    linked: typeof raw.linked === 'number' ? raw.linked : 0,
   };
+}
+
+/**
+ * The game link: scripts/tracker-link.mjs, running on the player's own PC, passes on what
+ * just happened in the game. Only with live=1 after the #, and never part of the notes key.
+ */
+export const LINK_URL = 'http://127.0.0.1:3211/';
+export const wantsLink = (hash: string): boolean => new URLSearchParams(hash.replace(/^#/, '')).get('live') === '1';
+
+export interface GameFact { at: number; kind: 'door' | 'spot' | 'monster' | 'kill' | 'have'; key: string; value: string }
+export interface LinkState { seed: number | null; playing: boolean; facts: GameFact[] }
+
+/** Fills in what is new since last time. The player's later corrections stay as they made them. */
+export function applyFacts(notes: TrackerNotes, facts: readonly GameFact[]): TrackerNotes {
+  const fresh = facts.filter(f => f.at > notes.linked);
+  if (!fresh.length) return notes;
+  const next: TrackerNotes = {
+    ...notes, spots: { ...notes.spots }, doors: { ...notes.doors }, monsters: { ...notes.monsters },
+    kills: [...notes.kills], have: [...notes.have], linked: Math.max(...fresh.map(f => f.at)),
+  };
+  const add = (list: string[], key: string) => { if (!list.includes(key)) list.push(key); };
+  for (const { kind, key, value } of fresh) {
+    if (kind === 'door') next.doors[key] = value;
+    else if (kind === 'monster') next.monsters[key] = value;
+    // A chest gives nothing while you hold its item, so nothing never replaces an item.
+    else if (kind === 'spot') next.spots[key] = value === EMPTY ? next.spots[key] ?? EMPTY : value;
+    else add(kind === 'kill' ? next.kills : next.have, key);
+  }
+  return next;
 }

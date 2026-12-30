@@ -93,6 +93,8 @@ export function shuffleNamedMonsters(t: {
   superuniques: Table;
   graphics: Record<string, string>;
   reserved?: ReadonlySet<string>;
+  /** Casters' own levels where the entrance shuffle changed their row's (dungeon-levels.ts). */
+  spellLevels?: ReadonlyMap<string, number>;
 }): NamedMonsterShuffle {
   const records = (tb: Table) => tb.rows.map(r => Object.fromEntries(tb.headers.map((h, i) => [h, r[i] ?? ''])) as Row);
   const monsters = new Map(records(t.monstats).map(m => [m.Id, m]));
@@ -113,10 +115,10 @@ export function shuffleNamedMonsters(t: {
     const monster = monsters.get(cells[MONSTER_COLS.indexOf('Class')]);
     const shape = monster && shapes.get(monster.MonStatsEx);
     if (!monster || !shape) throw new Error(`named monsters: ${s.superunique}'s class not found`);
-    return { slot: s, row, cells, monster, size: `${shape.SizeX}x${shape.SizeY}`, level: n(monster.Level), caster: isCaster(monster, missiles) };
+    return { slot: s, row, cells, monster, size: `${shape.SizeX}x${shape.SizeY}`, level: n(monster.Level), spellLevel: t.spellLevels?.get(s.superunique) ?? n(monster.Level), caster: isCaster(monster, missiles) };
   });
   const fits = (from: number, to: number) => slots[from].size === slots[to].size
-    && (!slots[from].caster || slots[to].level >= slots[from].level - CASTER_LEVEL_DROP);
+    && (!slots[from].caster || slots[to].level >= slots[from].spellLevel - CASTER_LEVEL_DROP);
 
   // Random legal swaps from the vanilla order: every step is a valid shuffle, so no
   // backtracking. The best of a few walks leaves the fewest monsters at home.

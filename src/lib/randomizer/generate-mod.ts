@@ -36,11 +36,12 @@ import { challengeItemRando, challengeMonsterSelection } from '@/lib/challenge/r
 import { buildZip } from '@/lib/zip-builder';
 import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
+import { matchDungeonLevels } from '@/lib/randomizer/dungeon-levels';
 import { ENTRANCE_QUEST_LINES, UNKNOWN_DUNGEON, shuffleEntrances } from '@/lib/randomizer/entrance-shuffle';
 import { cainClues } from '@/lib/randomizer/clues';
 import { BOUNTY_KILLS, bountyTargets } from '@/lib/bounties';
 import { shuffleNamedMonsters } from '@/lib/randomizer/named-monsters';
-import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
+import { randomizeEnemies, finalizeEnemyManifest, refreshEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { addMonsterCopyPetRows, type MonsterCopy } from '@/lib/randomizer/monster-pets';
 import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
 import { addMercenarySkillCopies, pointMercenaryMonstatsAtCopies, pointMissilesAtCopies, pointMonstersAtCopies, type MercSkillCopy } from '@/lib/randomizer/merc-skill-copies';
@@ -883,20 +884,25 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   ) : null;
   // Dungeon doors: touches only the links between levels and the moved dungeons' door text.
   const entranceLinks = exploration.entrances && levelsSrc ? shuffleEntrances(seed, levelsSrc, UNKNOWN_DUNGEON.key) : null;
-  // Named monsters trade places. Before the passes below, so their copies get the same
-  // skill remap, substitute strip, players and XP scaling as every other monster.
   const suSrc = txt('superuniques.txt');
   // monster id → HD token: shared by every step that adds monster rows.
   let monsterGraphics: Record<string, string> | undefined = enemies?.graphics;
-  if (exploration.namedMonsters && !monsterGraphics) monsterGraphics = readMonsterGraphics();
+  if ((exploration.namedMonsters || entranceLinks) && !monsterGraphics) monsterGraphics = readMonsterGraphics();
+  // Enemies fit the door their dungeon is behind now.
+  const dungeonLevels = entranceLinks && levelsSrc && monsterGraphics
+    ? matchDungeonLevels({ links: entranceLinks, levels: levelsSrc, monstats: monstatsSrc, superuniques: suSrc, graphics: monsterGraphics }) : null;
+  if (dungeonLevels && enemies && levelsSrc) refreshEnemyManifest(enemies.manifest, monstatsSrc, levelsSrc);
+  // Named monsters trade places. Before the passes below, so their copies get the same
+  // skill remap, substitute strip, players and XP scaling as every other monster.
   const namedMonsters = exploration.namedMonsters && monsterGraphics ? shuffleNamedMonsters({
     seed, monstats: monstatsSrc, monstats2: txt('monstats2.txt'), missiles: txt('missiles.txt'),
-    superuniques: suSrc, graphics: monsterGraphics,
+    superuniques: suSrc, graphics: monsterGraphics, spellLevels: dungeonLevels?.spellLevels,
     reserved: hasMutation(mutationIds, 'krampus') ? new Set(KRAMPUS_SPAWNS.map(s => s.superunique)) : undefined,
   }) : null;
   // The act each copied monster now lives in, which its scaling goes by.
-  const destinationActs = namedMonsters
-    ? new Map([...(enemies?.destinationActs ?? []), ...namedMonsters.destinationActs]) : enemies?.destinationActs;
+  const destinationActs = namedMonsters || dungeonLevels
+    ? new Map([...(enemies?.destinationActs ?? []), ...(dungeonLevels?.destinationActs ?? []), ...(namedMonsters?.destinationActs ?? [])])
+    : enemies?.destinationActs;
   // Remap Skill1–8 numeric IDs to match the new row positions in skills.txt
   let scaledMonRows = remapMonstatsSkillIds(monstatsSrc.headers, monstatsSrc.rows, idMapping);
   // Strip from every monster any Skill1-8 slot whose skill was substituted this
@@ -1064,6 +1070,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     // bound (monster-pets.ts). Base-game tables have no bind rows, so nothing to add there.
     const copies: MonsterCopy[] = [
       ...(enemies?.manifest.profiles.map(p => ({ id: p.id, source: p.source })) ?? []),
+      ...(dungeonLevels?.copies ?? []),
       ...(namedMonsters?.copies ?? []),
       ...auras.flatMap(a => a.copyOf ? [{ id: a.monster, source: a.copyOf }] : []),
     ];

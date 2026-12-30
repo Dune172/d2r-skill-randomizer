@@ -1,5 +1,5 @@
 /**
- * Dungeon entrance shuffle: which dungeon a field's door opens onto, within each act.
+ * Dungeon entrance shuffle: which dungeon a field's door opens onto.
  *
  * A door is a warp slot. levels.txt gives every level eight: Vis<i> is the level slot i
  * leads to, Warp<i> its door art. The game leaves through slot i to Vis<i> and arrives at
@@ -9,9 +9,17 @@
  * direction the entrance can face; the Kurast temples have two exits. All are rewritten.
  *
  * Dungeons move whole, deeper levels included, with everything inside: quest chests,
- * named monsters, waypoints and area level. Left alone: routes the game needs (Underground
- * Passage, sewers, palace, Tal Rasha's tombs, Durance, the main ice caves), and Act IV,
- * which has no side dungeons. Links across acts are impossible. Tristram has no door here.
+ * named monsters and waypoints; dungeon-levels.ts then fits their enemies to the new door,
+ * so any door of the act may lead to any of its dungeons, early ones included.
+ * Left alone: routes the game needs (sewers, palace, Tal Rasha's tombs, Durance, the main
+ * ice caves), and Act IV, which has no side dungeons.
+ *
+ * Only within an act. Giving a dungeon another act (levels.txt Act, with a free Offset on that
+ * act's map) crashes D2R on the way in, three times out of three on 2026-12-30; scripts/open-acts-spike/README.md.
+ *
+ * The Underground Passage is a route too, the only one to the Dark Wood, so its near end
+ * always sits behind a field you can walk to without it. Its far end stays in the Dark Wood.
+ * The Stony Field's door moves with it; Tristram's portal there is an object, not a door.
  *
  * Seen in game 2026-12-29: the Blood Moor and Cold Plains caves, both ways, with the
  * hidden door text. Crypt, tower, tomb, temple and ice cave doors: not yet.
@@ -37,6 +45,7 @@ export const ENTRANCES: readonly Entrance[] = [
   entrance(1, 3, 9, 'the Cold Plains', 'the Cave'),
   entrance(1, 17, 18, 'the Burial Grounds', 'the Crypt'),
   entrance(1, 17, 19, 'the Burial Grounds', 'the Mausoleum'),
+  entrance(1, 4, 10, 'the Stony Field', 'the Underground Passage'),
   entrance(1, 6, 11, 'the Black Marsh', 'the Hole'),
   entrance(1, 6, 20, 'the Black Marsh', 'the Forgotten Tower'),
   entrance(1, 7, 12, 'the Tamoe Highland', 'the Pit'),
@@ -70,6 +79,7 @@ export const UNKNOWN_DUNGEON = { id: 42010, key: 'D2RR_UnknownDungeon', text: 'T
  */
 export const ENTRANCE_QUEST_LINES: Readonly<Record<string, string>> = {
   qstsa1q11: 'Look for the Den of Evil. Its entrance could be anywhere in Act I.',
+  qstsa1q41: 'Find the Underground Passage. Its entrance could be anywhere before the Dark Wood. Go through it, search for the Tree of Inifuss, and recover the Scroll.',
   qstsa1q51: 'Look for the Forgotten Tower. Its entrance could be anywhere in Act I.',
   qstsa2q22: 'Search the Halls of the Dead for the Cube, the Maggot Lair for the Shaft and the Claw Viper Temple for the Headpiece. Their entrances could be anywhere in Act II.',
   qstsa2q32: 'Destroy the Serpent Altar in the Claw Viper Temple. Its entrance could be anywhere in Act II.',
@@ -79,9 +89,27 @@ export const ENTRANCE_QUEST_LINES: Readonly<Record<string, string>> = {
   qstsa5q31: "Look for Anya in the Frozen River. Its entrance could be behind any of Act V's side caves.",
 };
 
-/** Act I doors lead at most this many area levels above their own dungeon. */
-export const ACT1_LEVEL_RISE = 3;
+/** The passage's level, the field at its far end, and the fields walkable without it. */
+export const PASSAGE = 10;
+export const PASSAGE_EXIT = 5;
+export const BEFORE_PASSAGE: ReadonlySet<number> = new Set([2, 3, 4, 17]);
+
 const SLOTS = [0, 1, 2, 3, 4, 5, 6, 7];
+
+/** A dungeon's levels, entrance first, deeper floors after. Works before and after the shuffle. */
+export function dungeonFloors(dungeon: Entrance, levels: Table): number[] {
+  const idCol = levels.headers.indexOf('Id'), vis = SLOTS.map(i => levels.headers.indexOf(`Vis${i}`));
+  const outside = new Set([...ENTRANCES.map(e => e.field), PASSAGE_EXIT]);
+  const floors = [dungeon.dungeon];
+  for (let i = 0; i < floors.length; i++) {
+    const row = levels.rows.find(r => Number(r[idCol]) === floors[i])!;
+    for (const v of vis) {
+      const to = Number(row[v]);
+      if (to && !outside.has(to) && !floors.includes(to)) floors.push(to);
+    }
+  }
+  return floors;
+}
 
 export interface EntranceLink {
   /** The door, by its vanilla dungeon: some fields have two. */
@@ -100,8 +128,7 @@ export function shuffleEntrances(seed: number, levels: Table, hiddenNameKey?: st
     if (i === -1) throw new Error(`entrance shuffle: levels.txt has no ${name} column`);
     return i;
   };
-  const idCol = col('Id'), levelCol = col('MonLvlEx'), nameCol = col('LevelWarp');
-  const levelFallback = col('MonLvl');
+  const idCol = col('Id'), nameCol = col('LevelWarp');
   const vis = SLOTS.map(i => col(`Vis${i}`)), warp = SLOTS.map(i => col(`Warp${i}`));
   const byId = new Map(levels.rows.map(r => [Number(r[idCol]), r]));
   const row = (id: number) => {
@@ -119,12 +146,11 @@ export function shuffleEntrances(seed: number, levels: Table, hiddenNameKey?: st
   // Read every slot before writing any: the vanilla ids are what identifies them.
   const sides = ENTRANCES.map(e => ({
     out: doors(e.field, e.dungeon), back: doors(e.dungeon, e.field),
-    // The Forgotten Tower has no expansion level of its own.
-    level: Number(row(e.dungeon)[levelCol]) || Number(row(e.dungeon)[levelFallback]) || 0,
   }));
 
+  // The passage's far end is in the Dark Wood, and its near doors are all in Act I.
   const fits = (dungeon: number, door: number) => ENTRANCES[dungeon].act === ENTRANCES[door].act
-    && (ENTRANCES[door].act !== 1 || sides[dungeon].level <= sides[door].level + ACT1_LEVEL_RISE);
+    && (ENTRANCES[dungeon].dungeon !== PASSAGE || BEFORE_PASSAGE.has(ENTRANCES[door].field));
   /** Two dungeons behind the same field's two doors have only traded doors, not places. */
   const home = (dungeon: number, door: number) => ENTRANCES[dungeon].field === ENTRANCES[door].field;
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Checkbox } from '@/components/builder/FormControls';
 import { BOUNTY_KILLS, bountyTargets } from '@/lib/bounties';
@@ -8,9 +8,10 @@ import { spotPlace } from '@/lib/randomizer/clues';
 import { ENTRANCES } from '@/lib/randomizer/entrance-shuffle';
 import { NAMED_MONSTER_SLOTS } from '@/lib/randomizer/named-slots';
 import { scrollPinned } from '@/lib/randomizer/open-acts/fill';
-import { ITEMS, activeLocations, cainRescued, fillerItems, keyItems, type ItemCode } from '@/lib/randomizer/open-acts/pool';
+import { ITEMS, LOCATIONS, activeLocations, cainRescued, fillerItems, keyItems, type ItemCode } from '@/lib/randomizer/open-acts/pool';
 import {
-  EMPTY, NO_NOTES, notesKey, parseTracker, questOptions, readNotes, trackable, trackerParams, type TrackerConfig, type TrackerNotes,
+  EMPTY, LINK_URL, NO_NOTES, applyFacts, notesKey, parseTracker, questOptions, readNotes, trackable, trackerParams, wantsLink,
+  type GameFact, type LinkState, type TrackerConfig, type TrackerNotes,
 } from '@/lib/tracker';
 
 const ACTS = ['', 'Act I', 'Act II', 'Act III', 'Act IV', 'Act V'];
@@ -103,15 +104,70 @@ function OpenLink({ message }: { message: string }) {
   );
 }
 
+/** One line for what the game link just filled in. */
+function factText({ kind, key, value }: GameFact): string {
+  const monster = (k: string) => NAMED_MONSTER_SLOTS.find(s => s.superunique === k)?.name ?? k;
+  if (kind === 'door') {
+    const dungeon = ENTRANCES.find(e => String(e.dungeon) === value)?.dungeonName ?? 'a dungeon';
+    return `${cap(ENTRANCES.find(e => String(e.dungeon) === key)?.fieldName ?? 'A door')} leads to ${dungeon}`;
+  }
+  if (kind === 'monster') return `${monster(value)} is in ${NAMED_MONSTER_SLOTS.find(s => s.superunique === key)?.place ?? 'this area'}`;
+  if (kind === 'kill') return `${monster(key)} killed`;
+  if (kind === 'have') return `You have the ${itemName(key)}`;
+  // Some places have two quest spots, so say which one this was.
+  const spot = LOCATIONS.find(l => l.id === key);
+  const source = !spot ? 'here' : spot.kind === 'object' ? (spot.name === spotPlace(spot) ? `the quest object in ${spot.name}` : spot.name)
+    : NAMED_MONSTER_SLOTS.some(s => s.superunique === spot.superunique) ? `the named monster in ${spotPlace(spot)}` : spot.name;
+  return `${value === EMPTY ? 'No quest item' : cap(itemName(value))} from ${source}`;
+}
+const itemName = (code: string) => (ITEMS[code as ItemCode]?.name ?? 'quest item').replace(/^The /, '');
+
+/** Polls the game link and hands over what it reports. Only drawn when the address asks for it. */
+function GameLink({ seed, onFacts }: { seed: number; onFacts: (facts: GameFact[]) => void }) {
+  const [state, setState] = useState<LinkState | null>(null);
+  const report = useRef(onFacts);
+  useEffect(() => { report.current = onFacts; });
+  useEffect(() => {
+    let stopped = false;
+    const poll = async () => {
+      let next: LinkState | null = null;
+      try { next = await (await fetch(LINK_URL, { cache: 'no-store' })).json(); } catch { /* the helper isn't running */ }
+      if (stopped) return;
+      setState(next);
+      if (next && next.seed === seed) report.current(next.facts);
+    };
+    poll();
+    const timer = setInterval(poll, 2000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [seed]);
+
+  const ours = state?.seed === seed;
+  const status = !state ? 'The game link isn’t running. Start it, or fill the tracker in yourself.'
+    : ours && state.playing ? 'Linked to your game. What you find fills in by itself.'
+      : state.playing ? 'The game is running another mod, so nothing is filled in here.'
+        : 'Waiting for the game. Start this seed’s mod.';
+  return (
+    <Section title="Game link" hint={status}>
+      {ours && state.facts.length > 0 && (
+        <ul className="space-y-1 text-sm text-[#e8d5a0]" aria-live="polite" aria-label="Latest from the game">
+          {state.facts.slice(-5).reverse().map(f => <li key={`${f.at}${f.kind}${f.key}${f.value}`}>{factText(f)}</li>)}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 export default function TrackerApp() {
   // undefined until the address is read: the page is static, and only the browser knows the #.
   const [config, setConfig] = useState<TrackerConfig | null | undefined>(undefined);
   const [notes, setNotes] = useState<TrackerNotes>(NO_NOTES);
+  const [live, setLive] = useState(false);
 
   useEffect(() => {
     const load = () => {
       const next = parseTracker(window.location.hash);
       setConfig(next);
+      setLive(wantsLink(window.location.hash));
       let saved: string | null = null;
       try { saved = next && localStorage.getItem(notesKey(next)); } catch { /* storage blocked: notes last until the tab closes */ }
       setNotes(readNotes(saved));
@@ -163,10 +219,17 @@ export default function TrackerApp() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[#c8a870]">Seed <span className="text-[#e8d5a0] font-semibold">{config.seed}</span></p>
         <button type="button" className={BUTTON}
-          onClick={() => { if (window.confirm('Clear every note for this seed?')) save(NO_NOTES); }}>
+          onClick={() => { if (window.confirm('Clear every note for this seed?')) save({ ...NO_NOTES, linked: notes.linked }); }}>
           Clear notes
         </button>
       </div>
+
+      {live && (
+        <GameLink key={config.seed} seed={config.seed} onFacts={facts => {
+          const next = applyFacts(notes, facts);
+          if (next !== notes) save(next);
+        }} />
+      )}
 
       {bounty.length > 0 && (
         <Section title="Bounty hunt" hint={`Kill any ${BOUNTY_KILLS} of these ${bounty.length}, then defeat Baal. The game can't check it, so you're on your honour.`}>
