@@ -36,6 +36,7 @@ import { challengeItemRando, challengeMonsterSelection } from '@/lib/challenge/r
 import { buildZip } from '@/lib/zip-builder';
 import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
+import { ENTRANCE_QUEST_LINES, UNKNOWN_DUNGEON, shuffleEntrances } from '@/lib/randomizer/entrance-shuffle';
 import { shuffleNamedMonsters } from '@/lib/randomizer/named-monsters';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { addMonsterCopyPetRows, type MonsterCopy } from '@/lib/randomizer/monster-pets';
@@ -119,7 +120,7 @@ export interface GenerateModOptions {
   qol?: QolOptions;
   raceMode: boolean;
   enemyShuffle: boolean;
-  /** Named monster shuffle (src/lib/exploration.ts); absent is off. Challenges, Race Mode and AP never set it. */
+  /** Named monster and entrance shuffles (src/lib/exploration.ts); absent is off. Challenges, Race Mode and AP never set it. */
   exploration?: ExplorationOptions;
   /**
    * A mod for players without Reign of the Warlock (src/lib/base-game.ts): built from the
@@ -162,6 +163,15 @@ export interface GenerateModResult {
 function readMonsterGraphics(): Record<string, string> {
   return JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'hd', 'character', 'monsters.json'), 'utf8')
     .replace(/^﻿/, '')) as Record<string, string>;
+}
+
+/** The monster string table (or `existing`) with the text of a hidden dungeon door added. */
+function withUnknownDungeon(existing?: string): string {
+  const entries = JSON.parse((existing ?? fs.readFileSync(path.join(DATA_DIR, 'local', 'strings', 'monsters.json'), 'utf8'))
+    .replace(/^\uFEFF/, '')) as Record<string, unknown>[];
+  const locales = Object.keys(entries[0]).filter(k => k !== 'id' && k !== 'Key');
+  entries.push({ id: UNKNOWN_DUNGEON.id, Key: UNKNOWN_DUNGEON.key, ...Object.fromEntries(locales.map(l => [l, UNKNOWN_DUNGEON.text])) });
+  return '\uFEFF' + JSON.stringify(entries, null, 2).replace(/\n/g, '\r\n');
 }
 
 /** English names of the game's monster string keys (Boneash → Bone Ash). */
@@ -222,7 +232,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     || openActs.acts.length || openActs.shuffle)) {
     throw new Error('A base-game mod cannot be combined with challenges, mutations, Open Acts or Archipelago');
   }
-  if (exploration.namedMonsters && (ap || weeklyEnabled || forgottenArts || raceMode)) {
+  if ((exploration.namedMonsters || exploration.entrances) && (ap || weeklyEnabled || forgottenArts || raceMode)) {
     throw new Error('The exploration options cannot be combined with challenges, Race Mode or Archipelago');
   }
   const gameData: GameData = baseGame ? 'base' : 'rotw';
@@ -861,14 +871,16 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let monstatsTxt: string | undefined;
   const monstatsSrc = txt('monstats.txt');
   const summonIds = new Set(skills.flatMap(s => s.summon ? [s.summon] : []));
-  // One shared levels table, so density mutations compose with spawn rewrites.
-  const levelsSrc = enemyShuffle || hasMutation(mutationIds, 'court-of-kings')
+  // One shared levels table, so density mutations compose with spawn rewrites and doors.
+  const levelsSrc = enemyShuffle || exploration.entrances || hasMutation(mutationIds, 'court-of-kings')
     ? txt('levels.txt') : null;
   const enemies = enemyShuffle && levelsSrc ? randomizeEnemies(
     seed, monstatsSrc, levelsSrc, txt('monstats2.txt'), txt('missiles.txt'),
     JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'hd', 'character', 'monsters.json'), 'utf8')),
     summonIds, weeklyEnabled ? challengeMonsterSelection(weekNumber) : undefined,
   ) : null;
+  // Dungeon doors: touches only the links between levels and the moved dungeons' door text.
+  const entranceLinks = exploration.entrances && levelsSrc ? shuffleEntrances(seed, levelsSrc, UNKNOWN_DUNGEON.key) : null;
   // Named monsters trade places. Before the passes below, so their copies get the same
   // skill remap, substitute strip, players and XP scaling as every other monster.
   const suSrc = txt('superuniques.txt');
@@ -1234,14 +1246,16 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     : (openActs.acts.length ? openActsSavepath(modName, raceMode ? pickRaceClassCode(seed) : null)
       : raceMode ? `${modName}${pickRaceClassCode(seed, baseGame)}`
       : baseGameSavepath('D2RRandomizer', baseGame)) + mutationSavepathSuffix(customMutations);
-  // Named monsters: who is where, for the spoiler files. The quest shuffle's spoiler setting
-  // covers this list too.
+  if (entranceLinks) monsterStringsJson = withUnknownDungeon(monsterStringsJson);
+  // What moved where, for the spoiler files. The quest shuffle's spoiler setting covers
+  // this file too.
   const monsterNames = namedMonsters ? readMonsterNames() : null;
   const namedSpots = namedMonsters?.moves.map(m => ({
     superunique: m.slot.superunique, monster: monsterNames?.get(m.nameKey) ?? m.monster, act: m.slot.act, place: m.slot.place,
   }));
   const openActsFiles = buildOpenActsFiles({
     dataDir: DATA_DIR, seed, modName, savepath, settings: openActs, shuffle: openActsShuffle,
+    questLines: entranceLinks ? ENTRANCE_QUEST_LINES : undefined,
     bossNames: namedSpots && new Map(namedSpots.map(s => [s.superunique, `${s.monster}, in ${s.place}`])),
     // An Archipelago slot plays one class: only its character is made.
     startWithCube: startingHoradricCube,
@@ -1321,8 +1335,12 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     monsterStringsJson,
     mutationAssets,
     enemyManifestJson: enemies ? JSON.stringify(enemies.manifest, null, 2) : undefined,
-    explorationJson: namedSpots && (!openActs.shuffle || openActs.spoiler) ? JSON.stringify({
-      seed, namedMonsters: namedSpots.map(({ monster, act, place }) => ({ monster, act, place })),
+    explorationJson: (namedSpots || entranceLinks) && (!openActs.shuffle || openActs.spoiler) ? JSON.stringify({
+      seed,
+      namedMonsters: namedSpots?.map(({ monster, act, place }) => ({ monster, act, place })),
+      // Two doors in one field are told apart by where they normally lead.
+      entrances: entranceLinks?.map(({ entrance: e, leadsTo }) => (
+        { act: e.act, field: e.fieldName, normally: e.dungeonName, leadsTo: leadsTo.dungeonName })),
     }, null, 2) : undefined,
     inventorySpellsJson,
     globalSkillIcons,

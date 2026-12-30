@@ -61,6 +61,8 @@ interface Options {
   enemyShuffle: boolean;
   /** Named monsters trade places (src/lib/exploration.ts). */
   namedMonsters: boolean;
+  /** Dungeon doors lead elsewhere in their act. */
+  entrances: boolean;
   forgottenArts: boolean;
   openActs: OpenActsSettings;
   /** Player-picked mutation ids (sorted). */
@@ -216,7 +218,7 @@ export default function RandomizerApp() {
 
       setStatus('building');
       const buildingStart = Date.now();
-      const buildBody = JSON.stringify({ seed: data.seed, enablePrereqs: options.enablePrereqs, playersEnabled: options.playersEnabled, playersCount: options.playersCount, playersActs: options.playersActs, startingItems: options.startingItems, hirelingAura: options.hirelingAura, disableChat: options.disableChat, xpMultiplier: options.xpMultiplier, xpActs: options.xpActs, xpDifficulties: options.xpDifficulties, skillPoints: options.skillPoints, shuffleAmount: options.shuffleAmount, ownClassSkills: options.ownClassSkills, leftOutClasses: options.leftOutClasses, seasonal: options.seasonal, anyClassItems: options.anyClassItems, statPoints: options.statPoints, townSkills: options.townSkills, leftClick: options.leftClick, baseGame: options.baseGame, itemRando: options.itemRando, raceMode: options.raceMode, enemyShuffle: options.enemyShuffle, namedMonsters: options.namedMonsters, forgottenArts: options.forgottenArts, openActs: options.openActs, mutations: options.mutations });
+      const buildBody = JSON.stringify({ seed: data.seed, enablePrereqs: options.enablePrereqs, playersEnabled: options.playersEnabled, playersCount: options.playersCount, playersActs: options.playersActs, startingItems: options.startingItems, hirelingAura: options.hirelingAura, disableChat: options.disableChat, xpMultiplier: options.xpMultiplier, xpActs: options.xpActs, xpDifficulties: options.xpDifficulties, skillPoints: options.skillPoints, shuffleAmount: options.shuffleAmount, ownClassSkills: options.ownClassSkills, leftOutClasses: options.leftOutClasses, seasonal: options.seasonal, anyClassItems: options.anyClassItems, statPoints: options.statPoints, townSkills: options.townSkills, leftClick: options.leftClick, baseGame: options.baseGame, itemRando: options.itemRando, raceMode: options.raceMode, enemyShuffle: options.enemyShuffle, namedMonsters: options.namedMonsters, entrances: options.entrances, forgottenArts: options.forgottenArts, openActs: options.openActs, mutations: options.mutations });
 
       await generateMod(buildBody, setErrorMessage);
 

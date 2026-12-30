@@ -79,6 +79,7 @@ export default function BuildOptionsPanel({
     value.itemRando > 0 && `item stats ${ITEM_RANDO_LABELS[value.itemRando].toLowerCase()}`,
     value.enemyShuffle && 'monster shuffle',
     value.namedMonsters && 'named monster shuffle',
+    value.entrances && 'entrance shuffle',
     value.openActs.shuffle && 'quest shuffle',
     value.openActs.acts.length > 0 && `${openActsLabel(value.openActs.acts)} open`,
     ...value.mutations.map(mutationName),

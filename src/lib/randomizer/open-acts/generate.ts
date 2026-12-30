@@ -48,6 +48,8 @@ export interface OpenActsFilesInput {
    * Halls of the Dead"), for the spoiler file. The hints only ever name acts.
    */
   bossNames?: ReadonlyMap<string, string>;
+  /** Quest-log lines to change whatever else is on (entrance shuffle); the shuffle's hints win. */
+  questLines?: Readonly<Record<string, string>>;
   /** Race Mode ships only this class's starter (CLASS_DEFS code), otherwise all eight. */
   raceClassCode: string | null;
   charstats: Table;
@@ -77,7 +79,7 @@ function fingerprint(seed: number, classIndex: number, item: number): number {
 }
 
 export interface OpenActsFiles {
-  /** quests.json with the hint (or neutral) lines; only with the shuffle. */
+  /** quests.json with the hint (or neutral) lines; only with the shuffle or questLines. */
   questsJson?: string;
   /** vo.json with the NPC subtitles that named vanilla spots rewritten; only with the shuffle. */
   voJson?: string;
@@ -100,13 +102,17 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
   const { settings, shuffle } = input;
   const files: OpenActsFiles = {};
 
-  if (shuffle) {
+  if (shuffle || input.questLines) {
     const raw = fs.readFileSync(path.join(input.dataDir, 'local', 'strings', 'quests.json'), 'utf-8');
     const entries = JSON.parse(raw.replace(/^﻿/, '')) as QuestString[];
-    const pooled = new Set(shuffle.placements.values());
-    applyHints(entries, settings.hints ? hintStrings(shuffle.manifest) : neutralStrings(input.startWithCube, pooled));
+    if (input.questLines) applyHints(entries, input.questLines);
+    if (shuffle) applyHints(entries, settings.hints ? hintStrings(shuffle.manifest) : neutralStrings(input.startWithCube, new Set(shuffle.placements.values())));
     // Same layout as the game's file: BOM, CRLF, 2-space indent.
     files.questsJson = '﻿' + JSON.stringify(entries, null, 2).replace(/\n/g, '\r\n');
+  }
+
+  if (shuffle) {
+    const pooled = new Set(shuffle.placements.values());
     // NPC subtitles that named the vanilla spots (the voices stay vanilla).
     const voRaw = fs.readFileSync(path.join(input.dataDir, 'local', 'strings', 'vo.json'), 'utf-8');
     const vo = JSON.parse(voRaw.replace(/^﻿/, '')) as QuestString[];

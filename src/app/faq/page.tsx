@@ -110,7 +110,7 @@ const sections: { heading: string; items: QA[] }[] = [
       },
       {
         q: 'What is the Expedition preset?',
-        text: 'Expedition is an experimental preset that changes the world as well as your character. It shuffles the quest items across Acts I to III like Open Acts, moves ordinary monsters between acts, and makes 28 named monsters such as Bishibosh, Fangskin and Pindleskin trade places, each at the level of its new home. Loot stays with the place, and quest monsters such as the Countess never move. Play one of the starter characters in the download, as with Open Acts. The named monster shuffle is also its own option on the Generate page and in the Class Builder. It is not available in Race Mode or challenges yet.',
+        text: 'Expedition is an experimental preset that changes the world as well as your character. It shuffles the quest items across Acts I to III like Open Acts, moves ordinary monsters between acts, and makes 28 named monsters such as Bishibosh, Fangskin and Pindleskin trade places, each at the level of its new home. Loot stays with the place, and quest monsters such as the Countess never move. Dungeon doors change too: 25 side dungeons trade entrances within their act, so the cave in the Blood Moor could lead to the Mausoleum. Going back out returns you to the door you came in by, and the main routes stay as they are. Play one of the starter characters in the download, as with Open Acts. The named monster and entrance shuffles are also separate options on the Generate page and in the Class Builder. They are not available in Race Mode or challenges yet.',
       },
       {
         q: 'What other options are there?',

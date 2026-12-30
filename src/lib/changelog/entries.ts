@@ -18,6 +18,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.373',
+    date: 'January 2027',
+    tagline: 'Expedition: dungeon doors now lead to other dungeons',
+    notes: [
+      'New option: Shuffle dungeon entrances (experimental), on the Generate page and in the Class Builder. 25 side dungeons in Acts I, II, III and V trade doors within their act. The cave in the Blood Moor could lead to the Mausoleum',
+      'A moved dungeon’s door only says “To an unknown dungeon”. Going back out returns you to the door you came in by',
+      'Dungeons move whole: deeper levels, chests, named monsters and quests go with them. The Horadric Cube is still in the Halls of the Dead, wherever its door is now',
+      'In Act I a door never leads to a much harder dungeon. Main routes such as the Underground Passage, the Sewers and Tal Rasha’s tombs stay as they are, and so do Tristram and Act IV',
+      'The quest log no longer tells you which area a moved dungeon is under. What the townspeople say hasn’t changed, so don’t trust their directions',
+      'The Expedition preset now shuffles the entrances too. Every door is listed in the spoiler file exploration.json',
+      'Not available in Race Mode or challenges yet. Seeds you already have don’t change',
+    ],
+  },
+  {
     version: 'v0.372',
     date: 'January 2027',
     tagline: 'Expedition: a new preset where named monsters trade places and the quest items are hidden',

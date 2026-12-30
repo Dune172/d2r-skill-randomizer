@@ -37,3 +37,29 @@ Setting up on another PC: see [docs/open-acts/HANDOFF.md](../../docs/open-acts/H
 - d2go item names are CamelCase (`KhalimsEye`, `ScrollOfInifuss`, `KeyToTheCairnStones`).
 - Attaching takes about 10 s (offset scan), so start the watcher before loading a character.
 - Monster level separates Normal from Nightmare: Act I monsters are 30+ in Nightmare.
+
+## World test session (Expedition: named monsters and dungeon entrances)
+Go/no-go for `src/lib/randomizer/named-monsters.ts` and `entrance-shuffle.ts`, on seed 52. The watcher grades it.
+
+1. Build and install (once): `node scripts/open-acts-spike/build-world-test.mjs "<D2R>/mods"`, copy `mods/d2rr_world_test/starter-saves/Explorer.d2s` to `Saved Games/Diablo II Resurrected/mods/d2rr_world_test/`, and `node scripts/open-acts-spike/build-observe.mjs` for the watcher.
+2. `powershell -ExecutionPolicy Bypass -File scripts\open-acts-spike\run-session.ps1 -World` starts the watcher and the game.
+3. Load **Explorer** in Normal. It has every waypoint, runs fast, and monsters have 1 HP. Elemental enchantments can still hurt.
+4. At each door, hover first (it should say "To an unknown dungeon"), go in, then walk straight back out:
+
+| Check | Waypoint | Door | Leads to |
+|---|---|---|---|
+| E2, Q1 | Cold Plains | the cave | Den of Evil (clear it if you have time) |
+| N1 | Cold Plains | kill Pindleskin (Bishibosh's camp) | |
+| E1 | walk on to the Blood Moor | the cave | Mausoleum |
+| E3 | Cold Plains, then the Burial Grounds | the crypt | the Hole |
+| E4 | Black Marsh | the tower | the Pit |
+| E5, Q2 | Lost City | the tomb | Halls of the Dead (level 3 holds the Cube chest) |
+| E6 | Kurast Bazaar | either temple | Disused Reliquary or Forgotten Temple; use both exits |
+| E7 | Crystalline Passage | the side cave | Icy Cellar |
+| N2 | Frigid Highlands | kill Fangskin, near the waypoint | |
+| N3 | Harrogath, then the Bloody Foothills | kill Ancient Kaa and a skeleton | |
+
+5. Save and exit, load Explorer in **Hell**, enter one door again and kill Pindleskin in the Cold Plains (E9, H1).
+6. Quit D2R. The grades print and are saved in `logs/`.
+
+The shortest useful run is E2, N1, E4, E6 and N2.

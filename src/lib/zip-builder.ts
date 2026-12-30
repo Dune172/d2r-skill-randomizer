@@ -21,7 +21,7 @@ export interface ZipContents {
   monstatsTxt?: string;             // monstats with HP/Exp scaled for players simulation
   monsterGraphicsJson?: string;     // HD asset aliases for generated enemy IDs
   enemyManifestJson?: string;       // inspectable roster and balance report (outside game data)
-  explorationJson?: string;         // exploration.json: which named monster is where (spoiler)
+  explorationJson?: string;         // exploration.json: moved named monsters and dungeon doors (spoiler)
   inventorySpellsJson?: string;     // experimental inventory spell catalogue and playtest notes
   globalSkillIcons?: Map<string, Buffer>; // paths under data/, shared oskill sheets in HD/lowend/legacy
   inventorySpellAssets?: Map<string, Buffer>; // spell-only art aliases and native inventory tint rules
@@ -57,7 +57,7 @@ export interface ZipContents {
   monumodTxt?: string;              // monumod.txt — Aura Enchanted off; Cold Snap's Cold Enchanted weights
   monpropTxt?: string;              // monprop.txt — superunique auras; Cold Snap, Krampus
   monpetTxt?: string;               // monpet.txt — Bind Demon rows for the shuffle's and the aura copies
-  monsterStringsJson?: string;      // monsters string table with Krampus's name
+  monsterStringsJson?: string;      // monsters string table with Krampus's name or the hidden door text
   mutationAssets?: Map<string, Buffer>; // mutation HD files (Krampus unit), paths under data/
   gambleTxt?: string;               // gamble.txt — comprehensive gamble pool (House Always Wins only)
   animDataD2?: Buffer;              // animdata.d2 with Warlock A1/A2 records synced to their COFs

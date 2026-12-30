@@ -53,6 +53,8 @@ export interface ModOptions {
   enemyShuffle: boolean;
   /** Named monsters trade places (src/lib/exploration.ts). */
   namedMonsters: boolean;
+  /** Dungeon doors lead elsewhere in their act (src/lib/exploration.ts). */
+  entrances: boolean;
   openActs: OpenActsSettings;
   /** Player-picked mutation ids (sorted). */
   mutations: number[];
@@ -196,6 +198,7 @@ export function buildRandomizeBody(code: string, opts: ModOptions): string {
     itemRando: normalizeItemRando(opts.itemRando),
     enemyShuffle: opts.enemyShuffle,
     namedMonsters: opts.namedMonsters,
+    entrances: opts.entrances,
     openActs: normalizeOpenActs(opts.openActs),
     mutations: normalizeMutationIds(opts.mutations),
   });
