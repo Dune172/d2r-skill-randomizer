@@ -80,7 +80,7 @@ export default function BuildOptionsPanel({
     value.enemyShuffle && 'monster shuffle',
     value.namedMonsters && 'named monster shuffle',
     value.entrances && (value.crossActs ? 'entrance shuffle across acts' : 'entrance shuffle'),
-    value.clues && "Cain's clues",
+    value.clues && 'Townspeople give clues',
     value.goal === 'bounty' && 'bounty hunt',
     value.openActs.shuffle && 'quest shuffle',
     value.openActs.acts.length > 0 && `${openActsLabel(value.openActs.acts)} open`,

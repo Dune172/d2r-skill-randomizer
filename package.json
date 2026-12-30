@@ -25,6 +25,7 @@
     "test:named": "node --test scripts/verify-named-monsters.mjs",
     "test:exploration": "node --test scripts/verify-exploration.mjs",
     "test:clues": "node --test scripts/verify-clues.mjs",
+    "test:gossip": "node --test scripts/verify-town-gossip.mjs",
     "test:entrances": "node --test scripts/verify-entrance-shuffle.mjs",
     "test:guests": "node --test scripts/verify-dungeon-guests.mjs",
     "test:dungeonlevels": "node --test scripts/verify-dungeon-levels.mjs",

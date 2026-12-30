@@ -60,6 +60,7 @@ Go/no-go for `src/lib/randomizer/named-monsters.ts` and `entrance-shuffle.ts`, o
 | N3 | Harrogath, then the Bloody Foothills | kill Ancient Kaa and a skeleton | |
 
 5. Talk to **Cain** in the Rogue Encampment, choose Talk, then his gossip, a few times. The subtitles list seven bounties and say where doors lead (C1, by eye; the voice still speaks the old lines).
+   On a site mod with quest items shuffled (C2, not played yet): ask Akara, Kashya and Cain twice each, step out of town and back, and ask again. Expect the same line twice, a hint from each, a possible new line after the trip, and Cain's whole subtitle, road included, on screen.
 6. Save and exit, load Explorer in **Hell**, enter one door again and kill Pindleskin in the Cold Plains (E9, H1).
 7. Quit D2R. The grades print and are saved in `logs/`.
 

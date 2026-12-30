@@ -5,6 +5,7 @@
  * verify-entrance-shuffle.mjs.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import AdmZip from 'adm-zip';
 import { load, root } from './lib/load-ts.mjs';
@@ -19,6 +20,7 @@ const { NAMED_MONSTER_SLOTS } = load('src/lib/randomizer/named-monsters.ts');
 const { ENTRANCES, ENTRANCE_QUEST_LINES, UNKNOWN_DUNGEON } = load('src/lib/randomizer/entrance-shuffle.ts');
 const { bountyTargets } = load('src/lib/bounties.ts');
 const { LOCATIONS } = load('src/lib/randomizer/open-acts/pool.ts');
+const { TOWNSPEOPLE } = load('src/lib/randomizer/gossip-lines.ts');
 
 const ON = { ...ex.DEFAULT_EXPLORATION, namedMonsters: true };
 const DOORS = { ...ex.DEFAULT_EXPLORATION, entrances: true };
@@ -270,7 +272,7 @@ test('dungeons from other acts: the finished mod, its spoilers and its races agr
   assert.equal(race.json('enemy-shuffle.json'), undefined);
 });
 
-test('clues and the bounty hunt change only what Cain says', async () => {
+test('clues and the bounty hunt change only what the townspeople say', async () => {
   const targets = bountyTargets(4242).map(t => t.name);
   const [plain, bounty, quest, clues, all] = [
     await build(4242), await build(4242, { exploration: BOUNTY }), await build(4242, EXPEDITION),
@@ -281,7 +283,17 @@ test('clues and the bounty hunt change only what Cain says', async () => {
   assert.deepEqual(bounty.json('exploration.json').bounty.targets.map(t => t.monster), targets);
   assert.deepEqual(changed(quest, clues), ['vo.json']);
   const [q, c, a] = [cain(quest), cain(clues), cain(all)];
-  for (const [key, line] of c) if (line !== q.get(key)) assert.match(key, /^Cain(Act[23])?Gossip\d$/, key);
+  const CAIN = /^Cain(Act[23])?Gossip\d$/, ROAD = / Your road, as I see it: .+ After that, Mephisto\.$/;
+  const town = new Set(TOWNSPEOPLE.flatMap(p => [...p.keys, ...Object.values(p.untilDone).flat()]));
+  for (const [key, line] of c) if (line !== q.get(key)) assert.ok(CAIN.test(key) || town.has(key), key);
+  for (const key of town) assert.notEqual(c.get(key), q.get(key), key);
+  // The bounty list alone is Cain's business.
+  const hunt = cain(bounty), was = new Map(JSON.parse(readFileSync('data/local/strings/vo.json', 'utf8').replace(/^\uFEFF/, '')).map(s => [s.Key, s.enUS]));
+  for (const [key, line] of hunt) if (line !== was.get(key)) assert.match(key, CAIN);
+  // Every line of his ends with the same road; the hints without it are checked below.
+  const roads = new Set();
+  for (const [key, line] of a) if (CAIN.test(key)) { roads.add(ROAD.exec(line)?.[0]); a.set(key, line.replace(ROAD, '')); }
+  assert.ok(roads.size === 1 && !roads.has(undefined));
   // The count of items per act is still the first thing he can say in each act.
   for (const key of ['CainGossip1', 'CainAct2Gossip1', 'CainAct3Gossip1']) assert.equal(a.get(key), q.get(key));
   for (const key of ['CainGossip2', 'CainAct2Gossip2', 'CainAct3Gossip2']) for (const n of targets) assert.ok(a.get(key).includes(n), `${key} ${n}`);

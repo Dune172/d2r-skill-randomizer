@@ -3,7 +3,7 @@ import path from 'path';
 import { CLASS_DEFS } from '../config';
 import { applyOpenActsShuffle, hostModes, type OpenActsTables, type Table } from './apply';
 import { shuffleFromPlacement, shuffleOpenActs, type OpenActsShuffle } from './fill';
-import { applyDialogue, applyHints, dialogueStrings, hintStrings, neutralStrings, type QuestString } from './hints';
+import { CAIN_GOSSIP_KEYS, applyDialogue, applyHints, dialogueStrings, hintStrings, neutralStrings, type QuestString } from './hints';
 import { openActsLabel, starterName, type OpenActsSettings } from './options';
 import { LOCATIONS, type OpenActsOptions } from './pool';
 import { patchStarterSave, startSkillSlot } from './starter-save';
@@ -55,7 +55,9 @@ export interface OpenActsFilesInput {
   bossNames?: ReadonlyMap<string, string>;
   /** Quest-log lines to change whatever else is on (entrance shuffle); the shuffle's hints win. */
   questLines?: Readonly<Record<string, string>>;
-  /** NPC lines to change last, whatever else is on (Cain's clues and the bounty list, clues.ts). */
+  /** What Cain says at the end of every gossip line in Acts I to III (clues.ts townGossip). */
+  cainRoad?: string;
+  /** NPC lines to change last, whatever else is on (the townspeople's clues and the bounty list, clues.ts). */
   dialogue?: Readonly<Record<string, string>>;
   /** Race Mode ships only this class's starter (CLASS_DEFS code), otherwise all eight. */
   raceClassCode: string | null;
@@ -122,11 +124,12 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
     // NPC subtitles that named the vanilla spots (the voices stay vanilla).
     const voRaw = fs.readFileSync(path.join(input.dataDir, 'local', 'strings', 'vo.json'), 'utf-8');
     const vo = JSON.parse(voRaw.replace(/^﻿/, '')) as QuestString[];
-    if (shuffle) {
-      const pooled = new Set(shuffle.placements.values());
-      applyDialogue(vo, dialogueStrings(settings.hints ? shuffle.manifest : null, pooled, settings.pool));
-    }
-    applyDialogue(vo, input.dialogue ?? {});
+    const lines = {
+      ...(shuffle ? dialogueStrings(settings.hints ? shuffle.manifest : null, new Set(shuffle.placements.values()), settings.pool) : {}),
+      ...input.dialogue,
+    };
+    if (input.cainRoad) for (const key of CAIN_GOSSIP_KEYS) if (lines[key]) lines[key] += ` ${input.cainRoad}`;
+    applyDialogue(vo, lines);
     files.voJson = '﻿' + JSON.stringify(vo, null, 2).replace(/\n/g, '\r\n');
     if (shuffle && settings.spoiler) {
       files.spoilerJson = JSON.stringify({

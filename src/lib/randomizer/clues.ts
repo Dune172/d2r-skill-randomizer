@@ -10,15 +10,28 @@
  *
  * In each act the first line keeps the quest shuffle's count and the next lists the bounties;
  * the rest are clues about that act (Cain never gossips in Act V, so Act III has its clues).
+ *
+ * The other townspeople (gossip-lines.ts) say where to go next. They name regions, never the
+ * dungeon or the item, and compare places without numbers:
+ *
+ *  nudge     the region that holds something you need
+ *  order     one such region before another whose enemies are clearly stronger
+ *  danger    a dungeon that is much stronger or weaker than in the base game
+ *
+ * Cain ends every line with the road: all those regions, in the order to take them. The game
+ * draws gossip at random and the text can't change during a run, so whoever missed a hint
+ * still gets the whole route from any line of his.
  */
+import type { Danger, DangerMap } from './danger';
 import type { EntranceLink } from './entrance-shuffle';
 import { ENTRANCES } from './entrance-shuffle';
+import { SAYINGS, TOWNSPEOPLE, type RetiringQuest, type Townsperson } from './gossip-lines';
 import { BOUNTY_KILLS } from '../bounties';
 import { NAMED_MONSTER_SLOTS } from './named-slots';
 import { sweep } from './open-acts/fill';
 import { CAIN_GOSSIP_KEYS } from './open-acts/hints';
 import {
-  activeLocations, cainRescued, goalReached, keyItems,
+  activeLocations, cainRescued, canReach, goalReached, keyItems,
   type ItemCode, type LocationId, type OpenActsOptions, type PoolLocation,
 } from './open-acts/pool';
 import { createRNG } from './seed';
@@ -46,13 +59,16 @@ const SKIPPABLE = new Set([...ENTRANCES.map(e => e.dungeonName), 'Tristram', "Ra
 
 export interface QuestPlacement { placements: ReadonlyMap<LocationId, ItemCode>; opts: OpenActsOptions }
 
+/** With Cain rescued his stones are open, and the Scroll's spot drops nothing. */
+const startItems = (opts: OpenActsOptions): ItemCode[] =>
+  [...(opts.startWithCube ? ['box' as const] : []), ...(cainRescued(opts) ? ['bks' as const] : [])];
+
 /**
  * The items this seed can't reach Mephisto without. Fewer than keyItems when
  * acts start open: the Staff of Kings, say, matters only if Duriel or Act III is behind it.
  */
 export function requiredItems({ placements, opts }: QuestPlacement): Set<ItemCode> {
-  // With Cain rescued his stones are open, and the Scroll's spot drops nothing.
-  const start: ItemCode[] = [...(opts.startWithCube ? ['box' as const] : []), ...(cainRescued(opts) ? ['bks' as const] : [])];
+  const start = startItems(opts);
   return new Set(keyItems(opts).filter(k => !start.includes(k)
     && !goalReached(sweep(activeLocations(opts), new Map([...placements].filter(([, item]) => item !== k)), start, opts).owned)));
 }
@@ -146,4 +162,185 @@ export function cainClues(input: ClueInput): Record<string, string> {
     }
   }
   return out;
+}
+
+/** Where a needed place is, as the townspeople put it. */
+interface Region {
+  /** "the Dry Hills" */
+  name: string;
+  /** "behind a door in the Dry Hills" */
+  where: string;
+  /** The part of the world, for Cain's road. */
+  part: string;
+}
+
+const WILDS = 'the Rogue wilderness', MONASTERY = 'the Rogue Monastery', DESERT = 'the desert of Lut Gholein';
+const PALACE = "Jerhyn's palace", TOMB = "Tal Rasha's tomb", JUNGLE = 'the Kurast jungles', CITY = 'the city of Kurast';
+const region = (name: string, part: string, where = `in ${name}`): Region => ({ name, where, part });
+const INSIDE_MONASTERY = region(MONASTERY, MONASTERY, `inside ${MONASTERY}`);
+const INSIDE_PALACE = region(PALACE, PALACE, `beyond the doors of ${PALACE}`);
+
+/** Places that aren't behind a shuffled door. */
+const REGIONS: Readonly<Record<string, Region>> = {
+  'the Cold Plains': region('the Cold Plains', WILDS), 'the Stony Field': region('the Stony Field', WILDS),
+  'the Dark Wood': region('the Dark Wood', WILDS), 'the Burial Grounds': region('the Burial Grounds', WILDS),
+  Tristram: region('Tristram', WILDS),
+  'the Barracks': INSIDE_MONASTERY, 'the Jail': INSIDE_MONASTERY, 'the Cathedral': INSIDE_MONASTERY, 'the Catacombs': INSIDE_MONASTERY,
+  "Radament's Lair": region('the sewers of Lut Gholein', DESERT, 'in the sewers beneath Lut Gholein'),
+  'the Far Oasis': region('the Far Oasis', DESERT), 'the Lost City': region('the Lost City', DESERT),
+  'the Palace Cellar': INSIDE_PALACE, 'the Arcane Sanctuary': INSIDE_PALACE, "Duriel's Lair": region(TOMB, TOMB),
+  'the Flayer Jungle': region('the Flayer Jungle', JUNGLE), 'Lower Kurast': region('Lower Kurast', CITY),
+  'the Kurast Sewers': region('the sewers of Kurast', CITY, 'in the sewers beneath Kurast'),
+};
+const JUNGLE_FIELDS: ReadonlySet<string> = new Set(['the Spider Forest', 'the Flayer Jungle']);
+
+export function regionOf(place: string, doors: readonly EntranceLink[] | null): Region {
+  // Act V only ever holds a copy, so the dungeon itself is in the first three acts.
+  const link = doors?.find(d => d.entrance.act !== 5 && d.inside.dungeonName === place);
+  const door = link?.entrance ?? ENTRANCES.find(e => e.dungeonName === place);
+  if (door) {
+    const part = door.act === 1 ? WILDS : door.act === 2 ? DESERT : JUNGLE_FIELDS.has(door.fieldName) ? JUNGLE : CITY;
+    return region(door.fieldName, part, `behind a door in ${door.fieldName}`);
+  }
+  const known = REGIONS[place];
+  if (!known) throw new Error(`clues: no region for ${place}`);
+  return known;
+}
+
+export interface Stop { loc: PoolLocation; item: ItemCode; act: 1 | 2 | 3; place: string; region: Region; danger: Danger }
+
+/** How much stronger the next stop may be before Cain sends you to another part of the world. */
+const STAY_NEARBY = 2;
+
+/** Every spot that holds something you need, weakest enemies first as far as the gates allow. */
+export function road(quest: QuestPlacement, doors: readonly EntranceLink[] | null, danger: DangerMap): Stop[] {
+  const { placements, opts } = quest;
+  const required = requiredItems(quest), owned = new Set(startItems(opts));
+  const left = activeLocations(opts).flatMap((loc): Stop[] => {
+    const item = placements.get(loc.id);
+    if (!item || !required.has(item)) return [];
+    const place = spotPlace(loc);
+    return [{ loc, item, act: loc.act, place, region: regionOf(place, doors), danger: danger.spot(loc, place) }];
+  });
+  const stops: Stop[] = [];
+  while (left.length) {
+    const open = left.filter(s => canReach(s.loc, owned, opts)).sort((a, b) => a.danger[0] - b.danger[0]);
+    if (!open.length) throw new Error('clues: a needed item is out of reach');
+    const here = stops[stops.length - 1]?.region.part;
+    const next = open.find(s => s.region.part === here && s.danger[0] <= open[0].danger[0] + STAY_NEARBY) ?? open[0];
+    left.splice(left.indexOf(next), 1);
+    stops.push(next);
+    owned.add(next.item);
+  }
+  return stops;
+}
+
+/** What Cain ends every line with. */
+export function roadLine(stops: readonly Stop[]): string {
+  const parts = stops.map(s => s.region.part).filter((p, i, all) => p !== all[i - 1]);
+  const [first, ...rest] = parts;
+  if (!first) return '';
+  return `Your road, as I see it: ${first}${rest.length ? ' first' : ''}${rest.map(p => `, then ${p}`).join('')}. After that, Mephisto.`;
+}
+
+/** Levels apart before one region counts as clearly stronger than another, or than it used to be. */
+export const ORDER_GAP = 4;
+export const CHANGED_GAP = 5;
+
+/** Region names, weaker first, where the first should come before the second. */
+export function orderPairs(stops: readonly Stop[]): { easy: Stop; hard: Stop }[] {
+  const names = [...new Set(stops.map(s => s.region.name))];
+  const at = (name: string) => stops.filter(s => s.region.name === name);
+  return names.flatMap(a => names.filter(b => b !== a && at(a).every(x => at(b).every(y =>
+    y.danger[0] - x.danger[0] >= ORDER_GAP && y.danger[1] >= x.danger[1] && y.danger[2] >= x.danger[2]
+    && stops.indexOf(x) < stops.indexOf(y),
+  ))).map(b => ({ easy: at(a)[0], hard: at(b)[0] })));
+}
+
+/** Dungeons of Acts I to III that are much stronger or weaker than the base game's, by the act they are in now. */
+export function changedDungeons(doors: readonly EntranceLink[] | null, now: DangerMap, before: DangerMap): { act: number; text: string }[] {
+  return (doors ?? []).filter(d => d.entrance.act !== 5).flatMap(({ entrance, inside }) => {
+    const name = inside.dungeonName, a = before.place(name), b = now.place(name);
+    const by = (sign: 1 | -1) => sign * (b[0] - a[0]) >= CHANGED_GAP && sign * (b[1] - a[1]) >= 0 && sign * (b[2] - a[2]) >= 0;
+    if (by(1)) return [{ act: entrance.act, text: `Beware of ${name}. What lives there now is far deadlier than the old tales say.` }];
+    if (by(-1)) return [{ act: entrance.act, text: `Do not fear ${name} as the old tales do. What lives there now is far weaker.` }];
+    return [];
+  });
+}
+
+const NOTHING_HERE: Readonly<Record<1 | 2 | 3, string>> = {
+  1: 'Nothing you need to stop the Prime Evils lies near our camp. Look to other lands.',
+  2: 'Nothing you need to stop the Prime Evils lies in these deserts. Look to other lands.',
+  3: 'Nothing you need to stop the Prime Evils lies around Kurast. Look to other lands.',
+};
+/** Which item or place each retiring line is about. */
+const RETIRES: Readonly<Record<RetiringQuest, (s: Stop) => boolean>> = {
+  radament: s => s.loc.id === 'radament', taintedSun: s => s.item === 'vip', duriel: s => s.loc.id === 'duriel',
+};
+/** Hints per person: few enough that each is heard often. */
+const HINTS_EACH = 3;
+
+export interface TownInput {
+  seed: number;
+  /** The quest shuffle, or null when it is off or its hints are: then only changed dungeons are told. */
+  quest: QuestPlacement | null;
+  doors: readonly EntranceLink[] | null;
+  /** The finished seed, and the base game. */
+  danger: DangerMap;
+  vanilla: DangerMap;
+}
+
+/** vo.json key → line, for everyone in town but Cain, plus the sentence Cain ends his lines with. */
+export function townGossip({ seed, quest, doors, danger, vanilla }: TownInput): { lines: Record<string, string>; cainRoad: string } {
+  const rng = createRNG(seed ^ 0x54414c4b); // 'TALK'
+  const stops = quest ? road(quest, doors, danger) : [];
+  const pairs = rng.shuffle(orderPairs(stops));
+  const changed = rng.shuffle(changedDungeons(doors, danger, vanilla));
+  const say = (template: string, words: Record<string, string>) =>
+    template.replace(/\{(\w+)\}/g, (_, w: string) => (w === 'Easy' ? cap(words.easy) : words[w]));
+  type Hint = (p: Townsperson) => string;
+  const nudge = (s: Stop): Hint => p => say(SAYINGS[p.who].nudge, { where: s.region.where });
+  const order = ({ easy, hard }: { easy: Stop; hard: Stop }): Hint => p => say(SAYINGS[p.who].order, { easy: easy.region.name, hard: hard.region.name });
+  const once = (list: readonly Stop[]) => list.filter((s, i) => list.findIndex(o => o.region.where === s.region.where) === i);
+  const wheres = once(stops);
+
+  const lines: Record<string, string> = {};
+  for (const act of [1, 2, 3] as const) {
+    const people = TOWNSPEOPLE.filter(p => p.act === act);
+    const hints = new Map(people.map(p => [p, [] as string[]]));
+    /** Deals hints round the table, starting with whoever has the fewest. */
+    const deal = (to: Townsperson[], from: Hint[], upTo: number) => {
+      for (const hint of from) {
+        const p = to.filter(x => hints.get(x)!.length < upTo && !hints.get(x)!.includes(hint(x)))
+          .sort((a, b) => hints.get(a)!.length - hints.get(b)!.length)[0];
+        if (p) hints.get(p)!.push(hint(p));
+      }
+    };
+    const nudgers = rng.shuffle(people.filter(p => p.role === 'nudge')), warners = rng.shuffle(people.filter(p => p.role === 'warn'));
+
+    const near = rng.shuffle(wheres.filter(s => s.act === act)), far = wheres.filter(s => s.act !== act);
+    if (stops.length && !near.length) for (const p of nudgers) hints.get(p)!.push(NOTHING_HERE[act]);
+    // Everyone knows something about their own act; the first stops elsewhere come after.
+    for (let i = 0; i < nudgers.length; i++) deal(nudgers, near.map(nudge), i ? HINTS_EACH - 1 : HINTS_EACH);
+    deal(nudgers, far.slice(0, nudgers.length).map(nudge), HINTS_EACH);
+    deal(nudgers, [...far, ...far].map(nudge), HINTS_EACH - 1);
+
+    const nearby = (x: { easy: Stop; hard: Stop }) => x.easy.act === act || x.hard.act === act;
+    const orders = [...pairs.filter(nearby), ...pairs.filter(x => !nearby(x))].map(order);
+    deal(warners, changed.filter(c => c.act === act).slice(0, warners.length).map(c => () => c.text), 1);
+    deal(warners, [...orders, ...orders, ...orders], HINTS_EACH);
+    deal(warners, [...near, ...far, ...near, ...far, ...near, ...far].map(nudge), HINTS_EACH - 1);
+
+    for (const p of people) {
+      const mine = hints.get(p)!;
+      if (!mine.length) continue;
+      const retiring = (Object.entries(p.untilDone) as [RetiringQuest, readonly string[]][])
+        .map(([ends, keys]) => ({ keys, stop: stops.find(RETIRES[ends]) }));
+      // A retiring line without its item in this seed is one more place for the others.
+      const keys = rng.shuffle([...p.keys, ...retiring.flatMap(r => (r.stop ? [] : r.keys))]);
+      keys.forEach((key, i) => { lines[key] = mine[i % mine.length]; });
+      for (const r of retiring) if (r.stop) for (const key of r.keys) lines[key] = nudge(r.stop)(p);
+    }
+  }
+  return { lines, cainRoad: roadLine(stops) };
 }

@@ -49,8 +49,8 @@ export default function ExplorationFields({
           id={`${idPrefix}clues`}
           checked={hasClues && value.clues}
           onChange={v => onChange({ ...value, clues: v })}
-          label="Cain's clues"
-          tooltip="Talk to Deckard Cain in Acts I, II and III. His gossip names a place that holds something you need, dungeons you can skip and where some moved doors lead. Needs shuffled dungeon entrances, or shuffled quest items with hints on."
+          label="Clues from the townspeople"
+          tooltip="Choose Talk, then gossip, with anyone in the towns of Acts I, II and III. With shuffled quest items, some tell you which region holds something you need and others which region to leave for later. With shuffled dungeon entrances, they warn you about dungeons that got much harder. Deckard Cain names places to visit or skip, and always ends with the road to take. Only the subtitles change, not the voices. Needs shuffled dungeon entrances, or shuffled quest items with hints on."
         />
       </fieldset>
       <div className="flex items-center gap-2.5">

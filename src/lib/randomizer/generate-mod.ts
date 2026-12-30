@@ -39,7 +39,8 @@ import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { SPOTS_CLOSED_BY_GUESTS, applyGuests, contentsLevel, planGuests, withGuests } from '@/lib/randomizer/dungeon-guests';
 import { dungeonFloorLevels, matchDungeonLevels } from '@/lib/randomizer/dungeon-levels';
 import { ENTRANCE_QUEST_LINES, UNKNOWN_DUNGEON, shuffleEntrances } from '@/lib/randomizer/entrance-shuffle';
-import { cainClues } from '@/lib/randomizer/clues';
+import { cainClues, townGossip } from '@/lib/randomizer/clues';
+import { dangerMap } from '@/lib/randomizer/danger';
 import { BOUNTY_KILLS, bountyTargets } from '@/lib/bounties';
 import { shuffleNamedMonsters } from '@/lib/randomizer/named-monsters';
 import { randomizeEnemies, finalizeEnemyManifest, refreshEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
@@ -1286,12 +1287,17 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     const move = namedMonsters?.moves.find(m => m.monster === target.superunique);
     return { name: target.name, act: move?.slot.act ?? target.act, place: move?.slot.place ?? target.place, moved: !!move };
   }) : [];
+  const quest = openActsShuffle && openActs.hints
+    ? { placements: openActsShuffle.placements, opts: shuffleOptions(openActs, startingHoradricCube) } : null;
+  // Read from the finished tables, so the hints about danger count every shuffle above.
+  const gossip = exploration.clues ? townGossip({
+    seed, quest, doors: entranceLinks,
+    danger: dangerMap({ levels: levelsSrc ?? txt('levels.txt'), monstats: monstatsSrc, superuniques: suSrc }, entranceLinks),
+    vanilla: dangerMap({ levels: txt('levels.txt'), monstats: txt('monstats.txt'), superuniques: txt('superuniques.txt') }, null),
+  }) : null;
   const openActsFiles = buildOpenActsFiles({
-    dialogue: cainClues({
-      seed, clues: exploration.clues, bounty, doors: entranceLinks,
-      quest: openActsShuffle && openActs.hints
-        ? { placements: openActsShuffle.placements, opts: shuffleOptions(openActs, startingHoradricCube) } : null,
-    }),
+    dialogue: { ...gossip?.lines, ...cainClues({ seed, clues: exploration.clues, bounty, doors: entranceLinks, quest }) },
+    cainRoad: gossip?.cainRoad,
     dataDir: DATA_DIR, seed, modName, savepath, settings: openActs, shuffle: openActsShuffle,
     questLines: entranceLinks ? ENTRANCE_QUEST_LINES : undefined,
     bossNames: namedSpots && new Map(namedSpots.map(s => [s.superunique, `${s.monster}, in ${s.place}`])),

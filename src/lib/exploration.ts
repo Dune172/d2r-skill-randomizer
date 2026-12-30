@@ -8,8 +8,9 @@
  *   (src/lib/randomizer/entrance-shuffle.ts).
  * - crossActs: with entrances, 13 of those dungeons also trade places across Acts I to III, and
  *   two Act V caves are replaced (src/lib/randomizer/dungeon-guests.ts). Nothing without entrances.
- * - clues: Deckard Cain also says which places matter, which to skip and where moved
- *   doors lead (src/lib/randomizer/clues.ts). It adds to the quest-item hints.
+ * - clues: the townspeople's gossip says where to go next and what to leave for later, and
+ *   Deckard Cain also says which places matter, which to skip and where moved doors lead
+ *   (src/lib/randomizer/clues.ts). It adds to the quest-item hints.
  * - goal: 'baal' as ever, or 'bounty' (kill any five of seven named monsters first;
  *   src/lib/bounties.ts). On the honour system: the game can't check it.
  *

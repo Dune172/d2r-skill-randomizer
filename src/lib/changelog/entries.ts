@@ -18,6 +18,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.378',
+    date: 'January 2027',
+    tagline: 'The townspeople tell you where to go next',
+    notes: [
+      'Cain’s clues is now called Clues from the townspeople, and 18 more people in the towns of Acts I, II and III join in. Choose Talk, then gossip',
+      'With shuffled quest items, some of them tell you which region holds something you need, and others which region to search before another, because the enemies there are much stronger',
+      'With shuffled dungeon entrances, they also warn you about dungeons that are far deadlier, or far weaker, than in the normal game',
+      'Deckard Cain ends every line with your road: the parts of the world to visit, in order. If you missed a hint, ask him',
+      'Each person says one thing per visit to town. The hints never use numbers and never name the item. Only the subtitles change, and the voices still speak the original lines',
+      'Seeds without the option are unchanged',
+    ],
+  },
+  {
     version: 'v0.377',
     date: 'January 2027',
     tagline: 'Dungeon doors can open onto another act',

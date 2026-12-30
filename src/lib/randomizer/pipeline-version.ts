@@ -164,4 +164,6 @@
 // moves too, which re-rolls the doors.
 // v92: from pool version 3 on, an empty Tree of Inifuss drops one ordinary item for a starter
 // (OperateFn 19). The Scroll's handler ignored the click once Cain was rescued.
-export const PIPELINE_VERSION = 92;
+// v93: the clues option also rewrites the gossip of 18 townspeople, and Cain's lines end with
+// the road to take. Mods without the option are unchanged.
+export const PIPELINE_VERSION = 93;
