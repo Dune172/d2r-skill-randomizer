@@ -163,7 +163,7 @@ for (const opts of actCombos) {
       const staffGated = ['msf', 'box'].some(k => at(k) && pool.gateOf(locs.get(at(k)), opts) !== 'none');
       chains[has.duriel && staffGated ? 'long' : Object.keys(has).length ? 'short' : 'none']++;
       const tree = r.objectHandlers.get('InifussTree');
-      if (rescued && !r.placements.has('inifuss-tree') && tree !== 12) fail(`seed ${seed}: empty tree runs ${tree}`);
+      if (rescued && !r.placements.has('inifuss-tree') && tree !== 19) fail(`seed ${seed}: empty tree runs ${tree}`);
       if (!r.placements.has('tower-tome') && r.objectHandlers.get('TowerTome') !== 6) fail(`seed ${seed}: empty Moldy Tome is not vanilla`);
       if (seed <= 12) {
         const t = freshTables(), was = freshTables();

@@ -162,4 +162,6 @@
 // the item was out of reach. Challenge 18's tree is empty and unchanged. With shuffled
 // entrances, enemies take the level of their dungeon's new door and the Underground Passage
 // moves too, which re-rolls the doors.
-export const PIPELINE_VERSION = 91;
+// v92: from pool version 3 on, an empty Tree of Inifuss drops one ordinary item for a starter
+// (OperateFn 19). The Scroll's handler ignored the click once Cain was rescued.
+export const PIPELINE_VERSION = 92;

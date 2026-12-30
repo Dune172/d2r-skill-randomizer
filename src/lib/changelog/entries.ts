@@ -36,6 +36,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     tagline: 'The Tree of Inifuss works again, and dungeons fit their new doors',
     notes: [
       'Fixed: with shuffled quest items, the Tree of Inifuss couldn’t be clicked when playing a starter character, so an item hidden there was out of reach. If you are stuck on a seed, generate it again with the same options and replace the mod. Your character carries on, and everything stays where it was',
+      'If the tree holds no quest item, it now drops an ordinary one, so you can tell it has been searched',
       'Shuffled dungeon entrances: enemies now match the door. A dungeon takes on the levels of the one that used to be there, in every difficulty, bosses inside included. The Pit behind an early door is easier, and the Cave behind a late one is tougher',
       'So any Act I door can now lead to any Act I side dungeon. The Blood Moor could open onto the Forgotten Tower, with a Countess you can beat',
       'The Underground Passage now joins the entrance shuffle. Its near end can be in the Blood Moor, the Cold Plains, the Burial Grounds or the Stony Field, so you can always walk on to the Dark Wood',

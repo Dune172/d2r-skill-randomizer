@@ -1,6 +1,6 @@
 import { createRNG, type SeededRNG } from '../seed';
 import {
-  ITEMS, PLAIN_CHEST_HANDLER, activeLocations, canHost, cainRescued, canReach, fillerItems, gateOf, gateOpen, goalReached, keyItems,
+  ITEMS, ONE_ITEM_HANDLER, PLAIN_CHEST_HANDLER, activeLocations, canHost, cainRescued, canReach, fillerItems, gateOf, gateOpen, goalReached, keyItems,
   poolItems,
   type Act, type Gate, type HostModes, type ItemCode, type LocationId, type ObjectLocation, type OpenActsOptions,
   type PoolLocation,
@@ -264,8 +264,9 @@ function vacantHandler(loc: ObjectLocation, opts: OpenActsOptions, modes: HostMo
   if (loc.chest) return PLAIN_CHEST_HANDLER;
   if (loc.vacantHandler !== undefined) return loc.vacantHandler;
   if (loc.vanilla === undefined) throw new Error(`open-acts: ${loc.objectClass} has no handler for an empty slot`);
-  // With Cain rescued the Scroll's handler only plays the tree's animation.
-  if (loc.vanilla === 'bks' && (opts.pool ?? 1) >= 3 && cainRescued(opts)) return ITEMS.bks.handler!;
+  // With Cain rescued the Scroll's handler does nothing at all, so an empty tree looked broken
+  // (found in play 2026-12-30). An ordinary item shows it was searched.
+  if (loc.vanilla === 'bks' && (opts.pool ?? 1) >= 3 && cainRescued(opts)) return ONE_ITEM_HANDLER;
   // A non-chest host keeps a filler's handler (its own when its vanilla item is a filler).
   // A duplicate filler source is harmless: those handlers skip a player who has the item.
   const own = ITEMS[loc.vanilla];
