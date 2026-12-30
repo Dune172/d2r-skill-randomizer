@@ -28,6 +28,29 @@ const door = (id, label, vanilla) => {
   report(id, `${label}: ${d.fieldName} <-> ${d.dungeonName}`, wrong.length ? 'FAIL' : into.length && out.length ? 'PASS' : into.length ? 'PARTIAL' : 'NOT RUN',
     `in ${into.length}, back out ${out.length}${wrong.length ? `, wrong ${JSON.stringify(wrong)}` : ''}`);
 };
+if (doors.some(d => d.guest)) {
+  gradeGuests();
+  const width = Math.max(...results.map(r => r.status.length));
+  for (const r of results) console.log(`${r.status.padEnd(width)}  ${r.id}  ${r.what}${r.evidence ? `  - ${r.evidence}` : ''}`);
+  process.exit(0);
+}
+/** Dungeons from other acts: the level's Id says which place was entered, the mod says what is inside. */
+function gradeGuests() {
+  const abroad = doors.filter(d => d.guest !== d.dungeon);
+  const kinds = [['Stony Tomb', [55]], ['Cave, Hole or Pit', [9, 11, 12]], ['Crypt or Mausoleum', [18, 19]],
+    ['Kurast temple', [95, 96, 97, 98, 99]], ['Swampy Pit', [86]], ['Arachnid Lair', [84]]];
+  kinds.forEach(([kind, guests], i) => {
+    const used = abroad.filter(d => guests.includes(d.guest)).map(d => {
+      const n = (from, to) => steps.filter(s => s.from === from && s.to === to).length;
+      return { d, into: n(d.field, d.dungeon), out: n(d.dungeon, d.field), down: d.second ? n(d.dungeon, d.second) : null, up: d.second ? n(d.second, d.dungeon) : null };
+    }).filter(u => u.into);
+    const full = used.some(u => u.out && (u.down === null || (u.down && u.up)));
+    report(`G${i + 1}`, `${kind} in another place`, full ? 'PASS' : used.length ? 'PARTIAL' : 'NOT RUN',
+      used.map(u => `${u.d.fieldName}: in ${u.into}, out ${u.out}${u.down === null ? '' : `, down ${u.down}, up ${u.up}`}`).join('; '));
+  });
+  report('G7', 'Every door used led where it should', wrongIn.length + wrongOut.length ? 'FAIL' : steps.length ? 'PASS' : 'NOT RUN', JSON.stringify([...wrongIn, ...wrongOut]));
+  report('V1', 'By eye: rooms, light, sound, automap, area name, door text', 'CHECK');
+}
 door('E1', 'Cave door, four directions', 8);
 door('E2', 'Den of Evil behind another cave', 9);
 door('E3', 'Crypt door', 18);

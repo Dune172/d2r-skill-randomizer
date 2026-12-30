@@ -77,4 +77,27 @@ Tested on 2026-12-30 in its own mod (seed 228): a dungeon moved to another act b
 
 The dumps are in `%LOCALAPPDATA%\Temp\BlizzardError`. Tries 1 and 2: `Unrecoverable internal error` at D2R.exe+0x37AB79 (build 95032), with a position inside the moved dungeon that is right for each try's offset, so where it stands on the map is not the cause. Try 3: a read of address 0 at D2R.exe+0x2F5748. Two separate faults, then, the first one gone once the dungeon's own act had been visited. What either function was doing is not known.
 
-Not tried: leaving every level in its act and giving it another dungeon's look instead (`LevelType`, `Pal`, `Warp`, monsters, and its row in lvlmaze.txt). D2R's own Act V levels 133-137 use tile sets of other acts. Quest chests and fixed named monsters would stay behind.
+The likely reason, read from classic source and not proven in D2R: the game works out a level's act from its Id (`DRLG_GetActNoFromLevelId`), not from the `Act` column, so it looks for the dungeon on the wrong act's map.
+
+## Dungeons from other acts session
+Go/no-go for `src/lib/randomizer/dungeon-guests.ts`, on seed 1440. Every level keeps its Id and act, and the contents trade places: tiles, maze, rooms, monsters, light and name.
+
+1. Build: `node scripts/open-acts-spike/build-world-test.mjs "<D2R>/mods" --guests`, copy both saves in `mods/d2rr_guests_test/starter-saves/` to `Saved Games/Diablo II Resurrected/mods/d2rr_guests_test/`, and `node scripts/open-acts-spike/build-observe.mjs`.
+2. `powershell -ExecutionPolicy Bypass -File scripts\open-acts-spike\run-session.ps1 -Guests` starts the watcher and the game.
+3. Load **Explorer** in Normal, go in each door and walk back out. Start with G1, before visiting any other act:
+
+| Check | Waypoint | Door | Inside |
+|---|---|---|---|
+| G1 | Cold Plains | the cave | Stony Tomb; go in twice, and once out by town portal and back |
+| G5 | Black Marsh | the hole or the tower | Swampy Pit, two floors; the other door is the Den of Evil |
+| G4 | Stony Field | the passage's cave | Disused Reliquary, one room |
+| G2 | Lost City | the tomb | the Hole, two floors |
+| G3, G6 | Kurast Bazaar | both temples | Arachnid Lair and the Mausoleum |
+| G3 | Crystalline Passage | the side cave | the Crypt |
+
+4. By eye (V1): walls and light, automap, area name, sound. Press G once inside a dungeon for the old graphics.
+5. Quit D2R. The grades print and are saved in `logs/`.
+
+If G1 crashes, the whole idea is out. If only one kind of dungeon does, take that kind out of `GUESTS`.
+
+Played on 2026-12-30: **G1 passed** (in three times, out twice by the door and once by town portal, in a fresh game with no other act visited), so contents can be swapped across acts. G5 half: in and out of the Swampy Pit's first floor three times, stairs not taken. G2, G3, G4 and G6 not played yet, so second floors, fixed-map temples, mazes moved to a free map square and Act V places are unproven in game.
