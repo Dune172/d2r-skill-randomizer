@@ -64,6 +64,14 @@ const sections: { heading: string; items: QA[] }[] = [
       {
         q: 'Do class-specific skills still work on other classes?',
         text: 'Most skills work anywhere. A few only function on their own class because of how the game engine handles them, such as Assassin claw skills or Barbarian Whirlwind. Those stay on their own class, and if one is left out of a tree a working stand-in skill takes its place, so no slot is dead.',
+        body: (
+          <>
+            Most skills work anywhere. A few only function on their own class because of how the game engine
+            handles them, such as Assassin claw skills or Barbarian Whirlwind. Those stay on their own class, and
+            if one is left out of a tree a working stand-in skill takes its place, so no slot is dead. The{' '}
+            <Link href="/guide/off-class-skills">off-class skills guide</Link> explains which skills stay home and why.
+          </>
+        ),
       },
       {
         q: 'How do seeds work?',

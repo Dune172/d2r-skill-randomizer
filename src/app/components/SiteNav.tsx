@@ -15,7 +15,10 @@ const guideLinks: MenuLink[] = [
   { href: '/guide/install', label: 'Install Guide', external: false },
   { href: '/faq', label: 'FAQ', external: false },
   { href: '/mutations', label: 'Mutations Guide', external: false },
+  { href: '/guide/off-class-skills', label: 'Off-Class Skills', external: false },
+  { href: '/guide/d2r-skill-data', label: 'Modding Notes', external: false },
   { href: '/multiplayer', label: 'Multiplayer Guide', external: false },
+  { href: '/guide', label: 'All Guides', external: false },
 ];
 
 const communityLinks: MenuLink[] = [

@@ -9,20 +9,20 @@ export const dynamic = 'force-static';
 
 
 export const metadata: Metadata = {
-  title: 'Generate Your D2R Randomizer Mod',
+  title: { absolute: 'D2R Randomizer Generator: Shuffle Skills, Monsters & Items' },
   description:
-    'Enter a seed to generate a free D2R Randomizer mod for Diablo 2 Resurrected. Download your randomized skill tree mod in seconds.',
+    'Make a free Diablo 2 Resurrected randomizer mod from any seed. Shuffle skills between classes, plus optional monsters, item stats and quest items.',
   alternates: {
     canonical: '/generate',
   },
   openGraph: {
-    title: 'Generate Your D2R Randomizer Mod',
-    description: 'Enter a seed to generate a free D2R Randomizer mod for Diablo 2 Resurrected. Download your randomized skill tree mod in seconds.',
+    title: 'D2R Randomizer Generator: Shuffle Skills, Monsters & Items',
+    description: 'Make a free Diablo 2 Resurrected randomizer mod from any seed. Shuffle skills between classes, plus optional monsters, item stats and quest items.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Generate Your D2R Randomizer Mod',
-    description: 'Enter a seed to generate a free D2R Randomizer mod for Diablo 2 Resurrected. Download your randomized skill tree mod in seconds.',
+    title: 'D2R Randomizer Generator: Shuffle Skills, Monsters & Items',
+    description: 'Make a free Diablo 2 Resurrected randomizer mod from any seed. Shuffle skills between classes, plus optional monsters, item stats and quest items.',
   },
 };
 
@@ -96,7 +96,8 @@ export default function GeneratePage() {
 
         <h3 className="font-cinzel font-semibold text-[#e8c87a] tracking-[0.05em] mt-7 mb-2">Options</h3>
         <p className="mb-4">
-          Optional settings let you shuffle ordinary monster families between acts, remove skill
+          Optional settings let you shuffle ordinary monster families between acts, reroll the stats on unique
+          items, set items and runewords, open later acts from the start and hide the quest items in new places, remove skill
           prerequisites, boost experience per difficulty, start with a Teleport staff or Horadric Cube, give
           every mercenary an aura, or hide the chat box. Hover or tap the ⓘ next to any option for details.
         </p>

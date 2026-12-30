@@ -81,10 +81,19 @@ export default function ContentPage({
   );
 }
 
+/**
+ * The <title> for a page. The layout adds " | D2R Randomizer"; skip that when the title
+ * already names the site or the result would be cut off in search results (about 60 characters).
+ */
+export function pageTitle(title: string) {
+  const suffixed = `${title} | D2R Randomizer`;
+  return title.includes('D2R Randomizer') || suffixed.length > 60 ? { absolute: title } : title;
+}
+
 /** Builds page metadata the same way the existing guide pages do. */
 export function contentMetadata(path: string, title: string, description: string) {
   return {
-    title,
+    title: pageTitle(title),
     description,
     alternates: { canonical: path },
     openGraph: { title, description, url: path },

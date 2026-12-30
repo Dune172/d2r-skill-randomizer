@@ -16,7 +16,7 @@ const softwareSchema = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'D2R Randomizer',
-  description: 'Free skill randomizer mod for Diablo 2 Resurrected. Shuffles all 8 class skill trees for unique playthroughs.',
+  description: 'Free randomizer mod for Diablo 2 Resurrected. Shuffles skills across all 8 classes, plus optional monsters, item stats and quest items.',
   url: 'https://d2rrandomizer.com',
   applicationCategory: 'GameApplication',
   operatingSystem: 'Windows',
@@ -42,7 +42,7 @@ const faqSchema = {
       name: 'What does the D2R Randomizer shuffle?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'The randomizer shuffles all 8 class skill trees — Sorceress, Necromancer, Amazon, Paladin, Barbarian, Druid, Assassin, and Warlock. Each seed moves entire skill trees between classes, reassigns synergies, and adjusts prerequisites.',
+        text: 'Every seed gives each class three new skill tree layouts filled with skills from all eight classes: Sorceress, Necromancer, Amazon, Paladin, Barbarian, Druid, Assassin and Warlock. Synergies and prerequisites are rebuilt to match. You can also shuffle monsters between acts, reroll item stats and hide the quest items in new places.',
       },
     },
     {
@@ -50,7 +50,7 @@ const faqSchema = {
       name: 'How do seeds work?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'A seed is a number that determines which skill trees each class receives. The same seed always produces the same result. You can share a seed with friends so everyone plays the same randomized version.',
+        text: 'A seed is a number that decides every random choice. The same seed with the same options always makes the same mod, so you can share one with friends and everyone plays the same run.',
       },
     },
     {
@@ -67,39 +67,56 @@ const faqSchema = {
 const features = [
   {
     icon: '⚔',
-    title: '8 Class Trees Shuffled',
-    desc: 'Every skill tree from all eight classes gets redistributed. Your Sorceress might cast Barbarian war cries or your Necromancer might wield Amazon bows.',
-  },
-  {
-    icon: '🧬',
-    title: 'Full Synergy Remap',
-    desc: 'Synergy formulas are recalculated for every shuffled tree. Nothing breaks.',
+    title: 'Skills From Every Class',
+    desc: 'Each class gets three new tree layouts and skills from all eight classes. Your Sorceress might shout war cries while your Necromancer fires a bow.',
   },
   {
     icon: '🔗',
-    title: 'Prerequisite Logic',
-    desc: 'Prerequisites are reassigned by grid position so skill progression always makes sense — no dead-end paths.',
+    title: 'Trees That Still Work',
+    desc: 'Synergies point at skills you actually have, and prerequisites are rebuilt so every skill can be reached.',
+  },
+  {
+    icon: '👹',
+    title: 'Monster Shuffle',
+    desc: 'Optional: monster families trade places between acts, with stats and rewards rebalanced for their new areas.',
+  },
+  {
+    icon: '💍',
+    title: 'Random Item Stats',
+    desc: 'Optional: reroll the stats on uniques, set items and runewords. Each one is swapped for a stat of similar strength.',
+  },
+  {
+    icon: '🗝',
+    title: 'Open Acts and Quest Items',
+    desc: 'Optional: start with later acts open and hunt for quest items hidden in new places, with hints from the NPCs in town.',
+  },
+  {
+    icon: '🛠',
+    title: 'Class Builder',
+    desc: 'Design one class by hand, every skill slot included, and let the other seven randomize from what is left.',
+  },
+  {
+    icon: '🌐',
+    title: 'Archipelago Multiworld',
+    desc: 'In preview: your skill points become items scattered across everyone’s games in an Archipelago multiworld.',
   },
   {
     icon: '🔢',
     title: 'Shareable Seeds',
-    desc: 'Every seed is deterministic. Share a number with friends and everyone gets the exact same randomized trees.',
+    desc: 'Pick a number and download a ready-to-install ZIP. The same seed and options give your friends the exact same run.',
   },
   {
     icon: '🛡',
-    title: 'Works Offline Only',
-    desc: 'Completely safe for your Battle.net account. The mod runs in single-player or offline mode — it never touches online characters.',
-  },
-  {
-    icon: '⚡',
-    title: 'One-Click Download',
-    desc: 'Enter a seed, click generate. Download a ready-to-install mod ZIP in seconds. No tools or manual editing required.',
+    title: 'Offline Only',
+    desc: 'Play single-player, or TCP/IP with offline characters. Never use the mod with Battle.net online characters.',
   },
 ];
 
 const guides = [
   { href: '/guide/install', label: 'Install Guide', desc: 'Install a mod on Battle.net, Steam or Game Pass, check it loaded, and fix common problems.' },
   { href: '/mutations', label: 'Mutations Guide', desc: 'What every challenge mutation does, with strategy tips for each one.' },
+  { href: '/guide/off-class-skills', label: 'Off-Class Skills', desc: 'Why some skills stay with their class, what broke when we moved them, and tips for borrowed-skill builds.' },
+  { href: '/guide/d2r-skill-data', label: 'Modding Notes', desc: 'How D2R skill data really works: row numbers, name-keyed tables, tab labels, animation timing.' },
   { href: '/multiplayer', label: 'Multiplayer Guide', desc: 'Play a seed with friends over TCP/IP using D2RLoader.' },
   { href: '/about', label: 'About the Project', desc: 'Who makes D2R Randomizer, how the shuffle works, and how the site is funded.' },
 ];
@@ -160,7 +177,7 @@ export default function Home() {
           D2R Randomizer
         </h1>
         <h2 className="font-cinzel text-sm md:text-base text-[#a87830] tracking-[0.06em] mb-6">
-          A Free Skill Randomizer Mod for Diablo 2: Resurrected
+          A free Diablo 2: Resurrected mod that shuffles skills, monsters, items and quests
         </h2>
 
         {/* CTAs */}
