@@ -18,6 +18,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.372',
+    date: 'January 2027',
+    tagline: 'Expedition: a new preset where named monsters trade places and the quest items are hidden',
+    notes: [
+      'New option: Shuffle named monsters (experimental), on the Generate page and in the Class Builder. 28 named monsters such as Bishibosh, Fangskin and Pindleskin trade places across all five acts',
+      'A moved monster is brought to the level of its new home and keeps its own kind of pack. Spellcasters never move far below their own level, because their spells would hit too hard',
+      'Loot stays with the place, not the monster. The Teleport Staff still drops in the Den of Evil, whoever lives there now. Quest monsters such as the Countess, Radament and the Council never move',
+      'New preset: Expedition (experimental). The quest-item hunt from Open Acts, with ordinary monsters moved between acts and named monsters trading places. With bosses holding quest items, you have to find out who is guarding what',
+      'The spoiler file quest-shuffle.json names the monster and the place, and exploration.json lists every named monster that moved. Turn off the quest shuffle’s spoiler file and both are left out',
+      'Not available in Race Mode or challenges yet. Seeds you already have don’t change',
+      'Fixed: the Open Acts checkboxes in the Class Builder did nothing when clicked. They changed the Random Seed form instead',
+    ],
+  },
+  {
     version: 'v0.371',
     date: 'January 2027',
     // Hidden until the bigger pool goes live (QUEST_SHUFFLE_LAUNCH), so merging early reveals nothing.

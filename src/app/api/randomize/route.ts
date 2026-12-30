@@ -20,6 +20,7 @@ import { leftOutCacheSegment, normalizeLeftOutClasses, normalizeOwnClassSkills, 
 import { normalizeItemRando, itemRandoCacheSegment, itemRandoFeatureKeys } from '@/lib/item-rando';
 import { DEFAULT_MOD_EXTRAS, modExtrasCacheSegment, modExtrasFeatureKeys, normalizeModExtras } from '@/lib/mod-extras';
 import { DEFAULT_QOL, normalizeQol, qolCacheSegment, qolFeatureKeys } from '@/lib/qol';
+import { DEFAULT_EXPLORATION, explorationCacheSegment, explorationFeatureKeys, normalizeExploration } from '@/lib/exploration';
 import { DEFAULT_OPEN_ACTS, normalizeOpenActs, openActsCacheSegment, openActsFeatureKeys, withLaunchedPool } from '@/lib/randomizer/open-acts/options';
 import { recordFeatures } from '@/lib/feature-stats';
 import { resolveStartingPresents, startingPresentsCacheSegment } from '@/lib/challenge/early-presents';
@@ -119,6 +120,9 @@ export async function POST(request: NextRequest) {
     // A hand-built class would be erased by Race Mode's Prayer filler, so it is
     // forced off for builds too — mirrored in /api/download.
     const raceMode = classBuild || weeklyEnabled || forgottenArts ? false : (body.raceMode !== false);
+    // Exploration options (src/lib/exploration.ts): off for challenges and Race Mode.
+    // Mirrored in /api/download so the cache keys agree.
+    const exploration = weeklyEnabled || forgottenArts ? DEFAULT_EXPLORATION : normalizeExploration(body, raceMode);
     const enemyShuffle = weeklyEnabled ? challengeRandomizesMonsters(weekNumber) : body.enemyShuffle === true;
     // Open Acts is a main-generator option: challenges and Class Builder mods never get it.
     // Mirrored in /api/download so the cache keys agree.
@@ -159,6 +163,7 @@ export async function POST(request: NextRequest) {
       ...(shuffleAmount < 100 ? [`shuffle:${shuffleAmount}`] : []),
       ...modExtrasFeatureKeys(extras),
       ...qolFeatureKeys(qol),
+      ...explorationFeatureKeys(exploration),
       ...skillMixFeatureKeys(ownClassSkills, leftOutClasses),
       ...baseGameFeatureKeys(baseGame),
       ...(weeklyEnabled ? [] : itemRandoFeatureKeys(itemRando)), // counts players' picks
@@ -180,7 +185,8 @@ export async function POST(request: NextRequest) {
         + openActsCacheSegment(openActs) + mutationCacheSegment(customMutations) + skillPointsCacheSegment(skillPoints)
         + shuffleAmountCacheSegment(shuffleAmount) + modExtrasCacheSegment(extras) + baseGameCacheSegment(baseGame)
         + itemRandoCacheSegment(itemRando) + startingPresentsCacheSegment(startingPresents)
-        + ownClassSkillsCacheSegment(ownClassSkills) + leftOutCacheSegment(leftOutClasses) + qolCacheSegment(qol),
+        + ownClassSkillsCacheSegment(ownClassSkills) + leftOutCacheSegment(leftOutClasses) + qolCacheSegment(qol)
+        + explorationCacheSegment(exploration),
       classBuild?.code,
     );
     const ready = { seed, status: 'ready', ...(classBuild ? { build: classBuild.code, modName: baseGameModName(classBuild.modName, baseGame) } : {}) };
@@ -255,6 +261,7 @@ export async function POST(request: NextRequest) {
       qol,
       raceMode,
       enemyShuffle,
+      exploration,
       baseGame,
       itemRando,
       openActs,

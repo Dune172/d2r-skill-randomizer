@@ -36,6 +36,7 @@ import { challengeItemRando, challengeMonsterSelection } from '@/lib/challenge/r
 import { buildZip } from '@/lib/zip-builder';
 import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
+import { shuffleNamedMonsters } from '@/lib/randomizer/named-monsters';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { addMonsterCopyPetRows, type MonsterCopy } from '@/lib/randomizer/monster-pets';
 import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
@@ -53,11 +54,12 @@ import { activeClassDefs } from '@/lib/randomizer/config';
 import { baseGameModName, baseGameSavepath, BASE_GAME_README } from '@/lib/base-game';
 import { applySkillPoints } from '@/lib/skill-points';
 import { DEFAULT_QOL, applyStatPoints, applyTownSkills, type QolOptions } from '@/lib/qol';
+import { DEFAULT_EXPLORATION, type ExplorationOptions } from '@/lib/exploration';
 import { shuffleShareOf } from '@/lib/shuffle-amount';
 import { DEFAULT_MOD_EXTRAS, openClassItems, type ModExtras } from '@/lib/mod-extras';
 import { scaleExperienceRows } from '@/lib/randomizer/experience-scaler';
 import { applyMutations, preApplyMagicAffixMutationsFor, getMutationExcludedSkillsFor, hasMutation } from '@/lib/randomizer/mutations';
-import { KRAMPUS_NAME_KEY, KRAMPUS_HELPER_KEY, presentSaveItem } from '@/lib/randomizer/mutations/krampus';
+import { KRAMPUS_NAME_KEY, KRAMPUS_HELPER_KEY, KRAMPUS_SPAWNS, presentSaveItem } from '@/lib/randomizer/mutations/krampus';
 import { krampusAssetFiles, useKrampusUnit, monsterStringsWithKrampus, presentAssetFiles, itemNamesWithPresent, uniqueGraphicsWithPresent } from '@/lib/krampus-assets';
 import { MUTATIONS } from '@/lib/mutations/registry';
 import { mutationSavepathSuffix } from '@/lib/mutations/custom';
@@ -117,6 +119,8 @@ export interface GenerateModOptions {
   qol?: QolOptions;
   raceMode: boolean;
   enemyShuffle: boolean;
+  /** Named monster shuffle (src/lib/exploration.ts); absent is off. Challenges, Race Mode and AP never set it. */
+  exploration?: ExplorationOptions;
   /**
    * A mod for players without Reign of the Warlock (src/lib/base-game.ts): built from the
    * base-game tables (data/txt/base/), written to data/global/excel/base/, with the Warlock
@@ -160,6 +164,13 @@ function readMonsterGraphics(): Record<string, string> {
     .replace(/^﻿/, '')) as Record<string, string>;
 }
 
+/** English names of the game's monster string keys (Boneash → Bone Ash). */
+function readMonsterNames(): Map<string, string> {
+  const entries = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'local', 'strings', 'monsters.json'), 'utf8')
+    .replace(/^\uFEFF/, '')) as { Key: string; enUS: string }[];
+  return new Map(entries.map(e => [e.Key, e.enUS]));
+}
+
 export async function generateMod(seed: number, opts: GenerateModOptions): Promise<GenerateModResult> {
   const {
     classBuild,
@@ -188,6 +199,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     qol: qolOpt = DEFAULT_QOL,
     raceMode,
     enemyShuffle,
+    exploration = DEFAULT_EXPLORATION,
     baseGame = false,
     itemRando = 0,
     openActs,
@@ -209,6 +221,9 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   if (baseGame && (ap || weeklyEnabled || forgottenArts || mutationIds.length
     || openActs.acts.length || openActs.shuffle)) {
     throw new Error('A base-game mod cannot be combined with challenges, mutations, Open Acts or Archipelago');
+  }
+  if (exploration.namedMonsters && (ap || weeklyEnabled || forgottenArts || raceMode)) {
+    throw new Error('The exploration options cannot be combined with challenges, Race Mode or Archipelago');
   }
   const gameData: GameData = baseGame ? 'base' : 'rotw';
   const txt = (filename: string) => loadTxtFile(filename, gameData);
@@ -854,6 +869,20 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'hd', 'character', 'monsters.json'), 'utf8')),
     summonIds, weeklyEnabled ? challengeMonsterSelection(weekNumber) : undefined,
   ) : null;
+  // Named monsters trade places. Before the passes below, so their copies get the same
+  // skill remap, substitute strip, players and XP scaling as every other monster.
+  const suSrc = txt('superuniques.txt');
+  // monster id → HD token: shared by every step that adds monster rows.
+  let monsterGraphics: Record<string, string> | undefined = enemies?.graphics;
+  if (exploration.namedMonsters && !monsterGraphics) monsterGraphics = readMonsterGraphics();
+  const namedMonsters = exploration.namedMonsters && monsterGraphics ? shuffleNamedMonsters({
+    seed, monstats: monstatsSrc, monstats2: txt('monstats2.txt'), missiles: txt('missiles.txt'),
+    superuniques: suSrc, graphics: monsterGraphics,
+    reserved: hasMutation(mutationIds, 'krampus') ? new Set(KRAMPUS_SPAWNS.map(s => s.superunique)) : undefined,
+  }) : null;
+  // The act each copied monster now lives in, which its scaling goes by.
+  const destinationActs = namedMonsters
+    ? new Map([...(enemies?.destinationActs ?? []), ...namedMonsters.destinationActs]) : enemies?.destinationActs;
   // Remap Skill1–8 numeric IDs to match the new row positions in skills.txt
   let scaledMonRows = remapMonstatsSkillIds(monstatsSrc.headers, monstatsSrc.rows, idMapping);
   // Strip from every monster any Skill1-8 slot whose skill was substituted this
@@ -868,13 +897,12 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   pointMonstersAtCopies({ headers: monstatsSrc.headers, rows: scaledMonRows }, changedRows, mercCopies);
   scaledMonRows = stripSubstitutedMonsterSkills(monstatsSrc.headers, scaledMonRows, substitutedSkillNames);
   if (playersEnabled && playersCount > 1)
-    scaledMonRows = scaleMonstats(monstatsSrc.headers, scaledMonRows, playersCount, playersActs, summonIds, enemies?.destinationActs);
+    scaledMonRows = scaleMonstats(monstatsSrc.headers, scaledMonRows, playersCount, playersActs, summonIds, destinationActs);
   if (xpMultiplier > 1)
-    scaledMonRows = scaleExperienceRows(monstatsSrc.headers, scaledMonRows, xpMultiplier, xpActs, xpDifficulties, summonIds, enemies?.destinationActs);
+    scaledMonRows = scaleExperienceRows(monstatsSrc.headers, scaledMonRows, xpMultiplier, xpActs, xpDifficulties, summonIds, destinationActs);
   monstatsSrc.rows = scaledMonRows;
 
   // Step 11c: superuniques — Corpsefire TC drop (always included in zip)
-  const suSrc = txt('superuniques.txt');
   const tcSrc = txt('treasureclassex.txt');
   if (startingTeleportStaff) {
     applyBloodRavenQuestDrop(suSrc.headers, suSrc.rows, tcSrc.headers, tcSrc.rows, teleportStaffDropSource);
@@ -912,8 +940,6 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let mutationPropertiesTxt: string | undefined;
   let monsterStringsJson: string | undefined;
   let mutationAssets: Map<string, Buffer> | undefined;
-  // monster id → HD token. The enemy shuffle's map when it ran; Krampus needs one either way.
-  let monsterGraphics: Record<string, string> | undefined = enemies?.graphics;
 
   if (mutationIds.length) {
     const expSrc = txt('experience.txt');
@@ -939,7 +965,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
 
     applyMutations(mutationIds, {
       weekNumber,
-      monsterDestinationActs: enemies?.destinationActs,
+      monsterDestinationActs: destinationActs,
       monstats:      monstatsSrc,
       charstats:     charstats,
       skills:        skillsTxt,
@@ -1024,6 +1050,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     // bound (monster-pets.ts). Base-game tables have no bind rows, so nothing to add there.
     const copies: MonsterCopy[] = [
       ...(enemies?.manifest.profiles.map(p => ({ id: p.id, source: p.source })) ?? []),
+      ...(namedMonsters?.copies ?? []),
       ...auras.flatMap(a => a.copyOf ? [{ id: a.monster, source: a.copyOf }] : []),
     ];
     if (copies.length && !baseGame) {
@@ -1207,8 +1234,15 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     : (openActs.acts.length ? openActsSavepath(modName, raceMode ? pickRaceClassCode(seed) : null)
       : raceMode ? `${modName}${pickRaceClassCode(seed, baseGame)}`
       : baseGameSavepath('D2RRandomizer', baseGame)) + mutationSavepathSuffix(customMutations);
+  // Named monsters: who is where, for the spoiler files. The quest shuffle's spoiler setting
+  // covers this list too.
+  const monsterNames = namedMonsters ? readMonsterNames() : null;
+  const namedSpots = namedMonsters?.moves.map(m => ({
+    superunique: m.slot.superunique, monster: monsterNames?.get(m.nameKey) ?? m.monster, act: m.slot.act, place: m.slot.place,
+  }));
   const openActsFiles = buildOpenActsFiles({
     dataDir: DATA_DIR, seed, modName, savepath, settings: openActs, shuffle: openActsShuffle,
+    bossNames: namedSpots && new Map(namedSpots.map(s => [s.superunique, `${s.monster}, in ${s.place}`])),
     // An Archipelago slot plays one class: only its character is made.
     startWithCube: startingHoradricCube,
     raceClassCode: raceMode ? pickRaceClassCode(seed) : ap ? ap.characterClass : null,
@@ -1287,6 +1321,9 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     monsterStringsJson,
     mutationAssets,
     enemyManifestJson: enemies ? JSON.stringify(enemies.manifest, null, 2) : undefined,
+    explorationJson: namedSpots && (!openActs.shuffle || openActs.spoiler) ? JSON.stringify({
+      seed, namedMonsters: namedSpots.map(({ monster, act, place }) => ({ monster, act, place })),
+    }, null, 2) : undefined,
     inventorySpellsJson,
     globalSkillIcons,
     inventorySpellAssets,

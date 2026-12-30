@@ -16,7 +16,7 @@ const REAL = new Set([
   '@/lib/mutations/custom', '@/lib/mutations/registry', '@/lib/skill-points',
   '@/lib/shuffle-amount', '@/lib/mod-extras', '@/lib/base-game', '@/lib/item-rando',
   '@/lib/randomizer/open-acts/options', '@/lib/challenge/early-presents', '@/lib/challenge/week',
-  '@/lib/skill-mix', '@/lib/randomizer/config', '@/lib/qol',
+  '@/lib/skill-mix', '@/lib/randomizer/config', '@/lib/qol', '@/lib/exploration',
 ]);
 function load(file, dependencies = {}) {
   const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -328,6 +328,38 @@ test('generation and download agree on the QoL key, and challenges ignore it', a
     body: JSON.stringify({ seed: 42, statPoints: 10, townSkills: true, leftClick: true, weeklyChallenge: { enabled: true } }),
   }));
   assert.ok(challengeKey && !/:stat|:town|:lclick/.test(challengeKey), challengeKey);
+});
+
+test('generation and download agree on the exploration key; Race Mode and challenges ignore it', async () => {
+  const exploration = load('src/lib/exploration.ts');
+  const generated = async body => {
+    let key;
+    const route = load('src/app/api/randomize/route.ts', {
+      '@/lib/randomizer/open-acts/options': openActsOptions,
+      '@/lib/challenge/week': { getCurrentWeekNumber: () => 20 },
+      '@/lib/challenge/rules': challengeRules,
+      '@/lib/zip-cache': { makeCacheKey: (...args) => JSON.stringify(args), withBuildSegment: k => k, hasCached: k => { key = k; return true; } },
+      '@/lib/randomizer/mutations': { isMutationActiveForWeek: () => false },
+      '@/lib/feature-stats': { recordFeatures() {} },
+    });
+    await route.POST(new Request('http://localhost/api/randomize', { method: 'POST', body: JSON.stringify({ seed: 42, ...body }) }));
+    assert.ok(key);
+    return key;
+  };
+  const downloaded = async query => {
+    let key;
+    await downloadRoute(k => { key = k; return Buffer.from('cached'); }).GET(new Request(`http://localhost/api/download?seed=42${query}`));
+    return key;
+  };
+  const on = '&' + exploration.explorationParams({ namedMonsters: true }).join('&');
+  const casual = await generated({ raceMode: false, namedMonsters: true });
+  assert.match(casual, /:named/);
+  assert.equal(await downloaded(`&raceMode=0${on}`), casual);
+  assert.notEqual(await generated({ raceMode: false }), casual);
+  // A race link that carries the option anyway gives the plain race mod on both routes.
+  assert.equal(await generated({ raceMode: true, namedMonsters: true }), await generated({ raceMode: true }));
+  assert.equal(await downloaded(on), await generated({ raceMode: true }));
+  assert.doesNotMatch(await generated({ raceMode: false, namedMonsters: true, weeklyChallenge: { enabled: true } }), /:named/);
 });
 
 test('challenge 15 starts September 21; rollout follows absolute challenge number across rotations', () => {

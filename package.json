@@ -22,6 +22,8 @@
     "test:mercs": "node --test scripts/verify-merc-monster-skills.mjs",
     "test:binddemon": "node --test scripts/verify-bind-demon.mjs",
     "test:enginerefs": "node --test scripts/verify-engine-refs.mjs",
+    "test:named": "node --test scripts/verify-named-monsters.mjs",
+    "test:exploration": "node --test scripts/verify-exploration.mjs",
     "start": "VIPS_CONCURRENCY=2 UV_THREADPOOL_SIZE=4 next start"
   },
   "dependencies": {

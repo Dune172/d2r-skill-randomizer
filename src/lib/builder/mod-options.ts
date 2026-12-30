@@ -13,6 +13,7 @@ import { encodeMutationParam, normalizeMutationIds, parseMutationParam } from '@
 import { normalizeSkillPoints, parseSkillPoints, skillPointsParam } from '@/lib/skill-points';
 import { DEFAULT_MOD_EXTRAS, modExtrasFromParams, modExtrasParams } from '@/lib/mod-extras';
 import { DEFAULT_QOL, normalizeStatPoints, qolFromParams, qolParams } from '@/lib/qol';
+import { DEFAULT_EXPLORATION, explorationFromParams, explorationParams } from '@/lib/exploration';
 import { baseGameFromParams, baseGameParams } from '@/lib/base-game';
 import { itemRandoParam, normalizeItemRando, parseItemRando, type ItemRandoLevel } from '@/lib/item-rando';
 
@@ -50,6 +51,8 @@ export interface ModOptions {
   /** Unique, set and runeword properties: 0 vanilla, 1 partly, 2 fully random (src/lib/item-rando.ts). */
   itemRando: ItemRandoLevel;
   enemyShuffle: boolean;
+  /** Named monsters trade places (src/lib/exploration.ts). */
+  namedMonsters: boolean;
   openActs: OpenActsSettings;
   /** Player-picked mutation ids (sorted). */
   mutations: number[];
@@ -78,6 +81,7 @@ export const DEFAULT_MOD_OPTIONS: ModOptions = {
   baseGame: false,
   itemRando: 0,
   enemyShuffle: false,
+  ...DEFAULT_EXPLORATION,
   openActs: DEFAULT_OPEN_ACTS,
   mutations: [],
 };
@@ -124,6 +128,7 @@ export function optionParams(opts: ModOptions): string {
     ...baseGameParams(opts.baseGame),
     itemRandoParam(opts.itemRando),
     opts.enemyShuffle && 'enemyShuffle=1',
+    ...explorationParams(opts),
     openActsToParams(normalizeOpenActs(opts.openActs)).slice(1),
     opts.mutations.length > 0 && `mut=${encodeMutationParam(opts.mutations)}`,
   ].filter(Boolean).map(p => `&${p}`).join('');
@@ -161,6 +166,7 @@ export function parseModOptions(p: URLSearchParams): ModOptions {
     baseGame: baseGameFromParams(name => p.get(name)),
     itemRando: parseItemRando(p.get('items')),
     enemyShuffle: p.get('enemyShuffle') === '1',
+    ...explorationFromParams(name => p.get(name), false), // builds have no Race Mode
     openActs: openActsFromParams(name => p.get(name)),
     mutations: parseMutationParam(p.get('mut')),
   };
@@ -189,6 +195,7 @@ export function buildRandomizeBody(code: string, opts: ModOptions): string {
     baseGame: opts.baseGame,
     itemRando: normalizeItemRando(opts.itemRando),
     enemyShuffle: opts.enemyShuffle,
+    namedMonsters: opts.namedMonsters,
     openActs: normalizeOpenActs(opts.openActs),
     mutations: normalizeMutationIds(opts.mutations),
   });

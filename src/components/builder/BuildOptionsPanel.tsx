@@ -5,6 +5,7 @@ import { Tip, Checkbox, ActPillRow, SectionDivider } from './FormControls';
 import type { ModOptions } from '@/lib/builder/mod-options';
 import { openActsLabel } from '@/lib/randomizer/open-acts/options';
 import OpenActsFields from '../OpenActsFields';
+import ExplorationFields from '../ExplorationFields';
 import MutationPicker from '../mutations/MutationPicker';
 import { mutationName, mutationOptionConflict } from '@/lib/mutations/custom';
 import { baseGameConflict } from '@/lib/base-game';
@@ -77,6 +78,7 @@ export default function BuildOptionsPanel({
     value.anyClassItems && 'any class items',
     value.itemRando > 0 && `item stats ${ITEM_RANDO_LABELS[value.itemRando].toLowerCase()}`,
     value.enemyShuffle && 'monster shuffle',
+    value.namedMonsters && 'named monster shuffle',
     value.openActs.shuffle && 'quest shuffle',
     value.openActs.acts.length > 0 && `${openActsLabel(value.openActs.acts)} open`,
     ...value.mutations.map(mutationName),
@@ -312,10 +314,13 @@ export default function BuildOptionsPanel({
             </div>
           </div>
 
+          <SectionDivider label="Exploration" />
+          <ExplorationFields idPrefix="b-" value={value} onChange={v => onChange({ ...value, ...v })} />
+
           <SectionDivider label="Open Acts" />
           {openActsBlocked && <p className="text-xs text-[#8a7040] italic">{openActsBlocked}</p>}
           <fieldset disabled={!!openActsBlocked} className={openActsBlocked ? 'opacity-40 pointer-events-none' : undefined}>
-            <OpenActsFields value={value.openActs} onChange={v => set('openActs', v)} />
+            <OpenActsFields idPrefix="b-" value={value.openActs} onChange={v => set('openActs', v)} />
           </fieldset>
 
           <SectionDivider label="Mutations" />

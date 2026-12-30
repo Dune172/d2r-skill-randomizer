@@ -5,6 +5,7 @@ import { applyOpenActsShuffle, hostModes, type OpenActsTables, type Table } from
 import { shuffleFromPlacement, shuffleOpenActs, type OpenActsShuffle } from './fill';
 import { applyDialogue, applyHints, dialogueStrings, hintStrings, neutralStrings, type QuestString } from './hints';
 import { openActsLabel, starterName, type OpenActsSettings } from './options';
+import { LOCATIONS } from './pool';
 import { patchStarterSave, startSkillSlot } from './starter-save';
 import type { SaveItem } from './save-item';
 import { INSTALL_SCRIPT_NAME, starterInstallScript } from './install-script';
@@ -42,6 +43,11 @@ export interface OpenActsFilesInput {
   settings: OpenActsSettings;
   shuffle: OpenActsShuffle | null;
   startWithCube: boolean;
+  /**
+   * Named monster shuffle: superunique key → who is there now and where ("Rakanishu, in the
+   * Halls of the Dead"), for the spoiler file. The hints only ever name acts.
+   */
+  bossNames?: ReadonlyMap<string, string>;
   /** Race Mode ships only this class's starter (CLASS_DEFS code), otherwise all eight. */
   raceClassCode: string | null;
   charstats: Table;
@@ -84,6 +90,12 @@ export interface OpenActsFiles {
   installScript?: string;
 }
 
+/** Who a boss spot holds after the named monster shuffle; undefined when it didn't change. */
+function bossName(names: ReadonlyMap<string, string> | undefined, location: string): string | undefined {
+  const spot = names && LOCATIONS.find(l => l.id === location);
+  return spot?.kind === 'boss' && spot.superunique ? names?.get(spot.superunique) : undefined;
+}
+
 export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
   const { settings, shuffle } = input;
   const files: OpenActsFiles = {};
@@ -108,7 +120,7 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
         startWithCube: input.startWithCube,
         ...(settings.pool && settings.pool > 1 ? { poolVersion: settings.pool } : {}),
         playthrough: shuffle.manifest.map(m => ({
-          sphere: m.sphere, item: m.itemName, key: m.key, act: m.act, location: m.locationName,
+          sphere: m.sphere, item: m.itemName, key: m.key, act: m.act, location: bossName(input.bossNames, m.location) ?? m.locationName,
         })),
       }, null, 2);
     }

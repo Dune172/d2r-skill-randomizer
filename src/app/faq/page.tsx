@@ -109,6 +109,10 @@ const sections: { heading: string; items: QA[] }[] = [
         ),
       },
       {
+        q: 'What is the Expedition preset?',
+        text: 'Expedition is an experimental preset that changes the world as well as your character. It shuffles the quest items across Acts I to III like Open Acts, moves ordinary monsters between acts, and makes 28 named monsters such as Bishibosh, Fangskin and Pindleskin trade places, each at the level of its new home. Loot stays with the place, and quest monsters such as the Countess never move. Play one of the starter characters in the download, as with Open Acts. The named monster shuffle is also its own option on the Generate page and in the Class Builder. It is not available in Race Mode or challenges yet.',
+      },
+      {
         q: 'What other options are there?',
         text: 'The generator can also shuffle ordinary monster families between acts (with stats and rewards rebalanced for their new areas), shuffle only 50% or 25% of each class’s tree so the rest stays where it is in the normal game, give 2 or 3 skill points per level, remove skill prerequisites, boost experience per difficulty, start you with a Teleport staff or a Horadric Cube, let every class use class-only items such as orbs and shrunken heads, give every mercenary a random aura, and hide the chat box. Each option has a short explanation next to it on the generator.',
       },
