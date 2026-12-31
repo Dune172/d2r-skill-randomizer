@@ -101,14 +101,16 @@ const PART = Number(process.env.PART ?? 0), PARTS = Number(process.env.PARTS ?? 
 
 test(`every hint is true and everyone has one: ${SEEDS} seeds`, () => {
   const vanilla = { levels: loadTxtFile('levels.txt'), monstats: loadTxtFile('monstats.txt'), superuniques: loadTxtFile('superuniques.txt') };
-  const before = dangerMap(vanilla, null), count = { nudge: 0, order: 0, danger: 0, nothing: 0, retiring: 0 };
+  const before = dangerMap(vanilla, null), count = { nudge: 0, order: 0, danger: 0, nothing: 0, skip: 0, retiring: 0, last: 0, people: 0, silent: 0 };
   let longest = 0, longestCain = 0, noQuest = 0;
   for (let seed = 1 + PART; seed <= SEEDS; seed += PARTS) {
     // Half the seeds use the Expedition preset's own settings; the rest go through every setup.
     const usual = seed % 2 === 0, opts = usual ? QUESTS[0] : QUESTS[(seed >> 1) % QUESTS.length], [doorsOn, cross] = usual ? DOORS[0] : DOORS[seed % 3];
     const { t, links } = world(seed, doorsOn, cross), why = `seed ${seed} ${JSON.stringify(opts)} ${doorsOn} ${cross}`;
     const shuffle = shuffleOpenActs(seed, opts, modes), { placements } = shuffle;
-    const danger = dangerMap(t, links), input = { seed, quest: { placements, opts }, doors: links, danger, vanilla: before };
+    const quest = { placements, opts }, bounty = bountyTargets(seed, cross).map(b => ({ name: b.name, act: b.act, place: b.place, moved: true }));
+    const clues = cainClues({ seed, clues: true, bounty, doors: links, quest });
+    const danger = dangerMap(t, links), input = { seed, quest, doors: links, danger, vanilla: before, cain: clues, bounty };
     const { lines, cainRoad } = townGossip(input);
     assert.deepEqual(townGossip(input), { lines, cainRoad });
 
@@ -139,12 +141,22 @@ test(`every hint is true and everyone has one: ${SEEDS} seeds`, () => {
       longest = Math.max(longest, line.length);
     }
     const nudged = { 1: new Set(), 2: new Set(), 3: new Set() };
+    // Who said what in each town, by meaning rather than wording. Cain's places to skip count too.
+    const told = new Map();
+    const tell = (act, who, fact) => { const k = `${act} ${fact}`; assert.equal(told.get(k) ?? who, who, `${why}: ${who} and ${told.get(k)} both say ${fact}`); told.set(k, who); };
+    for (const [key, line] of Object.entries(clues)) { const m = /nothing you need in (.+)\.$/.exec(line); if (m) tell(Number(/Act([23])/.exec(key)?.[1] ?? 1), 'Cain', `skip ${m[1]}`); }
     for (const p of TOWNSPEOPLE) {
-      for (const key of p.keys) {
+      const every = [...p.keys, ...Object.values(p.untilDone).flat()], mine = every.filter(k => lines[k]);
+      count.people++;
+      // With no new hint left, someone keeps all of the game's own lines, never half of them.
+      if (!mine.length) { count.silent++; continue; }
+      assert.equal(mine.length, every.length, `${why}: ${p.who}`);
+      for (const key of every) {
         const line = lines[key];
-        assert.ok(line, `${why}: ${p.who} says nothing in ${key}`);
         const n = READ[p.who].nudge(line), o = !n && READ[p.who].order(line);
         const stronger = /^Beware of (.+)\. What/.exec(line), weaker = /^Do not fear (.+) as the old/.exec(line);
+        const skip = /^Save your strength\. There is nothing you need in (.+)\.$/.exec(line);
+        tell(p.act, p.who, n ? `at ${n.where}` : o ? `${o.easy} < ${o.hard}` : skip ? `skip ${skip[1]}` : line);
         if (n) { count.nudge++; assert.ok(needed.some(s => s.where === n.where), `${why}: ${line}`); nudged[p.act].add(n.where); }
         else if (o) {
           count.order++;
@@ -160,33 +172,39 @@ test(`every hint is true and everyone has one: ${SEEDS} seeds`, () => {
           assert.equal(link.entrance.act, p.act);
           const now = strength(t, floors(t, link.leadsTo.dungeon)), was = strength(vanilla, floors(vanilla, link.inside.dungeon)), sign = stronger ? 1 : -1;
           assert.ok(sign * (now[0] - was[0]) >= 5 && sign * (now[1] - was[1]) >= 0 && sign * (now[2] - was[2]) >= 0, `${why}: ${line} ${was} ${now}`);
+        } else if (skip) {
+          count.skip++;
+          const here = locs.filter(l => spotPlace(l) === skip[1]);
+          assert.ok(here.length && here.every(l => l.act === p.act) && !bounty.some(b => b.place === skip[1]), `${why}: ${line}`);
+          assert.ok(!here.some(l => pool.keyItems(opts).includes(placements.get(l.id)) && !start.includes(placements.get(l.id))), `${why}: ${line}`);
         } else {
           count.nothing++;
           assert.match(line, /^Nothing you need/);
           assert.ok(!needed.some(s => s.l.act === p.act), `${why}: ${line}`);
         }
       }
-      // Lines that go away with a quest talk about that quest's place, when it matters in this seed.
+      // Whoever knows that quest's place says so in the lines that go away with the quest.
       for (const [quest, keys] of Object.entries(p.untilDone)) for (const key of keys) {
         const s = needed.find(x => (quest === 'taintedSun' ? placements.get(x.l.id) === 'vip' : x.l.id === quest));
-        assert.ok(lines[key], `${p.who} ${key}`);
-        if (s) { count.retiring++; assert.equal(READ[p.who].nudge(lines[key])?.where, s.where, `${why}: ${key}`); }
+        if (s && p.keys.some(k => READ[p.who].nudge(lines[k])?.where === s.where)) { count.retiring++; assert.equal(READ[p.who].nudge(lines[key])?.where, s.where, `${why}: ${key}`); }
       }
     }
     for (const s of needed) assert.ok(nudged[s.l.act].has(s.where), `${why}: nobody in Act ${s.l.act} mentions ${s.where}`);
 
-    // Cain's road: walk it in order and everything needed is there to be found.
-    const parts = /^Your road, as I see it: (.+)\. After that, Mephisto\.$/.exec(cainRoad)[1].replace(' first', '').split(', then ');
-    const owned = new Set(start), left = new Set(needed);
-    for (const part of parts) {
-      for (let n = -1; n !== left.size;) { n = left.size; for (const s of left) if (s.part === part && pool.canReach(s.l, owned, opts)) { left.delete(s); owned.add(placements.get(s.l.id)); } }
-      // A part comes up again only for another spot there: stronger, or behind something found since.
-      assert.ok(parts.filter(x => x === part).length <= needed.filter(x => x.part === part).length, `${why}: nothing to do in ${part}: ${cainRoad}`);
+    // Cain: something needed is open from the start where he says to begin, and everything
+    // needed outside the part he leaves for last can be had without it.
+    const [, first, last] = /^I would begin in (.+?)(?:, and leave (.+) for last)?\.$/.exec(cainRoad);
+    const begin = new Set(start);
+    assert.ok(needed.some(s => s.part === first && pool.canReach(s.l, begin, opts)), `${why}: ${cainRoad}`);
+    if (last) {
+      count.last++;
+      const late = needed.filter(s => s.part === last), rest = needed.filter(s => s.part !== last);
+      const owned = collect(l => !late.some(s => s.l === l));
+      assert.ok(late.length && rest.length && first !== last, `${why}: ${cainRoad}`);
+      for (const s of rest) assert.ok(owned.has(placements.get(s.l.id)), `${why}: ${s.part} needs ${last} first: ${cainRoad}`);
     }
-    assert.equal(left.size, 0, `${why}: ${cainRoad}`);
-    assert.ok(pool.goalReached(owned), `${why}: ${cainRoad}`);
-    const bounty = bountyTargets(seed, cross).map(b => ({ name: b.name, act: b.act, place: b.place, moved: true }));
-    const cain = { ...dialogueStrings(shuffle.manifest, new Set(placements.values()), opts.pool), ...cainClues({ seed, clues: true, bounty, doors: links, quest: input.quest }) };
+    assert.ok(cainRoad.length <= 110, cainRoad);
+    const cain = { ...dialogueStrings(shuffle.manifest, new Set(placements.values()), opts.pool), ...clues };
     if (opts.pool === 3) longestCain = Math.max(longestCain, ...CAIN_GOSSIP_KEYS.map(k => `${cain[k]} ${cainRoad}`.length));
 
     // Without the quest shuffle or its hints: only changed dungeons, and never where an item is.
@@ -197,7 +215,7 @@ test(`every hint is true and everyone has one: ${SEEDS} seeds`, () => {
   }
   // The base game's own town lines run to 1,000 characters and more; Cain's longest gossip is 434.
   assert.ok(longest <= 200 && longestCain <= 434, `${longest} ${longestCain}`);
-  assert.ok(Object.values(count).every(Boolean) && noQuest, JSON.stringify(count));
+  assert.ok(Object.entries(count).every(([k, n]) => n || k === 'silent') && noQuest, JSON.stringify(count));
   console.log(`  ${JSON.stringify(count)}, ${noQuest} without quest items; longest ${longest}, Cain ${longestCain}`);
 });
 

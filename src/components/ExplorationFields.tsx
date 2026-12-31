@@ -50,7 +50,7 @@ export default function ExplorationFields({
           checked={hasClues && value.clues}
           onChange={v => onChange({ ...value, clues: v })}
           label="Clues from the townspeople"
-          tooltip="Choose Talk, then gossip, with anyone in the towns of Acts I, II and III. With shuffled quest items, some tell you which region holds something you need and others which region to leave for later. With shuffled dungeon entrances, they warn you about dungeons that got much harder. Deckard Cain names places to visit or skip, and always ends with the road to take. Only the subtitles change, not the voices. Needs shuffled dungeon entrances, or shuffled quest items with hints on."
+          tooltip="Choose Talk, then gossip, with anyone in the towns of Acts I, II and III. With shuffled quest items, some tell you which region holds something you need and others which region to leave for later. With shuffled dungeon entrances, they warn you about dungeons that got much harder. Deckard Cain names places to skip, and always ends with where to begin. Only the subtitles change, not the voices. Needs shuffled dungeon entrances, or shuffled quest items with hints on."
         />
       </fieldset>
       <div className="flex items-center gap-2.5">

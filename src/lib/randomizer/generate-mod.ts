@@ -1292,13 +1292,14 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   const quest = openActsShuffle && openActs.hints
     ? { placements: openActsShuffle.placements, opts: shuffleOptions(openActs, startingHoradricCube) } : null;
   // Read from the finished tables, so the hints about danger count every shuffle above.
+  const cain = cainClues({ seed, clues: exploration.clues, bounty, doors: entranceLinks, quest });
   const gossip = exploration.clues ? townGossip({
-    seed, quest, doors: entranceLinks,
+    seed, quest, doors: entranceLinks, cain, bounty,
     danger: dangerMap({ levels: levelsSrc ?? txt('levels.txt'), monstats: monstatsSrc, superuniques: suSrc }, entranceLinks),
     vanilla: dangerMap({ levels: txt('levels.txt'), monstats: txt('monstats.txt'), superuniques: txt('superuniques.txt') }, null),
   }) : null;
   const openActsFiles = buildOpenActsFiles({
-    dialogue: { ...gossip?.lines, ...cainClues({ seed, clues: exploration.clues, bounty, doors: entranceLinks, quest }) },
+    dialogue: { ...gossip?.lines, ...cain },
     cainRoad: gossip?.cainRoad,
     dataDir: DATA_DIR, seed, modName, savepath, settings: openActs, shuffle: openActsShuffle,
     questLines: entranceLinks ? ENTRANCE_QUEST_LINES : undefined,

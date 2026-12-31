@@ -52,7 +52,7 @@ test(`every clue is true: ${SETUPS.length} setups, ${SEEDS} seeds each`, () => {
   console.log(`  places: ${JSON.stringify(count)}`);
 });
 
-test('what Cain says: true clues, no repeats, one needed place per act, no wasted lines', () => {
+test('what Cain says: true clues, no repeats, never where an item is, no wasted lines', () => {
   const opts = { pool: 3, openActs: [2, 3], bossLocations: true, startWithCube: false };
   // A door's choices on the tracker always include the dungeon that is really there.
   for (let seed = 1; seed <= 300; seed++) {
@@ -77,9 +77,8 @@ test('what Cain says: true clues, no repeats, one needed place per act, no waste
     const clues = new Map(allClues(input).map(c => [c.text, c]));
     const said = Object.entries(lines).filter(([k]) => !/Gossip2$/.test(k)).map(([, v]) => v);
     assert.equal(new Set(said).size, said.length, 'a clue is repeated');
-    const needed = said.map(s => clues.get(s)).filter(c => c.kind === 'needed');
     assert.ok(said.every(s => clues.has(s)));
-    assert.equal(new Set(needed.map(c => c.act)).size, needed.length);
+    for (const s of said) assert.doesNotMatch(s, /Something you need lies/);
     for (const s of said) { const k = clues.get(s).kind; kinds[k] = (kinds[k] ?? 0) + 1; }
     for (const c of clues.values()) if (c.kind === 'skip') assert.ok(!bounty.some(b => b.place === c.subject), `${c.subject} hides a bounty`);
     // A dungeon still in its own field, behind the other door, is no news.

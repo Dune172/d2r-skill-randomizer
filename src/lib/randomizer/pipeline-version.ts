@@ -165,7 +165,7 @@
 // v92: from pool version 3 on, an empty Tree of Inifuss drops one ordinary item for a starter
 // (OperateFn 19). The Scroll's handler ignored the click once Cain was rescued.
 // v93: the clues option also rewrites the gossip of 18 townspeople, and Cain's lines end with
-// the road to take. Mods without the option are unchanged.
+// where to begin and what to leave for last. Mods without the option are unchanged.
 // v94: Generate page and Class Builder mods and challenges from 19 on (engineRefFixes):
 // chance-to-cast and charge lines that name a buff (Treachery's Fade, Grief's Venom,
 // Demonlimb's Enchant) keep it. They were re-rolled as if they were auras (since v62, set

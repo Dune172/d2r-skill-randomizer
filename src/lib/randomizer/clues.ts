@@ -3,13 +3,13 @@
  * in Deckard Cain's gossip. The quest shuffle's own hint text (open-acts/hints.ts) is frozen;
  * these lines replace some of his gossip after it, and only when an option is on.
  *
- *  needed    a place that holds something the seed can't be finished without (one per act)
  *  path      the dungeon a door leads to now, when that dungeon left its own field
  *  skip      a dungeon that holds nothing you need, nor anyone with a bounty
  *  sighting  where a bounty target that moved is now
  *
  * In each act the first line keeps the quest shuffle's count and the next lists the bounties;
  * the rest are clues about that act (Cain never gossips in Act V, so Act III has its clues).
+ * Where a needed item lies is left to the townspeople.
  *
  * The other townspeople (gossip-lines.ts) say where to go next. They name regions, never the
  * dungeon or the item, and compare places without numbers:
@@ -17,10 +17,12 @@
  *  nudge     the region that holds something you need
  *  order     one such region before another whose enemies are clearly stronger
  *  danger    a dungeon that is much stronger or weaker than in the base game
+ *  skip      a dungeon with nothing you need, for whoever has little else to say
  *
- * Cain ends every line with the road: all those regions, in the order to take them. The game
- * draws gossip at random and the text can't change during a run, so whoever missed a hint
- * still gets the whole route from any line of his.
+ * No two people in a town share a hint, Cain included.
+ *
+ * Cain ends every line with where to begin and what to leave for last. The game draws gossip
+ * at random and the text can't change during a run, so any line of his has to give that much.
  */
 import type { Danger, DangerMap } from './danger';
 import type { EntranceLink } from './entrance-shuffle';
@@ -109,7 +111,7 @@ export interface ClueInput {
   quest: QuestPlacement | null;
 }
 
-type Kind = 'needed' | 'path' | 'skip' | 'sighting';
+type Kind = 'path' | 'skip' | 'sighting';
 export interface Clue { kind: Kind; act: number; subject: string; text: string }
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -120,8 +122,6 @@ export function allClues({ bounty, doors, quest }: ClueInput): Clue[] {
   const hunted = new Set(bounty.map(b => b.place));
   const twoDoors = (field: number) => ENTRANCES.filter(e => e.field === field).length > 1;
   return [
-    ...verdicts.filter(v => v.verdict === 'needed').map(v => ({
-      kind: 'needed' as const, act: v.act, subject: v.place, text: `Mark this well. Something you need lies in ${v.place}.` })),
     ...verdicts.filter(v => v.verdict === 'skip' && !hunted.has(v.place)).map(v => ({
       kind: 'skip' as const, act: v.act, subject: v.place, text: `Do not waste your strength, my friend. There is nothing you need in ${v.place}.` })),
     ...(doors ?? []).filter(d => d.entrance.field !== d.inside.field).map(({ entrance: e, inside }) => ({
@@ -156,7 +156,7 @@ export function cainClues(input: ClueInput): Record<string, string> {
     if (quest) keys.shift(); // how many items lie in each act (hints.ts)
     if (bounty.length) out[keys.shift()!] = bountyLine(bounty);
     const mine = (kind: Kind) => pool.filter(c => c.kind === kind && (c.act === act || (act === 3 && c.act > 3)));
-    const queues: Clue[][] = [mine('needed').slice(0, 1), mine('path'), mine('skip'), mine('sighting')];
+    const queues: Clue[][] = [mine('path'), mine('skip'), mine('sighting')];
     while (keys.length && queues.some(q => q.length)) {
       for (const q of queues) if (keys.length && q.length) out[keys.shift()!] = q.shift()!.text;
     }
@@ -235,12 +235,14 @@ export function road(quest: QuestPlacement, doors: readonly EntranceLink[] | nul
   return stops;
 }
 
-/** What Cain ends every line with. */
+/** What Cain ends every line with: only where to begin and what to leave for last. The whole
+ *  order gave the run away (Andrew's play test); the townspeople hint at what lies between. */
 export function roadLine(stops: readonly Stop[]): string {
   const parts = stops.map(s => s.region.part).filter((p, i, all) => p !== all[i - 1]);
-  const [first, ...rest] = parts;
-  if (!first) return '';
-  return `Your road, as I see it: ${first}${rest.length ? ' first' : ''}${rest.map(p => `, then ${p}`).join('')}. After that, Mephisto.`;
+  if (!parts.length) return '';
+  const last = parts[parts.length - 1];
+  // A part you pass through earlier as well can't be left for last.
+  return `I would begin in ${parts[0]}${parts.indexOf(last) === parts.length - 1 && parts.length > 1 ? `, and leave ${last} for last` : ''}.`;
 }
 
 /** Levels apart before one region counts as clearly stronger than another, or than it used to be. */
@@ -277,6 +279,8 @@ const NOTHING_HERE: Readonly<Record<1 | 2 | 3, string>> = {
 const RETIRES: Readonly<Record<RetiringQuest, (s: Stop) => boolean>> = {
   radament: s => s.loc.id === 'radament', taintedSun: s => s.item === 'vip', duriel: s => s.loc.id === 'duriel',
 };
+const skipLine = (place: string) => `Save your strength. There is nothing you need in ${place}.`;
+const SKIP_LINE = /There is nothing you need in (.+)\.$/;
 /** Hints per person: few enough that each is heard often. */
 const HINTS_EACH = 3;
 
@@ -288,10 +292,13 @@ export interface TownInput {
   /** The finished seed, and the base game. */
   danger: DangerMap;
   vanilla: DangerMap;
+  /** Cain's own lines and the bounty, so nobody repeats him or waves you past a target. */
+  cain: Readonly<Record<string, string>>;
+  bounty: readonly BountySpot[];
 }
 
 /** vo.json key → line, for everyone in town but Cain, plus the sentence Cain ends his lines with. */
-export function townGossip({ seed, quest, doors, danger, vanilla }: TownInput): { lines: Record<string, string>; cainRoad: string } {
+export function townGossip({ seed, quest, doors, danger, vanilla, cain, bounty }: TownInput): { lines: Record<string, string>; cainRoad: string } {
   const rng = createRNG(seed ^ 0x54414c4b); // 'TALK'
   const stops = quest ? road(quest, doors, danger) : [];
   const pairs = rng.shuffle(orderPairs(stops));
@@ -301,45 +308,49 @@ export function townGossip({ seed, quest, doors, danger, vanilla }: TownInput): 
   type Hint = (p: Townsperson) => string;
   const nudge = (s: Stop): Hint => p => say(SAYINGS[p.who].nudge, { where: s.region.where });
   const order = ({ easy, hard }: { easy: Stop; hard: Stop }): Hint => p => say(SAYINGS[p.who].order, { easy: easy.region.name, hard: hard.region.name });
-  const once = (list: readonly Stop[]) => list.filter((s, i) => list.findIndex(o => o.region.where === s.region.where) === i);
-  const wheres = once(stops);
+  const wheres = stops.filter((s, i) => stops.findIndex(o => o.region.where === s.region.where) === i);
+  // Places Cain already tells you to skip are his, and one with a bounty target is no place to skip.
+  const taken = new Set([...bounty.map(b => b.place), ...Object.values(cain).map(line => SKIP_LINE.exec(line)?.[1])]);
+  const skips = rng.shuffle((quest ? placeVerdicts(quest) : []).filter(v => v.verdict === 'skip' && !taken.has(v.place)));
 
   const lines: Record<string, string> = {};
   for (const act of [1, 2, 3] as const) {
     const people = TOWNSPEOPLE.filter(p => p.act === act);
-    const hints = new Map(people.map(p => [p, [] as string[]]));
-    /** Deals hints round the table, starting with whoever has the fewest. */
-    const deal = (to: Townsperson[], from: Hint[], upTo: number) => {
-      for (const hint of from) {
-        const p = to.filter(x => hints.get(x)!.length < upTo && !hints.get(x)!.includes(hint(x)))
-          .sort((a, b) => hints.get(a)!.length - hints.get(b)!.length)[0];
-        if (p) hints.get(p)!.push(hint(p));
-      }
-    };
+    const hints = new Map(people.map(p => [p, [] as Hint[]]));
+    /**
+     * Deals each hint to one person, whoever has the fewest, and returns the ones left over. No
+     * hint is dealt twice in a town: hearing it from three people in a row is noise (Andrew's
+     * play test). The same hint can come up again in another town.
+     */
+    const deal = (to: readonly Townsperson[], from: readonly Hint[], upTo: number) => from.filter(hint => {
+      const p = to.filter(x => hints.get(x)!.length < upTo).sort((a, b) => hints.get(a)!.length - hints.get(b)!.length)[0];
+      if (p) hints.get(p)!.push(hint);
+      return !p;
+    });
     const nudgers = rng.shuffle(people.filter(p => p.role === 'nudge')), warners = rng.shuffle(people.filter(p => p.role === 'warn'));
 
-    const near = rng.shuffle(wheres.filter(s => s.act === act)), far = wheres.filter(s => s.act !== act);
-    if (stops.length && !near.length) for (const p of nudgers) hints.get(p)!.push(NOTHING_HERE[act]);
-    // Everyone knows something about their own act; the first stops elsewhere come after.
-    for (let i = 0; i < nudgers.length; i++) deal(nudgers, near.map(nudge), i ? HINTS_EACH - 1 : HINTS_EACH);
-    deal(nudgers, far.slice(0, nudgers.length).map(nudge), HINTS_EACH);
-    deal(nudgers, [...far, ...far].map(nudge), HINTS_EACH - 1);
+    // Everyone's own act first; the first stops elsewhere come after.
+    const near = rng.shuffle(wheres.filter(s => s.act === act)).map(nudge), far = wheres.filter(s => s.act !== act).map(nudge);
+    deal(nudgers, [...(stops.length && !near.length ? [() => NOTHING_HERE[act]] : near), ...far], HINTS_EACH);
 
     const nearby = (x: { easy: Stop; hard: Stop }) => x.easy.act === act || x.hard.act === act;
-    const orders = [...pairs.filter(nearby), ...pairs.filter(x => !nearby(x))].map(order);
-    deal(warners, changed.filter(c => c.act === act).slice(0, warners.length).map(c => () => c.text), 1);
-    deal(warners, [...orders, ...orders, ...orders], HINTS_EACH);
-    deal(warners, [...near, ...far, ...near, ...far, ...near, ...far].map(nudge), HINTS_EACH - 1);
+    const strange = deal(warners, changed.filter(c => c.act === act).map(c => () => c.text), 1);
+    deal(warners, [...pairs.filter(nearby), ...pairs.filter(x => !nearby(x))].map(order), HINTS_EACH);
+    // Whoever has little to say gets a dungeon that changed, or one you can skip.
+    deal([...warners, ...nudgers], [...strange, ...skips.filter(v => v.act === act).map(v => () => skipLine(v.place))], HINTS_EACH - 1);
 
     for (const p of people) {
       const mine = hints.get(p)!;
+      // With nothing left that is new, they keep the game's own gossip.
       if (!mine.length) continue;
-      const retiring = (Object.entries(p.untilDone) as [RetiringQuest, readonly string[]][])
-        .map(([ends, keys]) => ({ keys, stop: stops.find(RETIRES[ends]) }));
-      // A retiring line without its item in this seed is one more place for the others.
-      const keys = rng.shuffle([...p.keys, ...retiring.flatMap(r => (r.stop ? [] : r.keys))]);
-      keys.forEach((key, i) => { lines[key] = mine[i % mine.length]; });
-      for (const r of retiring) if (r.stop) for (const key of r.keys) lines[key] = nudge(r.stop)(p);
+      const texts = mine.map(hint => hint(p)), keys = [...p.keys];
+      // A line that goes away with a quest suits the hint about that quest's place, for whoever has it.
+      for (const [ends, own] of Object.entries(p.untilDone) as [RetiringQuest, readonly string[]][]) {
+        const stop = stops.find(RETIRES[ends]), text = stop && nudge(stop)(p);
+        if (text && texts.includes(text)) for (const key of own) lines[key] = text;
+        else keys.push(...own);
+      }
+      rng.shuffle(keys).forEach((key, i) => { lines[key] = texts[i % texts.length]; });
     }
   }
   return { lines, cainRoad: roadLine(stops) };
