@@ -155,4 +155,10 @@
 // attack grunts are blank off-class. Challenges 1-18 and Archipelago rooms keep their trees and tables.
 // Every mod: monster shuffle's private quill projectiles get HD models (missiles.json), and
 // the icon copies under global/ui/spells/, which the game never read, are gone (16 MB).
-export const PIPELINE_VERSION = 89;
+// v96 (90-95 are taken by the unmerged Expedition branch): Generate page and Class Builder
+// mods and challenges from 20 on (usableSkillsOnly): no class gets a skill it can't use.
+// Stand-ins no longer copy class-locked or partner skills (Dragon Claw on the Barbarian),
+// and Golem Mastery, Summon Resist, Enhanced Entropy and the Warlock's demon skills always
+// share a class with a skill they work on. Re-rolls most trees; challenges 1-19 and
+// Archipelago rooms keep theirs.
+export const PIPELINE_VERSION = 96;

@@ -156,7 +156,15 @@ export default function OffClassSkillsPage() {
           being dropped. Its slot is then filled by a <strong>stand-in</strong>: another skill&apos;s mechanics
           placed in that row under the original name and icon. So a Barbarian tree can show &ldquo;Frenzy&rdquo;
           while the skill actually behaves like something else. The tooltip describes what the skill really
-          does, so read it before spending points.
+          does, so read it before spending points. A stand-in only ever copies a skill that works on every
+          class, so it can&apos;t hand a Barbarian Dragon Claw.
+        </p>
+
+        <h3>Skills that need a partner</h3>
+        <p>
+          Some skills do nothing alone: Skeleton Mastery without skeletons, Golem Mastery without a golem, or the
+          Warlock&apos;s Consume and Blood Boil without a demon. The shuffle always puts them on a class that also
+          has a skill they work with.
         </p>
 
         <h2>Six skills that used to stay home</h2>

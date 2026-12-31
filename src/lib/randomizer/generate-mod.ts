@@ -17,7 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import { createRNG } from '@/lib/randomizer/seed';
 import { loadTreeGrid, loadSkills, loadSkillDescs, loadTxtFile, serializeTxtFile, loadSkillStrings, txtDir, type GameData } from '@/lib/data-loader';
-import { engineRefFixes, groupByClass, levelBalancedPlacement } from '@/lib/randomizer/skill-placer';
+import { engineRefFixes, groupByClass, levelBalancedPlacement, usableSkillsOnly } from '@/lib/randomizer/skill-placer';
 import { animatedRows, buildHdAnimations } from '@/lib/randomizer/hd-animations';
 import { buildMissileGraphics } from '@/lib/randomizer/missile-graphics';
 import { resolveMechanics } from '@/lib/randomizer/skill-mechanics';
@@ -256,6 +256,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     ownClassCount,
     leftOutClasses,
     unlockClassSkills: engineRefFixes(weekNumber, ap !== undefined),
+    usableOnly: usableSkillsOnly(weekNumber, ap !== undefined),
   });
   const treeAssignments = placed.treeAssignments;
   const droppedSkillNames = placed.droppedSkillNames;

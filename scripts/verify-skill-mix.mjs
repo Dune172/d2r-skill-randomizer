@@ -29,14 +29,14 @@ function load(name) {
 const { loadSkills, loadTreeGrid } = load('src/lib/data-loader.ts');
 const { createRNG } = load('src/lib/randomizer/seed.ts');
 const { CLASS_DEFS, activeClassDefs } = load('src/lib/randomizer/config.ts');
-const { COPACEMENT_REQUIRES } = load('src/lib/randomizer/skill-placer.ts');
+const { PARTNER_REQUIRES } = load('src/lib/randomizer/skill-placer.ts');
 const { runPlacement } = load('src/lib/randomizer/placement-step.ts');
 const mix = load('src/lib/skill-mix.ts');
 
 const skills = loadSkills();
 const treePages = loadTreeGrid();
 const SEEDS = Array.from({ length: 30 }, (_, i) => i + 1);
-const place = (seed, extra = {}) => runPlacement(createRNG(seed), { treePages, skills, levelBalance: true, unlockClassSkills: true, ...extra });
+const place = (seed, extra = {}) => runPlacement(createRNG(seed), { treePages, skills, levelBalance: true, unlockClassSkills: true, usableOnly: true, ...extra });
 const fingerprint = placed => placed.placements.map(p => `${p.targetClass}:${p.skillIndex}:${p.skill.skill}`).join('|');
 
 function checkShape(placed, tag, classes = CLASS_DEFS) {
@@ -91,7 +91,7 @@ test('own-class skills: every class keeps at least N of its own, mixed into rand
         assert.ok(own >= Math.min(n, 30 - subs), `${tag} ${def.code}: only ${own} own skills (${subs} copies)`);
         // Co-placement keys kept at home have a peer at home.
         for (const p of mine) {
-          const peers = COPACEMENT_REQUIRES[p.skill.skill];
+          const peers = PARTNER_REQUIRES[p.skill.skill];
           if (!peers || subNames.has(p.skill.skill)) continue;
           assert.ok(mine.some(q => peers.includes(q.skill.skill)), `${tag}: ${p.skill.skill} on ${def.code} without ${peers}`);
         }

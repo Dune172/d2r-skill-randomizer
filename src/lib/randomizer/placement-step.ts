@@ -39,6 +39,8 @@ export function runPlacement(
     leftOutClasses?: readonly ClassCode[];
     /** Shuffle the class skills the HD animation files made movable (engineRefFixes). */
     unlockClassSkills?: boolean;
+    /** No class gets a skill it can't use (usableSkillsOnly). */
+    usableOnly?: boolean;
   },
 ) {
   const partial = input.shuffleShare !== undefined && input.shuffleShare < 1;
@@ -63,6 +65,7 @@ export function runPlacement(
     ...(input.ownClassCount && !partial ? { ownClassCount: input.ownClassCount } : {}),
     ...(input.leftOutClasses && input.leftOutClasses.length > 0 ? { leftOutClasses: input.leftOutClasses } : {}),
     ...(input.unlockClassSkills ? { unlockClassSkills: true } : {}),
+    ...(input.usableOnly ? { usableOnly: true } : {}),
   };
   const skills = subset ? input.skills.filter(s => active.has(s.charclass)) : input.skills;
   const placed = placeSkills(rng, skills, treeAssignments, Object.keys(opts).length > 0 ? opts : undefined);

@@ -18,6 +18,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.381',
+    date: 'January 2027',
+    tagline: 'No more skills your class can’t use',
+    notes: [
+      'A Barbarian could end up with Dragon Claw, which needs claws he can’t wear. When a seed leaves a skill out, another skill stands in for it, and that could be one that only works on its own class: claw skills, kicks, Leap, Whirlwind, Double Swing or a shapeshift attack. Stand-ins are now always skills that work on any class',
+      'Skills that do nothing alone now always share a class with one they work with. Golem Mastery comes with a golem, Summon Resist with skeletons or a golem, Enhanced Entropy with a Miasma skill or Abyss, and the Warlock’s Demonic Mastery, Death Mark, Blood Oath, Engorge, Blood Boil and Consume with a demon to use them on',
+      'The Class Builder warns you when one of those skills is missing its partner',
+      'Playing a seed from the Generate page or the Class Builder? Finish that character on the mod you have. Most seeds now make different skill trees, so a new download would scramble that character’s skills',
+      'The January challenge and Archipelago rooms keep their skill trees. Challenges use the new rules from February',
+      'The winter snow in Act I no longer glares around your character. The light you carry is dimmer and less shiny on it, and reaches just as far. New downloads have this, and the January challenge is safe to download again to get it',
+    ],
+  },
+  {
     version: 'v0.371',
     date: 'January 2027',
     // Hidden until the bigger pool goes live (QUEST_SHUFFLE_LAUNCH), so merging early reveals nothing.
