@@ -103,6 +103,10 @@ function buildProcPools(placements: SkillPlacement[], byClass: Map<string, Skill
 // one. `rerollRng` is separate from the injected-proc RNG so re-rolls never
 // shift which skills injected procs get. The param is a row index (affixes) or
 // a skill name (most uniques); a re-roll answers in the same form.
+// `substituted` names the rows that carry foreign mechanics. isCastableTarget also turns
+// down every buff (Venom, Fade, Enchant have a state too), and those cast fine as procs, so
+// a skill that kept its own row is never re-rolled. Without the set (mods from before
+// v94, see engineRefFixes) buffs are re-rolled as well.
 function resolveVanillaProcParam(
   par: string,
   classRestriction: string | undefined,
@@ -111,11 +115,12 @@ function resolveVanillaProcParam(
   pools: { all: SkillPlacement[]; perClass: Map<string, SkillPlacement[]> },
   idMapping: Map<number, number> | undefined,
   rerollRng: SeededRNG | undefined,
+  substituted: ReadonlySet<string> | undefined,
 ): string {
   const numId = parseInt(par.trim(), 10);
   const byNumber = !isNaN(numId);
   const src = byNumber ? byId.get(numId) : byName.get(par.trim());
-  if (!src || isCastableTarget(src.skill)) return remapRowIndexParam(par, idMapping);
+  if (!src || isCastableTarget(src.skill) || (substituted && !substituted.has(src.skill.skill))) return remapRowIndexParam(par, idMapping);
 
   let pool = (classRestriction && pools.perClass.get(classRestriction)) || [];
   if (pool.length === 0) pool = pools.all;
@@ -189,6 +194,7 @@ export function remapUniqueItemSkills(
   placements: SkillPlacement[],
   idMapping: Map<number, number> | undefined,
   rerollRng?: SeededRNG,
+  substituted?: ReadonlySet<string>,
 ): string[][] {
   const codeCol = headers.indexOf('code');
   if (codeCol === -1) return rows;
@@ -196,7 +202,7 @@ export function remapUniqueItemSkills(
   for (let slot = 1; slot <= 12; slot++) {
     slots.push([headers.indexOf(`prop${slot}`), headers.indexOf(`par${slot}`)]);
   }
-  const resolve = makeItemSkillResolver(placements, idMapping, rerollRng);
+  const resolve = makeItemSkillResolver(placements, idMapping, rerollRng, substituted);
 
   return rows.map(row => {
     const itemCode = row[codeCol]?.trim();
@@ -233,6 +239,7 @@ function makeItemSkillResolver(
   placements: SkillPlacement[],
   idMapping: Map<number, number> | undefined,
   rerollRng?: SeededRNG,
+  substituted?: ReadonlySet<string>,
 ): ItemSkillResolver {
   const byName = new Map<string, SkillPlacement>(placements.map(p => [p.skill.skill, p]));
   const byId = new Map<number, SkillPlacement>(placements.map(p => [p.skill.id, p]));
@@ -244,7 +251,7 @@ function makeItemSkillResolver(
     // idMapping so the original D2R proc assignment is preserved (re-rolled
     // if that row became an aura/passive — see resolveVanillaProcParam).
     if (PROC_CODES.has(prop)) {
-      return resolveVanillaProcParam(par, classRestriction, byId, byName, procPools, idMapping, rerollRng);
+      return resolveVanillaProcParam(par, classRestriction, byId, byName, procPools, idMapping, rerollRng, substituted);
     }
 
     // `oskill` granter: identity-preserve via idMapping (vanilla intent).
@@ -307,8 +314,9 @@ export function remapSetAndRunewordSkills(
   placements: SkillPlacement[],
   idMapping: Map<number, number> | undefined,
   rerollRng?: SeededRNG,
+  substituted?: ReadonlySet<string>,
 ): void {
-  const resolve = makeItemSkillResolver(placements, idMapping, rerollRng);
+  const resolve = makeItemSkillResolver(placements, idMapping, rerollRng, substituted);
   const cols = (headers: string[], names: [string, string][]) =>
     names.map(([p, v]) => [headers.indexOf(p), headers.indexOf(v)] as [number, number]);
 
@@ -335,8 +343,9 @@ export function remapCubeSkills(
   placements: SkillPlacement[],
   idMapping: Map<number, number> | undefined,
   rerollRng?: SeededRNG,
+  substituted?: ReadonlySet<string>,
 ): void {
-  const resolve = makeItemSkillResolver(placements, idMapping, rerollRng);
+  const resolve = makeItemSkillResolver(placements, idMapping, rerollRng, substituted);
   const slots = cubemain.headers.flatMap((h, i): [number, number][] =>
     /^(b |c )?mod \d$/.test(h) ? [[i, cubemain.headers.indexOf(`${h} param`)]] : []);
   for (const row of cubemain.rows) remapRowSkills(row, slots, undefined, resolve);
@@ -368,6 +377,7 @@ export function remapClassItemSkills(
   idMapping: Map<number, number> | undefined,
   procRng?: SeededRNG,
   rerollRng?: SeededRNG,
+  substituted?: ReadonlySet<string>,
 ): string[][] {
   const byName = new Map<string, SkillPlacement>(placements.map(p => [p.skill.skill, p]));
   const byId = new Map<number, SkillPlacement>(placements.map(p => [p.skill.id, p]));
@@ -411,7 +421,7 @@ export function remapClassItemSkills(
       if (PROC_CODES.has(code)) {
         updated[paramCol] = param.trim() === INJECTED_PROC_PARAM
           ? pickInjectedProcParam(classRestriction)
-          : resolveVanillaProcParam(param, classRestriction || undefined, byId, byName, procPools, idMapping, rerollRng);
+          : resolveVanillaProcParam(param, classRestriction || undefined, byId, byName, procPools, idMapping, rerollRng, substituted);
         continue;
       }
 

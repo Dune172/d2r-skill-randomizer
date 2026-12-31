@@ -16,7 +16,7 @@ const REAL = new Set([
   '@/lib/mutations/custom', '@/lib/mutations/registry', '@/lib/skill-points',
   '@/lib/shuffle-amount', '@/lib/mod-extras', '@/lib/base-game', '@/lib/item-rando',
   '@/lib/randomizer/open-acts/options', '@/lib/challenge/early-presents', '@/lib/challenge/week',
-  '@/lib/skill-mix', '@/lib/randomizer/config', '@/lib/qol',
+  '@/lib/skill-mix', '@/lib/randomizer/config', '@/lib/qol', '@/lib/exploration',
 ]);
 function load(file, dependencies = {}) {
   const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -328,6 +328,44 @@ test('generation and download agree on the QoL key, and challenges ignore it', a
     body: JSON.stringify({ seed: 42, statPoints: 10, townSkills: true, leftClick: true, weeklyChallenge: { enabled: true } }),
   }));
   assert.ok(challengeKey && !/:stat|:town|:lclick/.test(challengeKey), challengeKey);
+});
+
+test('generation and download agree on the exploration key, in Race Mode too; challenges ignore it', async () => {
+  const exploration = load('src/lib/exploration.ts');
+  const generated = async body => {
+    let key;
+    const route = load('src/app/api/randomize/route.ts', {
+      '@/lib/randomizer/open-acts/options': openActsOptions,
+      '@/lib/challenge/week': { getCurrentWeekNumber: () => 20 },
+      '@/lib/challenge/rules': challengeRules,
+      '@/lib/zip-cache': { makeCacheKey: (...args) => JSON.stringify(args), withBuildSegment: k => k, hasCached: k => { key = k; return true; } },
+      '@/lib/randomizer/mutations': { isMutationActiveForWeek: () => false },
+      '@/lib/feature-stats': { recordFeatures() {} },
+    });
+    await route.POST(new Request('http://localhost/api/randomize', { method: 'POST', body: JSON.stringify({ seed: 42, ...body }) }));
+    assert.ok(key);
+    return key;
+  };
+  const downloaded = async query => {
+    let key;
+    await downloadRoute(k => { key = k; return Buffer.from('cached'); }).GET(new Request(`http://localhost/api/download?seed=42${query}`));
+    return key;
+  };
+  const on = '&' + exploration.explorationParams({ namedMonsters: true, entrances: true, clues: true, goal: 'bounty' }).join('&');
+  const casual = await generated({ raceMode: false, namedMonsters: true, entrances: true, clues: true, goal: 'bounty' });
+  assert.match(casual, /:named:doors:clues:bounty/);
+  assert.equal(await downloaded(`&raceMode=0${on}`), casual);
+  assert.notEqual(await generated({ raceMode: false }), casual);
+  // Dungeons from other acts have a key of their own, and nothing without the entrance shuffle.
+  const across = await generated({ raceMode: false, entrances: true, crossActs: true });
+  assert.match(across, /:doors:acts/);
+  assert.equal(await downloaded('&raceMode=0&entrances=1&crossActs=1'), across);
+  assert.equal(await generated({ raceMode: false, crossActs: true }), await generated({ raceMode: false }));
+  const race = await generated({ raceMode: true, namedMonsters: true, entrances: true, clues: true, goal: 'bounty' });
+  assert.match(race, /:named:doors:clues:bounty/);
+  assert.equal(await downloaded(on), race);
+  assert.equal(new Set([race, casual, await generated({ raceMode: true })]).size, 3);
+  assert.doesNotMatch(await generated({ raceMode: false, namedMonsters: true, entrances: true, clues: true, goal: 'bounty', weeklyChallenge: { enabled: true } }), /:named|:doors|:clues|:bounty/);
 });
 
 test('challenge 15 starts September 21; rollout follows absolute challenge number across rotations', () => {

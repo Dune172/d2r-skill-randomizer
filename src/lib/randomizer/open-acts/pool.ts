@@ -90,6 +90,12 @@ export const ITEMS: Record<ItemCode, PoolItem> = {
 /** Handler used for an object slot left without a pool item (a plain chest). */
 export const PLAIN_CHEST_HANDLER = 4;
 
+/**
+ * An armor stand's handler: always drops one piece of armor, then shows the object used up. It
+ * asks nothing of the object or the quests. Chests come up empty about four times in ten.
+ */
+export const ONE_ITEM_HANDLER = 19;
+
 /** 'palace' counts only from pool version 3: gateOf gives the gate that applies. */
 export type Gate = 'none' | 'tristram' | 'palace' | 'duriel';
 
@@ -131,6 +137,7 @@ export interface ObjectLocation extends LocationBase {
   /**
    * The host's InitFn is cleared while it holds an item. The Moldy Tome's puts it in a mode
    * no handler accepts once the Forgotten Tower quest is done, which would strand the item.
+   * The Tree of Inifuss has its own rule: fill.ts clearsInit.
    */
   clearInit?: boolean;
 }

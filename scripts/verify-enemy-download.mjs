@@ -1,4 +1,4 @@
-// Run against an isolated local server: node scripts/verify-enemy-download.mjs
+// Run against an isolated local server: node scripts/verify-enemy-download.mjs [baseUrl=http://127.0.0.1:3107]
 // Generates three ZIPs; do not point this at production.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 
-const base = 'http://127.0.0.1:3107';
+const base = process.argv[2] ?? 'http://127.0.0.1:3107';
 const seed = 424242;
 async function generate(enemyShuffle, boost = false) {
   const options = { seed, raceMode: false, enemyShuffle, ...(boost ? {
@@ -41,18 +41,38 @@ function table(text) {
 }
 const off = await generate(false);
 const on = await generate(true);
-for (const e of off.zip.getEntries().filter(e => !e.isDirectory && !e.entryName.endsWith('/monstats.txt'))) {
+// The shuffle adds rows for its own monsters: their projectiles, bound pets and models. Everything
+// the files held before stays, in the same order. Every other file is identical.
+const lines = e => e.getData().toString('utf8').trimEnd().split(/\r?\n/);
+for (const name of ['/missiles.txt', '/monpet.txt']) {
+  const find = zip => zip.getEntries().find(e => e.entryName.endsWith(name));
+  const before = lines(find(off.zip)), had = new Set(before);
+  const now = lines(find(on.zip)), added = now.filter(l => !had.has(l));
+  assert.deepEqual(now.filter(l => had.has(l)), before, `${name}: a row that was there before changed`);
+  for (const l of added) assert.match(l, /^d2rr_/, `${name}: unexpected row`);
+  assert.equal(new Set(added.map(l => l.split('\t')[0])).size, added.length, `${name}: a row was added twice`);
+}
+const models = zip => JSON.parse(entry(zip, '/character/monsters.json'));
+const [modelsOff, modelsOn] = [models(off.zip), models(on.zip)];
+for (const [id, model] of Object.entries(modelsOff)) assert.equal(modelsOn[id], model, `model of ${id}`);
+for (const id of Object.keys(modelsOn)) assert.ok(id in modelsOff || id.startsWith('d2rr_'), `unexpected model ${id}`);
+const GROWS = ['/monstats.txt', '/missiles.txt', '/monpet.txt', '/character/monsters.json'];
+for (const e of off.zip.getEntries().filter(e => !e.isDirectory && !GROWS.some(name => e.entryName.endsWith(name)))) {
   assert.deepEqual(on.zip.getEntry(e.entryName)?.getData(), e.getData(), `unrelated file ${e.entryName}`);
 }
 const originalMon = table(entry(off.zip, '/monstats.txt'));
 const shuffledMon = table(entry(on.zip, '/monstats.txt'));
-assert.deepEqual(shuffledMon.slice(0, originalMon.length), originalMon);
+// The mod's own aura copies sit after the shuffle's rows, so their row number moves.
+const gameMon = originalMon.filter(m => !m.Id.startsWith('d2rr_'));
+assert.deepEqual(shuffledMon.slice(0, gameMon.length), gameMon);
+for (const m of originalMon.slice(gameMon.length)) {
+  const copy = shuffledMon.find(x => x.Id === m.Id);
+  assert.deepEqual({ ...copy, '*hcIdx': m['*hcIdx'] }, m, `${m.Id} changed`);
+}
 const manifest = JSON.parse(entry(on.zip, '/enemy-shuffle.json'));
 assert.equal(manifest.version, 7, 'non-challenge mods use v5 selection');
 assert.equal(manifest.replacements.filter(p => p.areaId === 2 && /^mon\d+$/.test(p.slot)).length, 3);
 const missiles = table(entry(on.zip, '/missiles.txt'));
-const originalMissiles = table(fs.readFileSync('data/txt/missiles.txt', 'utf8'));
-assert.deepEqual(missiles.slice(0, originalMissiles.length), originalMissiles);
 // v5 no longer guarantees quill rats in every seed; check any private projectiles.
 for (const p of manifest.projectiles) {
   const missile = missiles.find(m => m.Missile === p.id);

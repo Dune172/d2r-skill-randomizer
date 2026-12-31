@@ -5,50 +5,25 @@
  * src/lib/randomizer/item-skills-writer.ts) never lands on a passive
  * (passive=1) or aura (aura=1) skill.
  *
- * The remap only runs on:
- *   - uniqueitems rows whose `code` is class-restricted (paladin shields,
- *     druid pelts, etc. per ITEM_CLASS_MAP)
- *   - magicprefix/magicsuffix rows with a non-empty `class` column
- * and only for `skill` / `charged` prop or mod codes. Other props / item
- * codes are left at their vanilla values (which legitimately include
- * "+N to Thorns"-style passive/aura granters on class-agnostic items).
+ * and that a vanilla proc keeps the skill it has in the base game, however strong. Only a
+ * proc whose skill's row was replaced by an aura, passive or buff in this mod (all of Race
+ * Mode's Prayer filler) may name another one. "+N to skill" lines may name passives and auras, as in vanilla.
  *
  * For each of several seeds:
  *   1. POST /api/randomize and GET /api/download
  *   2. Parse the generated skills.txt, uniqueitems.txt, magicprefix.txt, magicsuffix.txt
  *   3. For every CTC slot in those item files, resolve the target skill row
- *      and assert passive=0 AND aura=0
+ *      and assert passive=0 AND aura=0, and the base game's own skill where that still casts
  *
- * Run with: node scripts/verify-ctc-castable.mjs
+ * Run with: node scripts/verify-ctc-castable.mjs [baseUrl]
  *   (dev server must already be running: `npm run dev`)
  */
 import AdmZip from 'adm-zip';
 import fs from 'fs';
 import path from 'path';
 
-const BASE = 'http://localhost:3000';
+const BASE = process.argv[2] ?? 'http://localhost:3000';
 const SEEDS = [1, 1337, Math.floor(Date.now() / (7 * 24 * 60 * 60 * 1000)) * 31337];
-
-// Vanilla reqlevel ground truth — output skills.txt rewrites reqlevel based
-// on placement row, so we have to look up the original from the unmodified
-// data file. Map: skill name → vanilla reqlevel.
-function loadVanillaReqlevels() {
-  const file = fs.readFileSync(path.join(process.cwd(), 'data', 'txt', 'skills.txt'), 'utf-8');
-  const lines = file.replace(/^﻿/, '').replace(/\r\n/g, '\n').split('\n');
-  const headers = lines[0].split('\t');
-  const nameCol = 0;
-  const reqCol = headers.indexOf('reqlevel');
-  const map = new Map();
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const r = lines[i].split('\t');
-    const name = r[nameCol];
-    const req = parseInt(r[reqCol], 10) || 1;
-    if (name) map.set(name, req);
-  }
-  return map;
-}
-const VANILLA_REQLEVEL = loadVanillaReqlevels();
 
 function parseTxt(content) {
   const lines = content.replace(/^﻿/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
@@ -60,6 +35,12 @@ function parseTxt(content) {
   }
   return { headers, rows };
 }
+
+const vanilla = name => parseTxt(fs.readFileSync(path.join(process.cwd(), 'data', 'txt', name), 'utf-8'));
+const SKILLS_WAS = vanilla('skills.txt');
+const VANILLA_SKILLS = SKILLS_WAS.rows.map(r => r[0]);
+// What tells a replaced row from the skill's own.
+const MECHANICS = ['srvdofunc', 'srvmissile', 'summon', 'passivestate', 'aurastate'];
 
 async function generateZip(seed) {
   const r = await fetch(`${BASE}/api/randomize`, {
@@ -78,10 +59,6 @@ function readTxt(zip, suffix) {
   return e ? parseTxt(e.getData().toString('utf-8')) : null;
 }
 
-// Procs should only roll low-tier skills. Vanilla reqlevels: 1/6/12/18/24/30.
-// PROC_POOL_MAX_REQLEVEL in item-skills-writer.ts is 18 — match it here.
-const MAX_PROC_REQLEVEL = 18;
-
 function buildSkillIndex(skills) {
   // Numeric skill references in item txt files (par* / mod*param) point at
   // the ROW INDEX in skills.txt, not the *Id column. Build byRowIndex from
@@ -90,7 +67,6 @@ function buildSkillIndex(skills) {
   const passCol = skills.headers.indexOf('passive');
   const auraCol = skills.headers.indexOf('aura');
   const idCol = skills.headers.indexOf('*Id');
-  const reqLvlCol = skills.headers.indexOf('reqlevel');
   if (passCol < 0 || auraCol < 0) {
     throw new Error(`skills.txt missing column: passive=${passCol} aura=${auraCol}`);
   }
@@ -102,15 +78,17 @@ function buildSkillIndex(skills) {
     const idVal = idCol >= 0 ? parseInt(r[idCol], 10) : NaN;
     const passive = r[passCol] === '1';
     const aura = r[auraCol] === '1';
-    const reqlevel = reqLvlCol >= 0 ? (parseInt(r[reqLvlCol], 10) || 1) : 1;
-    const entry = { rowIndex: i, id: idVal, name, passive, aura, reqlevel };
+    const was = SKILLS_WAS.rows[VANILLA_SKILLS.indexOf(name)];
+    const replaced = !!was && MECHANICS.some(c => r[skills.headers.indexOf(c)] !== was[SKILLS_WAS.headers.indexOf(c)]);
+    const buff = !!r[skills.headers.indexOf('aurastate')];
+    const entry = { rowIndex: i, id: idVal, name, passive, aura, buff, replaced };
     byRowIndex.set(i, entry);
     if (name) byName.set(name, entry);
   }
   return { byRowIndex, byName };
 }
 
-function checkSlot(target, kind, label, par, ctx, failures) {
+function checkSlot(target, kind, label, par, vanillaPar, ctx, failures) {
   if (par === undefined || par === '' || par == null) return;
   const s = par.trim();
   if (!s) return;
@@ -133,38 +111,12 @@ function checkSlot(target, kind, label, par, ctx, failures) {
     });
     return;
   }
-  // Reqlevel ceiling — proc shouldn't fire vanilla high-tier skills.
-  const vanillaReq = VANILLA_REQLEVEL.get(entry.name) ?? 1;
-  if (vanillaReq > MAX_PROC_REQLEVEL) {
-    failures.push({
-      kind, label, par: s,
-      reason: `vanilla-reqlevel-${vanillaReq}`,
-      skillId: entry.id, skillName: entry.name, rowIndex: entry.rowIndex,
-    });
+  const own = /^\d+$/.test(vanillaPar.trim()) ? VANILLA_SKILLS[Number(vanillaPar)] : vanillaPar.trim();
+  const ownRow = ctx.byName.get(own);
+  if (entry.name !== own && !(ownRow?.replaced && (ownRow.passive || ownRow.buff))) {
+    failures.push({ kind, label, par: s, reason: 'changed', skillName: entry.name, own });
   }
 }
-
-// Mirrors ITEM_CLASS_MAP in src/lib/randomizer/item-skills-writer.ts — only
-// these item codes get their `skill`/`charged` props remapped post-shuffle.
-const CLASS_RESTRICTED_ITEM_CODES = new Set([
-  // Druid pelts
-  'dr1','dr2','dr3','dr4','dr5','dr6','dr7','dr8','dr9','dra','drb','drc','drd','dre','drf',
-  // Necromancer shrunken heads
-  'ne1','ne2','ne3','ne4','ne5','ne6','ne7','ne8','ne9','nea','neb','neg','ned','nee','nef',
-  // Barbarian primal helms
-  'ba1','ba2','ba3','ba4','ba5','ba6','ba7','ba8','ba9','baa','bab','bac','bad','bae','baf',
-  // Paladin auric shields
-  'pa1','pa2','pa3','pa4','pa5','pa6','pa7','pa8','pa9','paa','pab','pac','pad','pae','paf',
-  // Sorceress orbs
-  'ob1','ob2','ob3','ob4','ob5','ob6','ob7','ob8','ob9','oba','obb','obc','obd','obe','obf',
-  // Amazon weapons
-  'am1','am2','am3','am4','am5','am6','am7','am8','am9','ama','amb','amc','amd','ame','amf',
-  // Assassin claws
-  'ktr','wrb','axf','ces','clw','btl','skr','9ar','9wb','9xf','9cs','9lw','9tw','9qr',
-  '7ar','7wb','7xf','7cs','7lw','7tw','7qr',
-  // Warlock grimoires (custom)
-  'wa6','wac','wae','waf',
-]);
 
 // Proc codes — the destination MUST be castable (passive/aura silently fails).
 const PROC_CODES = new Set([
@@ -187,8 +139,10 @@ const SKILL_REF_CODES = new Set([...PROC_CODES, ...GRANTER_CODES]);
 function checkUniqueItems(unique, ctx, failures) {
   if (!unique) return 0;
   const codeCol = unique.headers.indexOf('code');
+  const was = vanilla('uniqueitems.txt');
+  if (was.rows.length !== unique.rows.length) throw new Error('uniqueitems.txt: rows added or removed');
   let checked = 0;
-  for (const r of unique.rows) {
+  for (const [n, r] of unique.rows.entries()) {
     const itemCode = (r[codeCol] ?? '').trim();
     if (!itemCode) continue;
     for (let slot = 1; slot <= 12; slot++) {
@@ -198,7 +152,7 @@ function checkUniqueItems(unique, ctx, failures) {
       const prop = r[propCol];
       if (!SKILL_REF_CODES.has(prop)) continue;
       checked++;
-      checkSlot(prop, 'unique', `${r[0]}/${itemCode}/prop${slot}=${prop}`, r[parCol], ctx, failures);
+      checkSlot(prop, 'unique', `${r[0]}/${itemCode}/prop${slot}=${prop}`, r[parCol], was.rows[n][was.headers.indexOf(`par${slot}`)] ?? '', ctx, failures);
     }
   }
   return checked;
@@ -206,8 +160,10 @@ function checkUniqueItems(unique, ctx, failures) {
 
 function checkAffixes(affix, label, ctx, failures) {
   if (!affix) return 0;
+  const was = vanilla(`${label}.txt`);
+  if (was.rows.length !== affix.rows.length) throw new Error(`${label}.txt: rows added or removed`);
   let checked = 0;
-  for (const r of affix.rows) {
+  for (const [n, r] of affix.rows.entries()) {
     for (let slot = 1; slot <= 3; slot++) {
       const codeCol = affix.headers.indexOf(`mod${slot}code`);
       const paramCol = affix.headers.indexOf(`mod${slot}param`);
@@ -215,7 +171,7 @@ function checkAffixes(affix, label, ctx, failures) {
       const code = r[codeCol];
       if (!SKILL_REF_CODES.has(code)) continue;
       checked++;
-      checkSlot(code, label, `${r[0]}/mod${slot}code=${code}`, r[paramCol], ctx, failures);
+      checkSlot(code, label, `${r[0]}/mod${slot}code=${code}`, r[paramCol], was.rows[n][was.headers.indexOf(`mod${slot}param`)] ?? '', ctx, failures);
     }
   }
   return checked;
@@ -240,10 +196,10 @@ function checkAffixes(affix, label, ctx, failures) {
     console.log(`  CTC slots checked: unique=${u} prefix=${p} suffix=${s}`);
 
     const passAura = failures.filter(f => f.reason === 'passive' || f.reason === 'aura');
-    const tooStrong = failures.filter(f => typeof f.reason === 'string' && f.reason.startsWith('vanilla-reqlevel-'));
+    const changed = failures.filter(f => f.reason === 'changed');
     const unresolved = failures.filter(f => f.reason === 'unresolved-skill-reference');
-    if (passAura.length === 0 && tooStrong.length === 0) {
-      console.log(`  PASS — no passive/aura targets, no high-tier procs`);
+    if (passAura.length === 0 && changed.length === 0) {
+      console.log(`  PASS — no passive/aura targets, vanilla procs keep their skill`);
     } else {
       if (passAura.length > 0) {
         console.log(`  FAIL — ${passAura.length} passive/aura target(s):`);
@@ -252,14 +208,12 @@ function checkAffixes(affix, label, ctx, failures) {
         }
         if (passAura.length > 10) console.log(`    … +${passAura.length - 10} more`);
       }
-      if (tooStrong.length > 0) {
-        console.log(`  FAIL — ${tooStrong.length} high-tier proc target(s) (vanilla reqlevel > ${MAX_PROC_REQLEVEL}):`);
-        for (const f of tooStrong.slice(0, 10)) {
-          console.log(`    [${f.kind}] ${f.label} par=${f.par} → ${f.skillName} (${f.reason})`);
-        }
-        if (tooStrong.length > 10) console.log(`    … +${tooStrong.length - 10} more`);
+      if (changed.length > 0) {
+        console.log(`  FAIL — ${changed.length} proc(s) changed though the vanilla skill still casts:`);
+        for (const f of changed.slice(0, 10)) console.log(`    [${f.kind}] ${f.label}: ${f.own} → ${f.skillName}`);
+        if (changed.length > 10) console.log(`    … +${changed.length - 10} more`);
       }
-      totalFail += passAura.length + tooStrong.length;
+      totalFail += passAura.length + changed.length;
     }
     if (unresolved.length > 0) {
       console.log(`  NOTE — ${unresolved.length} unresolved skill reference(s) (not necessarily a bug; could be a vanilla string ref to an out-of-class skill):`);

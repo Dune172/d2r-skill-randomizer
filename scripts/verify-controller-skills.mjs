@@ -71,6 +71,9 @@ for (const e of vanillaEntries) {
   vanillaByMechanics.get(key).push(e);
 }
 
+/** Off the Amazon, Jab's row runs Zeal's functions with Jab's own numbers (SWING_JAB in skills-writer.ts). */
+const isSwingJab = (table, row) => row[table.col('srvdofunc')] === '13' && row[table.col('Param3')] === '-15' && row[table.col('itypea1')] === 'spea';
+
 const stripId = e => { const { id: _id, name: _name, ...rest } = e; return rest; };
 
 async function generate(c) {
@@ -131,7 +134,8 @@ for (const c of CASES) {
       if (e.name !== vanillaOwn.name) fail(c, `row ${e.id} ${name}: name ${e.name}, expected ${vanillaOwn.name}`);
     } else {
       subs++;
-      const sources = vanillaByMechanics.get(mechanicsKey(skills, row)) ?? [];
+      const sources = isSwingJab(skills, row) ? [vanillaEntryByName.get('Jab')]
+        : vanillaByMechanics.get(mechanicsKey(skills, row)) ?? [];
       if (!sources.some(s => isDeepStrictEqual(stripId(e), stripId(s)))) {
         fail(c, `substitute row ${e.id} ${name}: entry matches none of [${sources.map(s => s.name).join(', ')}]`);
       }

@@ -3,8 +3,9 @@
  *
  * 1. Race Mode mercenaries keep their skills. hireling.txt names merc skills by
  *    skills.txt row, and Race Mode turns every non-race-class row into Prayer
- *    filler — so each merc skill row must still carry its VANILLA mechanics, and
- *    when it sits on a filler class it must be locked (reqlevel 100).
+ *    filler — so the row each merc slot names must still carry the slot's VANILLA
+ *    mechanics. When the seed changed that row (a substitute, or Jab off the Amazon),
+ *    the slot names a vanilla copy instead ("Mercenary Jab", merc-skill-copies.ts).
  * 2. No item proc (CTC family / charged) targets an aura or passive row, in
  *    Race Mode and normal mode. Substituted rows keep a vanilla identity with
  *    foreign mechanics, so an identity-remapped vanilla proc could otherwise
@@ -80,6 +81,18 @@ function checkMercs(zip, failures) {
   const byName = new Map(skills.rows.map(r => [r[0], r]));
   // Every vanilla merc skill must keep its row, whether or not hireling.txt ships.
   const names = hirelingSkillNames(vHireling);
+  const used = new Map([...names].map(n => [n, new Set()])); // vanilla skill → rows its slots name now
+  const hireling = readTxt(zip, '/hireling.txt') ?? vHireling;
+  if (hireling.rows.length !== vHireling.rows.length) failures.push('hireling.txt: rows added or removed');
+  vHireling.rows.forEach((was, r) => {
+    for (let i = 1; i <= 6; i++) {
+      const name = was[vHireling.headers.indexOf(`Skill${i}`)];
+      if (!name) continue;
+      const now = hireling.rows[r]?.[hireling.headers.indexOf(`Skill${i}`)];
+      if (now === name || now === `Mercenary ${name}`) used.get(name).add(now);
+      else if (was[vHireling.headers.indexOf(`Mode${i}`)] !== '1') failures.push(`hireling ${was[0]} Skill${i}: ${name} became ${now || 'empty'}`);
+    }
+  });
   // With the aura option on, aura slots re-roll to other placed auras; those must be
   // real auras, not Prayer filler posing under another skill's name.
   const shipped = readTxt(zip, '/hireling.txt');
@@ -93,13 +106,13 @@ function checkMercs(zip, failures) {
 
   // Merc skills that landed on the race class stay learnable; the rest are locked.
   let locked = 0;
-  for (const name of names) {
-    const out = byName.get(name), van = vByName.get(name);
-    if (!out || !van) { failures.push(`merc skill ${name}: row missing`); continue; }
+  for (const [name, rows] of used) for (const shippedName of rows) {
+    const out = byName.get(shippedName), van = vByName.get(name);
+    if (!out || !van) { failures.push(`merc skill ${shippedName}: row missing`); continue; }
     for (const c of MECHANIC_COLS) {
       const oi = col(c), vi = vSkills.headers.indexOf(c);
       if (oi === -1 || vi === -1) continue;
-      if (out[oi] !== van[vi]) { failures.push(`merc skill ${name}: ${c} changed (${van[vi]} → ${out[oi]})`); break; }
+      if (out[oi] !== van[vi]) { failures.push(`merc skill ${shippedName}: ${c} changed (${van[vi]} → ${out[oi]})`); break; }
     }
     if (out[col('reqlevel')] === '100') locked++;
   }

@@ -21,6 +21,7 @@
  *   node scripts/verify-summon-pet-synergy.mjs --start 1 --max 4
  */
 import AdmZip from 'adm-zip';
+import fs from 'fs';
 
 const BASE = process.env.TARGET || 'http://localhost:3000';
 const args = process.argv.slice(2);
@@ -53,6 +54,23 @@ function levelRefsIn(row) {
   return refs;
 }
 
+/** Synergy terms in a row. A substitute's max(A, B) serves two classes and counts once. */
+const TERM = /max\((?:skill\('[^']+'\.(?:blvl|lvl)\),?)+\)|skill\('[^']+'\.(?:blvl|lvl)\)/g;
+const termsIn = row => row.slice(1).flatMap(cell => (cell || '').match(TERM) ?? []).map(t => t.match(/'[^']+'/g).join());
+
+/** The missiles.txt rows a skill fires, and what those turn into: some synergies live there. */
+function missilesOf(missiles, byName, skillHeaders, skillRow) {
+  const names = skillHeaders.flatMap((h, i) => (/^(srv|clt)missile[a-d]?$/i.test(h) && skillRow[i] ? [skillRow[i]] : []));
+  const seen = new Map();
+  while (names.length) {
+    const name = names.pop(), row = byName.get(name);
+    if (!row || seen.has(name)) continue;
+    seen.set(name, row);
+    missiles.headers.forEach((h, i) => { if (/(SubMissile|ExplosionMissile)\d?$/i.test(h) && row[i]) names.push(row[i]); });
+  }
+  return [...seen.values()];
+}
+
 function parseTxt(content) {
   const lines = content.replace(/^﻿/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
   const headers = lines[0].split('\t');
@@ -81,6 +99,7 @@ async function generateZip(seed) {
   return new AdmZip(Buffer.from(await dl.arrayBuffer()));
 }
 
+const dataVersion = fs.readFileSync('data/dataversionbuild.txt', 'utf8').trim();
 let totalChecked = 0, failures = 0;
 let descChecked = 0, descFailures = 0;
 let nameChecked = 0, nameFailures = 0;
@@ -88,11 +107,13 @@ let nameChecked = 0, nameFailures = 0;
 for (let seed = startSeed; seed < startSeed + maxSeeds; seed++) {
   const zip = await generateZip(seed);
   const versionEntry = zip.getEntries().find(e => e.entryName.endsWith('data/global/DataVersionBuild.txt'));
-  if (!versionEntry || versionEntry.getData().toString('utf8').trim() !== '93847') throw new Error('ZIP must carry the verified game data version 93847');
+  if (versionEntry?.getData().toString('utf8').trim() !== dataVersion) throw new Error(`ZIP must carry the game data version ${dataVersion}`);
   const sEntry = zip.getEntries().find(e => e.entryName.endsWith('data/global/excel/skills.txt'));
   const dEntry = zip.getEntries().find(e => e.entryName.endsWith('data/global/excel/skilldesc.txt'));
   const skills = parseTxt(sEntry.getData().toString('utf-8'));
   const descs = parseTxt(dEntry.getData().toString('utf-8'));
+  const missiles = parseTxt(zip.getEntries().find(e => e.entryName.endsWith('data/global/excel/missiles.txt')).getData().toString('utf-8'));
+  const missileByName = new Map(missiles.rows.map(r => [r[0], r]));
   const sCol = (n) => skills.headers.indexOf(n);
   const dCol = (n) => descs.headers.indexOf(n);
   const skillByName = new Map(skills.rows.map(r => [r[0], r]));
@@ -175,7 +196,9 @@ for (let seed = startSeed; seed < startSeed + maxSeeds; seed++) {
 
     // Every synergy line should name a skill referenced by this row's calcs.
     // Compare str names, not skill names — that's what the slot actually holds.
-    const allRefs = new Set([...descRefs, ...levelRefsIn(skillRow)]);
+    const fired = missilesOf(missiles, missileByName, skills.headers, skillRow);
+    const allRefs = new Set([...descRefs, ...levelRefsIn(skillRow), ...fired.flatMap(levelRefsIn)]);
+    const terms = new Set([descRow, skillRow, ...fired].flatMap(termsIn));
     if (allRefs.size === 0) continue;
     const expected = new Set();
     for (const r of allRefs) {
@@ -201,7 +224,7 @@ for (let seed = startSeed; seed < startSeed + maxSeeds; seed++) {
         rowOffenders.push(`${skillRow[0]}[${cls}] dsc3textb${i}=${descRow[tbIdx]} not among calc refs {${[...allRefs].join(',')}}`);
       }
     }
-    const allowed = Math.max(0, slots - expected.size);
+    const allowed = Math.max(0, slots - terms.size);
     if (unbacked > allowed) {
       nameFailures += unbacked - allowed;
       nameOffenders.push(...rowOffenders.slice(allowed));

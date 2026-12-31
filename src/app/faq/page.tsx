@@ -79,7 +79,7 @@ const sections: { heading: string; items: QA[] }[] = [
       },
       {
         q: 'What is Race Mode?',
-        text: 'Race Mode is for competitive runs. It randomizes a single class chosen from the seed, so everyone racing that seed plays the same class, and it adds a -seed launch option that locks the map layout. It also hides the skill tree spoiler so the trees stay secret until you play. Race Mode characters are saved in their own folder, apart from your casual randomizer saves.',
+        text: 'Race Mode is for competitive runs. It randomizes a single class chosen from the seed, so everyone racing that seed plays the same class, and it adds a -seed launch option that locks the map layout. It also hides the skill tree spoiler so the trees stay secret until you play, and leaves the lists of shuffled monsters and doors out of the download. Race Mode characters are saved in their own folder, apart from your casual randomizer saves.',
       },
       {
         q: 'What is the Class Builder?',
@@ -115,6 +115,10 @@ const sections: { heading: string; items: QA[] }[] = [
             </p>
           </>
         ),
+      },
+      {
+        q: 'What is the Expedition preset?',
+        text: 'Expedition is an experimental preset that changes the world as well as your character. It shuffles the quest items across Acts I to III like Open Acts, moves ordinary monsters between acts, and makes 28 named monsters such as Bishibosh, Fangskin and Pindleskin trade places, each at the level of its new home. Loot stays with the place, and quest monsters such as the Countess never move. Dungeon doors change too: 25 side dungeons and the Underground Passage trade entrances within their act, so the cave in the Blood Moor could lead to the Mausoleum. Thirteen of them can even be in another act, so the cave in the Cold Plains could hold the Stony Tomb. Enemies inside match the level of the door. Going back out returns you to the door you came in by, and you can always walk on to the next area. Play one of the starter characters in the download, as with Open Acts. The townspeople of Acts I to III give clues when you ask them for gossip: which region holds something you need, and which one to leave until you are stronger. Deckard Cain names places to skip, says where some doors lead, and ends every line with where to begin and what to leave for last. Each person says one thing per visit to town, so ask again after you have been out. Only the subtitles change; the voices still speak the original lines. You can also set the goal to a bounty hunt, where you kill any five of seven named monsters before Baal. Each of these is also a separate option on the Generate page and in the Class Builder. You can race an Expedition seed too: turn on Race Mode, and everyone on that seed gets the same doors, monsters, clues and bounties, with no spoiler file in the download. These options are not available in challenges yet.',
       },
       {
         q: 'What other options are there?',

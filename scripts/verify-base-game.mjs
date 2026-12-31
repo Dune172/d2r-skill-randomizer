@@ -159,7 +159,9 @@ test('base-game mods with Race Mode and Monster Shuffle', async () => {
     const race = CLASS_NAMES[pickRaceClassIndex(seed, true)];
     assert.notEqual(race, 'Warlock', `race seed ${seed}`);
     assert.ok(mod.savepath.startsWith(`seed${seed}base`), mod.savepath);
-    assert.ok(mod.files.has('enemy-shuffle.json'), `race seed ${seed}: no enemy shuffle`);
+    // The monsters are shuffled, but a race zip doesn't list where they went.
+    assert.notDeepEqual(mod.table('levels.txt').rows, source('levels.txt').rows, `race seed ${seed}: no enemy shuffle`);
+    assert.ok(!mod.files.has('enemy-shuffle.json'), `race seed ${seed}: spoils the monster shuffle`);
   }
 });
 

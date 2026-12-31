@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { DEFAULT_OPEN_ACTS, defaultSpoiler, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
 import OpenActsFields from './OpenActsFields';
+import ExplorationFields from './ExplorationFields';
 import MutationPicker from './mutations/MutationPicker';
 import { mutationOptionConflict } from '@/lib/mutations/custom';
 import { baseGameConflict } from '@/lib/base-game';
@@ -10,11 +11,12 @@ import RotwSwitch from './RotwSwitch';
 import { ITEM_RANDO_LABELS, ITEM_RANDO_LEVELS, normalizeItemRando, type ItemRandoLevel } from '@/lib/item-rando';
 import { CLASS_DEFS } from '@/lib/randomizer/config';
 import { MAX_LEFT_OUT } from '@/lib/skill-mix';
+import { DEFAULT_EXPLORATION, pickExploration, type ExplorationOptions } from '@/lib/exploration';
 import { STAT_POINT_CHOICES, normalizeStatPoints } from '@/lib/qol';
 
-type Preset = 'custom' | 'season1race' | 'turbo' | 'openacts';
+type Preset = 'custom' | 'season1race' | 'turbo' | 'openacts' | 'expedition';
 
-interface FormState {
+interface FormState extends ExplorationOptions {
   enablePrereqs: boolean;
   playersCount: number;
   playersActs: number[];
@@ -71,6 +73,7 @@ const SEASON1_PRESET: FormState = {
   itemRando: 0,
   raceMode: true,
   enemyShuffle: true,
+  ...DEFAULT_EXPLORATION,
   forgottenArts: false,
   openActs: DEFAULT_OPEN_ACTS,
   mutations: [],
@@ -102,6 +105,7 @@ const TURBO_PRESET: FormState = {
   itemRando: 0,
   raceMode: false,
   enemyShuffle: false,
+  ...DEFAULT_EXPLORATION,
   forgottenArts: false,
   openActs: DEFAULT_OPEN_ACTS,
   mutations: [],
@@ -135,9 +139,22 @@ const OPEN_ACTS_PRESET: FormState = {
   itemRando: 0,
   raceMode: false,
   enemyShuffle: false,
+  ...DEFAULT_EXPLORATION,
   forgottenArts: false,
   openActs: { ...DEFAULT_OPEN_ACTS, shuffle: true, acts: [2, 3] },
   mutations: [],
+};
+
+// Expedition: Open Acts plus a world that isn't where you left it. Later exploration
+// options (src/lib/exploration.ts) join this preset.
+const EXPEDITION_PRESET: FormState = { ...OPEN_ACTS_PRESET, enemyShuffle: true, namedMonsters: true, entrances: true, crossActs: true, clues: true };
+
+/** Preset descriptions: the tooltip next to the picker, and each option's title. */
+const PRESET_DESC: Record<Exclude<Preset, 'custom'>, string> = {
+  season1race: 'Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!',
+  turbo: 'Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.',
+  openacts: 'Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.',
+  expedition: 'Expedition: Open Acts in a world that isn’t where you left it. The quest items are shuffled, ordinary monsters move between acts, named monsters trade places, and dungeon doors lead to other dungeons, so you never know what you’re walking into. Ask Cain: he knows which places matter. Turn on Race Mode to race it. Experimental.',
 };
 
 const DEFAULT_STATE: FormState = {
@@ -166,14 +183,15 @@ const DEFAULT_STATE: FormState = {
   itemRando: 0,
   raceMode: true,
   enemyShuffle: false,
+  ...DEFAULT_EXPLORATION,
   forgottenArts: false,
   openActs: DEFAULT_OPEN_ACTS,
   mutations: [],
 };
 
 interface RandomizerFormProps {
-  initialOptions?: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints?: number; shuffleAmount?: number; ownClassSkills?: number; leftOutClasses?: string[]; seasonal?: boolean; anyClassItems?: boolean; statPoints?: number; townSkills?: boolean; leftClick?: boolean; itemRando?: ItemRandoLevel; baseGame?: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs?: OpenActsSettings; mutations?: number[] };
-  onGenerate: (seed: string, options: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints: number; shuffleAmount: number; ownClassSkills: number; leftOutClasses: string[]; seasonal: boolean; anyClassItems: boolean; statPoints: number; townSkills: boolean; leftClick: boolean; itemRando: ItemRandoLevel; baseGame: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs: OpenActsSettings; mutations: number[] }) => void;
+  initialOptions?: { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints?: number; shuffleAmount?: number; ownClassSkills?: number; leftOutClasses?: string[]; seasonal?: boolean; anyClassItems?: boolean; statPoints?: number; townSkills?: boolean; leftClick?: boolean; itemRando?: ItemRandoLevel; baseGame?: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs?: OpenActsSettings; mutations?: number[] } & ExplorationOptions;
+  onGenerate: (seed: string, options: ExplorationOptions & { enablePrereqs: boolean; playersEnabled: boolean; playersCount: number; playersActs: number[]; startingItems: { teleportStaff: boolean; teleportStaffLevel: number; teleportStaffDropSource: string; teleportStaffSpeed: boolean; horadricCube: boolean }; hirelingAura: boolean; disableChat: boolean; xpMultiplier: number; xpActs: number[]; xpDifficulties: number[]; skillPoints: number; shuffleAmount: number; ownClassSkills: number; leftOutClasses: string[]; seasonal: boolean; anyClassItems: boolean; statPoints: number; townSkills: boolean; leftClick: boolean; itemRando: ItemRandoLevel; baseGame: boolean; raceMode: boolean; enemyShuffle: boolean; forgottenArts: boolean; openActs: OpenActsSettings; mutations: number[] }) => void;
   isLoading: boolean;
   seed: string;
   onSeedChange: (s: string) => void;
@@ -345,6 +363,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
   // Forgotten Arts is challenge-only; the standard generator never enables it.
   const forgottenArts = false;
   const [enemyShuffle, setEnemyShuffle] = useState(initialOptions?.enemyShuffle ?? SEASON1_PRESET.enemyShuffle);
+  const [exploration, setExploration] = useState<ExplorationOptions>(pickExploration(initialOptions ?? SEASON1_PRESET));
   // The spoiler file follows Race Mode's default (off in Race Mode) until changed by hand.
   const withModeSpoiler = (oa: OpenActsSettings, race: boolean) => ({ ...oa, spoiler: defaultSpoiler(race) });
   const [openActs, setOpenActs] = useState<OpenActsSettings>(
@@ -364,9 +383,9 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
   };
   const applyPreset = (p: Preset) => {
     setPreset(p);
-    const src = p === 'season1race' ? SEASON1_PRESET : p === 'turbo' ? TURBO_PRESET : p === 'openacts' ? OPEN_ACTS_PRESET : null;
+    const src = p === 'season1race' ? SEASON1_PRESET : p === 'turbo' ? TURBO_PRESET : p === 'openacts' ? OPEN_ACTS_PRESET : p === 'expedition' ? EXPEDITION_PRESET : null;
     if (src) {
-      // Open Acts needs Reign of the Warlock; the form disables that preset in base-game mode.
+      // Open Acts and Expedition need Reign of the Warlock; the form disables them in base-game mode.
       setEnablePrereqs(src.enablePrereqs);
       setPlayersCount(src.playersCount);
       setPlayersActs(src.playersActs);
@@ -392,6 +411,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       setItemRando(src.itemRando);
       setRaceMode(src.raceMode);
       setEnemyShuffle(src.enemyShuffle);
+      setExploration(pickExploration(src));
       setOpenActs(withModeSpoiler(src.openActs, src.raceMode));
       setMutations(src.mutations);
     }
@@ -452,20 +472,14 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       baseGame,
       raceMode: forgottenArts ? false : raceMode,
       enemyShuffle,
+      ...exploration,
       forgottenArts,
       openActs: baseGame ? { ...DEFAULT_OPEN_ACTS, spoiler: openActs.spoiler } : openActs,
       mutations: baseGame ? [] : mutations,
     });
   };
 
-  const presetDesc =
-    preset === 'season1race'
-      ? 'Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!'
-      : preset === 'turbo'
-        ? 'Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.'
-        : preset === 'openacts'
-          ? 'Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.'
-          : null;
+  const presetDesc = preset === 'custom' ? null : PRESET_DESC[preset];
 
   return (
     <form onSubmit={handleSubmit} className="space-y-1">
@@ -494,9 +508,10 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                 transition-colors cursor-pointer"
             >
               <option value="custom">Custom</option>
-              <option value="season1race" title="Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!">Season Beta Race</option>
-              <option value="turbo" title="Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.">Turbo</option>
-              <option value="openacts" disabled={baseGame} title="Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.">Open Acts</option>
+              <option value="season1race" title={PRESET_DESC.season1race}>Season Beta Race</option>
+              <option value="turbo" title={PRESET_DESC.turbo}>Turbo</option>
+              <option value="openacts" disabled={baseGame} title={PRESET_DESC.openacts}>Open Acts</option>
+              <option value="expedition" disabled={baseGame} title={PRESET_DESC.expedition}>Expedition (experimental)</option>
             </select>
             <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
         </div>
@@ -824,6 +839,16 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
         </div>
       </div>
 
+      {/* Exploration section */}
+      <div className="space-y-3 pt-1 pb-2">
+        <SectionDivider label="Exploration" />
+        <ExplorationFields
+          value={exploration}
+          onChange={field(setExploration)}
+          questHints={!baseGame && openActs.shuffle && openActs.hints}
+        />
+      </div>
+
       {/* Open Acts section */}
       <div className="space-y-3 pt-1 pb-2">
         <SectionDivider label="Open Acts" />
@@ -874,7 +899,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
           disabled={forgottenArts}
           onChange={v => { field(setRaceMode)(v); setOpenActs(prev => withModeSpoiler(prev, v)); }}
           label="Race Mode"
-          tooltip="Includes -seed in the launch shortcut and manual args, locking the map seed so all racers see the same maps. Also hides the spoiler so the randomized skill trees stay secret."
+          tooltip="Includes -seed in the launch shortcut and manual args, locking the map seed so all racers see the same maps. Also hides the spoiler so the randomized skill trees stay secret, and leaves the lists of moved monsters and dungeon doors out of the zip."
         />
         <div className="flex items-center gap-3">
           <label htmlFor="seed" className="font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870] whitespace-nowrap flex-shrink-0">

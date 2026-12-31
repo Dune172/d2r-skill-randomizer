@@ -3,7 +3,7 @@
 // observe compiles inside a temp copy of the Archipelago client module (tools/ap-client),
 // so it reuses that module's vendored, patched d2go. The module comes from, in order:
 //   1. the directory given as the first argument
-//   2. a local checkout of the Archipelago worktree next to this one
+//   2. this checkout's tools/ap-client, else the Archipelago worktree next to this one
 //   3. git archive of origin/claude/archipelago-branch-cleanup-34def9 (any PC with the repo)
 // Usage: node scripts/open-acts-spike/build-observe.mjs [apClientDir]
 import { execFileSync } from 'child_process';
@@ -17,7 +17,7 @@ const repo = path.resolve(here, '..', '..');
 const AP_REF = 'origin/claude/archipelago-branch-cleanup-34def9';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'observe-'));
 
-const local = process.argv[2] ?? path.resolve(repo, '..', 'archipelago-branch-cleanup-34def9', 'tools', 'ap-client');
+const local = process.argv[2] ?? [path.resolve(repo, 'tools', 'ap-client'), path.resolve(repo, '..', 'archipelago-branch-cleanup-34def9', 'tools', 'ap-client')].find(d => fs.existsSync(path.join(d, 'vendor'))) ?? '';
 let module;
 if (fs.existsSync(path.join(local, 'vendor'))) {
   module = path.join(tmp, 'ap-client');
