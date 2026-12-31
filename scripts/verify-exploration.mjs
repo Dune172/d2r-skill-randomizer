@@ -311,6 +311,31 @@ test('clues and the bounty hunt change only what the townspeople say', async () 
 });
 
 /** Files outside the game data: spoilers, readme, shortcut, starter characters. */
+test('clues without shuffled entrances: Cain tells where named monsters went', async () => {
+  const QUIET = { ...ON, clues: true }, EXPED = { ...EXPEDITION, exploration: ON };
+  const [named, told, questNamed, questTold, race] = await Promise.all([
+    build(77, { exploration: ON }), build(77, { exploration: QUIET }),
+    build(77, EXPED), build(77, { ...EXPED, exploration: QUIET }), build(77, { ...EXPED, exploration: QUIET, raceMode: true }),
+  ]);
+  const cain = m => new Map(m.text('vo.json').filter(s => /^Cain(Act[23])?Gossip\d$/.test(s.Key)).map(s => [s.Key, s.enUS.replace(/^\d+/, '')]));
+  assert.deepEqual(changed(named, told), ['vo.json']);
+  assert.deepEqual(changed(questNamed, questTold), ['vo.json']);
+  for (const [mod, firstIsCount] of [[told, false], [questTold, true]]) {
+    const { namedMonsters, entrances } = mod.json('exploration.json');
+    assert.equal(entrances, undefined);
+    let sightings = 0;
+    for (const [key, line] of cain(mod)) {
+      const m = /^Travelers speak of (.+?)\. The fiend now haunts (.+?)\.( I would begin in [^.]+\.)?$/.exec(line);
+      if (m) { sightings++; assert.ok(namedMonsters.some(n => n.monster === m[1] && n.place === m[2]), line); }
+      // The count of items comes once per act, not on every line he has left.
+      else assert.match(line, firstIsCount && /Gossip1$/.test(key) ? /quest items you/ : /nothing you need in/, key);
+    }
+    assert.ok(firstIsCount ? sightings >= 3 : sightings === cain(mod).size, String(sightings));
+  }
+  // Racers hear the same.
+  assert.deepEqual([...cain(race)], [...cain(questTold)]);
+});
+
 const loose = mod => [...mod.files.keys()].filter(k => !/\.mpq\//.test(k)).sort();
 
 test('Race Mode: same world as the casual seed, and nothing in the zip gives it away', async () => {

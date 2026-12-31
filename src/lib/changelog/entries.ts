@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.380',
+    date: 'January 2027',
+    tagline: 'Explore without shuffled entrances',
+    notes: [
+      'The clues and the tracker now work just as well when Shuffle dungeon entrances is off',
+      'With named monsters shuffled and the entrances left alone, Deckard Cain tells you where some of the named monsters went. Before, he mostly repeated how many items were in each act',
+      'Clues from the townspeople can now be turned on with only named monsters shuffled',
+      'The tracker now says which area a dungeon’s door is in, next to quest spots, items, bounties and named monsters. With shuffled entrances it only says so once you have noted the door',
+      'Seeds with shuffled entrances keep the same text',
+    ],
+  },
+  {
     version: 'v0.379',
     date: 'January 2027',
     tagline: 'Treachery casts Fade again',

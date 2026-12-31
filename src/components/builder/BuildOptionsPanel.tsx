@@ -6,6 +6,7 @@ import type { ModOptions } from '@/lib/builder/mod-options';
 import { openActsLabel } from '@/lib/randomizer/open-acts/options';
 import OpenActsFields from '../OpenActsFields';
 import ExplorationFields from '../ExplorationFields';
+import { hasClues } from '@/lib/exploration';
 import MutationPicker from '../mutations/MutationPicker';
 import { mutationName, mutationOptionConflict } from '@/lib/mutations/custom';
 import { baseGameConflict } from '@/lib/base-game';
@@ -80,7 +81,7 @@ export default function BuildOptionsPanel({
     value.enemyShuffle && 'monster shuffle',
     value.namedMonsters && 'named monster shuffle',
     value.entrances && (value.crossActs ? 'entrance shuffle across acts' : 'entrance shuffle'),
-    value.clues && 'Townspeople give clues',
+    value.clues && hasClues(value, value.openActs.shuffle && value.openActs.hints) && 'townspeople give clues',
     value.goal === 'bounty' && 'bounty hunt',
     value.openActs.shuffle && 'quest shuffle',
     value.openActs.acts.length > 0 && `${openActsLabel(value.openActs.acts)} open`,

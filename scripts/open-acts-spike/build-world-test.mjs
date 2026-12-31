@@ -109,7 +109,7 @@ const bounty = bountyTargets(world.seed).map(t => {
   const move = world.named.moves.find(m => m.monster === t.superunique);
   return { name: t.name, act: move?.slot.act ?? t.act, place: move?.slot.place ?? t.place, moved: !!move };
 });
-const cain = cainClues({ seed: world.seed, clues: true, bounty, doors: world.links, quest: null });
+const cain = cainClues({ seed: world.seed, clues: true, bounty, moved: [], doors: world.links, quest: null });
 const vo = json('local/strings/vo.json');
 if (!GUESTS_MODE) applyDialogue(vo, cain); // the clues don't know about guests yet
 

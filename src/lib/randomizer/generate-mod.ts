@@ -1292,7 +1292,10 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   const quest = openActsShuffle && openActs.hints
     ? { placements: openActsShuffle.placements, opts: shuffleOptions(openActs, startingHoradricCube) } : null;
   // Read from the finished tables, so the hints about danger count every shuffle above.
-  const cain = cainClues({ seed, clues: exploration.clues, bounty, doors: entranceLinks, quest });
+  const cain = cainClues({
+    seed, clues: exploration.clues, bounty, doors: entranceLinks, quest,
+    moved: namedSpots?.map(({ monster, act, place }) => ({ name: monster, act, place })) ?? [],
+  });
   const gossip = exploration.clues ? townGossip({
     seed, quest, doors: entranceLinks, cain, bounty,
     danger: dangerMap({ levels: levelsSrc ?? txt('levels.txt'), monstats: monstatsSrc, superuniques: suSrc }, entranceLinks),

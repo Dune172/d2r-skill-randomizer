@@ -170,4 +170,6 @@
 // chance-to-cast and charge lines that name a buff (Treachery's Fade, Grief's Venom,
 // Demonlimb's Enchant) keep it. They were re-rolled as if they were auras (since v62, set
 // items and runewords since v0.346). Trees and skills.txt are unchanged.
-export const PIPELINE_VERSION = 94;
+// v95: with the clues option, named monsters shuffled and dungeon entrances not, Cain's spare
+// lines say where named monsters went instead of repeating the item count. Only vo.json.
+export const PIPELINE_VERSION = 95;

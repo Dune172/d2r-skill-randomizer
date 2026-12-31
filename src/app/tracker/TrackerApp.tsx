@@ -10,7 +10,8 @@ import { NAMED_MONSTER_SLOTS } from '@/lib/randomizer/named-slots';
 import { scrollPinned } from '@/lib/randomizer/open-acts/fill';
 import { ITEMS, LOCATIONS, activeLocations, cainRescued, fillerItems, keyItems, type ItemCode } from '@/lib/randomizer/open-acts/pool';
 import {
-  EMPTY, LINK_URL, NO_NOTES, applyFacts, doorChoices, monstersInPlay, notesKey, parseTracker, questOptions, readNotes, trackable, trackerParams, wantsLink,
+  EMPTY, LINK_URL, NO_NOTES, applyFacts, doorChoices, doorOf, monstersInPlay, notesKey, parseTracker, questOptions, readNotes, relevantFacts, trackable,
+  trackerParams, wantsLink,
   type GameFact, type LinkState, type TrackerConfig, type TrackerNotes,
 } from '@/lib/tracker';
 
@@ -105,7 +106,7 @@ function OpenLink({ message }: { message: string }) {
 }
 
 /** One line for what the game link just filled in. */
-function factText({ kind, key, value }: GameFact): string {
+function factText({ kind, key, value }: GameFact, { namedMonsters }: TrackerConfig): string {
   const monster = (k: string) => NAMED_MONSTER_SLOTS.find(s => s.superunique === k)?.name ?? k;
   if (kind === 'door') {
     const dungeon = ENTRANCES.find(e => String(e.dungeon) === value)?.dungeonName ?? 'a dungeon';
@@ -117,13 +118,14 @@ function factText({ kind, key, value }: GameFact): string {
   // Some places have two quest spots, so say which one this was.
   const spot = LOCATIONS.find(l => l.id === key);
   const source = !spot ? 'here' : spot.kind === 'object' ? (spot.name === spotPlace(spot) ? `the quest object in ${spot.name}` : spot.name)
-    : NAMED_MONSTER_SLOTS.some(s => s.superunique === spot.superunique) ? `the named monster in ${spotPlace(spot)}` : spot.name;
+    : namedMonsters && NAMED_MONSTER_SLOTS.some(s => s.superunique === spot.superunique) ? `the named monster in ${spotPlace(spot)}` : spot.name;
   return `${value === EMPTY ? 'No quest item' : cap(itemName(value))} from ${source}`;
 }
 const itemName = (code: string) => (ITEMS[code as ItemCode]?.name ?? 'quest item').replace(/^The /, '');
 
 /** Polls the game link and hands over what it reports. Only drawn when the address asks for it. */
-function GameLink({ seed, onFacts }: { seed: number; onFacts: (facts: GameFact[]) => void }) {
+function GameLink({ config, onFacts }: { config: TrackerConfig; onFacts: (facts: GameFact[]) => void }) {
+  const { seed } = config;
   const [state, setState] = useState<LinkState | null>(null);
   const report = useRef(onFacts);
   useEffect(() => { report.current = onFacts; });
@@ -142,15 +144,16 @@ function GameLink({ seed, onFacts }: { seed: number; onFacts: (facts: GameFact[]
   }, [seed]);
 
   const ours = state?.seed === seed;
+  const latest = ours ? relevantFacts(config, state.facts).slice(-5).reverse() : [];
   const status = !state ? 'The game link isn’t running. Start it, or fill the tracker in yourself.'
     : ours && state.playing ? 'Linked to your game. What you find fills in by itself.'
       : state.playing ? 'The game is running another mod, so nothing is filled in here.'
         : 'Waiting for the game. Start this seed’s mod.';
   return (
     <Section title="Game link" hint={status}>
-      {ours && state.facts.length > 0 && (
+      {latest.length > 0 && (
         <ul className="space-y-1 text-sm text-[#e8d5a0]" aria-live="polite" aria-label="Latest from the game">
-          {state.facts.slice(-5).reverse().map(f => <li key={`${f.at}${f.kind}${f.key}${f.value}`}>{factText(f)}</li>)}
+          {latest.map(f => <li key={`${f.at}${f.kind}${f.key}${f.value}`}>{factText(f, config)}</li>)}
         </ul>
       )}
     </Section>
@@ -212,7 +215,9 @@ export default function TrackerApp() {
   const actOfDoor = (key: string) => ENTRANCES.find(e => String(e.dungeon) === key)?.act;
   const usedDoors = (act: number) => new Set(Object.entries(notes.doors).filter(([k]) => (actOfDoor(k) === 5) === (act === 5)).map(([, v]) => v));
   const monsters = monstersInPlay(config);
-  const doorTo = (place: string) => ENTRANCES.find(e => ENTRANCES.find(d => d.dungeonName === place)?.dungeon === Number(notes.doors[e.dungeon]));
+  const doorNote = (place: string) => { const door = doorOf(place, config, notes); return door && `door in ${door.fieldName}`; };
+  /** "The Crypt, door in the Burial Grounds" */
+  const whereIs = (place: string) => cap([place, doorNote(place)].filter(Boolean).join(', '));
   const nameOf = (key: string) => NAMED_MONSTER_SLOTS.find(s => s.superunique === key)?.name;
   const placeOfMonster = (key: string) => NAMED_MONSTER_SLOTS.find(s => notes.monsters[s.superunique] === key)?.place;
   const kills = bounty.filter(b => notes.kills.includes(b.superunique)).length;
@@ -228,8 +233,8 @@ export default function TrackerApp() {
       </div>
 
       {live && (
-        <GameLink key={config.seed} seed={config.seed} onFacts={facts => {
-          const next = applyFacts(notes, facts);
+        <GameLink key={config.seed} config={config} onFacts={facts => {
+          const next = applyFacts(notes, relevantFacts(config, facts));
           if (next !== notes) save(next);
         }} />
       )}
@@ -246,7 +251,7 @@ export default function TrackerApp() {
                 <div key={b.superunique}>
                   <Checkbox id={`kill-${idOf(b.superunique)}`} checked={notes.kills.includes(b.superunique)}
                     onChange={v => toggle('kills', b.superunique, v)} label={b.name} />
-                  <p className="ml-7 text-xs text-[#a89060]">{place ? cap(place) : 'Whereabouts unknown'}</p>
+                  <p className="ml-7 text-xs text-[#a89060]">{place ? whereIs(place) : 'Whereabouts unknown'}</p>
                 </div>
               );
             })}
@@ -262,7 +267,7 @@ export default function TrackerApp() {
               return (
                 <div key={code}>
                   <Checkbox id={`have-${code}`} checked={notes.have.includes(code)} onChange={v => toggle('have', code, v)} label={ITEMS[code].name} />
-                  <p className="ml-7 text-xs text-[#a89060]">{spot ? cap(spotPlace(spot)) : 'Not found yet'}</p>
+                  <p className="ml-7 text-xs text-[#a89060]">{spot ? whereIs(spotPlace(spot)) : 'Not found yet'}</p>
                 </div>
               );
             })}
@@ -288,11 +293,10 @@ export default function TrackerApp() {
             {l => {
               const place = spotPlace(l);
               const slot = config.namedMonsters && l.kind === 'boss' ? NAMED_MONSTER_SLOTS.find(s => s.superunique === l.superunique) : undefined;
-              const door = config.entrances ? doorTo(place) : undefined;
               const label = slot ? nameOf(notes.monsters[slot.superunique] ?? '') ?? `Named monster in ${place}` : cap(l.name);
               const note = [
                 slot ? (notes.monsters[slot.superunique] ? `In ${place}` : `${slot.name}'s old spot`) : !l.name.includes(place) && `In ${place}`,
-                door && `door in ${door.fieldName}`,
+                doorNote(place),
               ].filter(Boolean).join(', ');
               return (
                 <Row key={l.id} id={`spot-${l.id}`} label={label} note={note ? cap(note) : undefined} value={notes.spots[l.id] ?? ''}
@@ -312,7 +316,7 @@ export default function TrackerApp() {
         <Section title="Named monsters" hint="Who you met in each place.">
           <ByAct rows={monsters}>
             {s => (
-              <Row key={s.superunique} id={`monster-${idOf(s.superunique)}`} label={cap(s.place)} note={`${s.name}'s old spot`}
+              <Row key={s.superunique} id={`monster-${idOf(s.superunique)}`} label={cap(s.place)} note={[`${s.name}'s old spot`, doorNote(s.place)].filter(Boolean).join(', ')}
                 value={notes.monsters[s.superunique] ?? ''} used={used.monsters} onChange={v => put('monsters', s.superunique, v)}
                 choices={[...monsters].sort((a, b) => a.name.localeCompare(b.name)).map(m => ({ value: m.superunique, label: m.name }))} />
             )}
@@ -323,7 +327,7 @@ export default function TrackerApp() {
       <Section title="Notes">
         <label htmlFor="tracker-notes" className="sr-only">Notes</label>
         <textarea id="tracker-notes" rows={5} value={notes.text} onChange={e => save({ ...notes, text: e.target.value })}
-          placeholder="What Cain said, doors to come back to…" className={`${FIELD} w-full px-3 py-2`} />
+          placeholder="What Cain said, places to come back to…" className={`${FIELD} w-full px-3 py-2`} />
       </Section>
     </div>
   );

@@ -5,7 +5,8 @@
  *
  *  path      the dungeon a door leads to now, when that dungeon left its own field
  *  skip      a dungeon that holds nothing you need, nor anyone with a bounty
- *  sighting  where a bounty target that moved is now
+ *  sighting  where a bounty target that moved is now; with the doors left alone, there are no
+ *            paths to tell of, so any other named monster that moved fills his spare lines
  *
  * In each act the first line keeps the quest shuffle's count and the next lists the bounties;
  * the rest are clues about that act (Cain never gossips in Act V, so Act III has its clues).
@@ -97,7 +98,8 @@ export function placeVerdicts(quest: QuestPlacement): PlaceVerdict[] {
   return [...places.values()];
 }
 
-export interface BountySpot { name: string; act: number; place: string; moved: boolean }
+export interface MovedMonster { name: string; act: number; place: string }
+export interface BountySpot extends MovedMonster { moved: boolean }
 
 export interface ClueInput {
   seed: number;
@@ -105,6 +107,8 @@ export interface ClueInput {
   clues: boolean;
   /** The bounty targets and where each is now; empty without a bounty hunt. */
   bounty: readonly BountySpot[];
+  /** Every named monster that changed place; empty without that shuffle. */
+  moved: readonly MovedMonster[];
   /** The entrance shuffle's links, or null. */
   doors: readonly EntranceLink[] | null;
   /** The quest shuffle, or null when it is off or its hints are. */
@@ -115,6 +119,8 @@ type Kind = 'path' | 'skip' | 'sighting';
 export interface Clue { kind: Kind; act: number; subject: string; text: string }
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+const sighting = ({ name, act, place }: MovedMonster): Clue =>
+  ({ kind: 'sighting', act, subject: name, text: `Travelers speak of ${name}. The fiend now haunts ${place}.` });
 
 /** Every clue that is true of this seed, before any is chosen. */
 export function allClues({ bounty, doors, quest }: ClueInput): Clue[] {
@@ -129,8 +135,7 @@ export function allClues({ bounty, doors, quest }: ClueInput): Clue[] {
       text: twoDoors(e.field)
         ? `The old paths have shifted. A door in ${e.fieldName} now leads to ${inside.dungeonName}.`
         : `The old paths have shifted. The dungeon door in ${e.fieldName} now leads to ${inside.dungeonName}.` })),
-    ...bounty.filter(b => b.moved).map(b => ({
-      kind: 'sighting' as const, act: b.act, subject: b.name, text: `Travelers speak of ${b.name}. The fiend now haunts ${b.place}.` })),
+    ...bounty.filter(b => b.moved).map(sighting),
   ];
 }
 
@@ -143,7 +148,7 @@ const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 
 
 /** vo.json key → line, for the gossip these options change. */
 export function cainClues(input: ClueInput): Record<string, string> {
-  const { seed, clues, bounty, quest } = input;
+  const { seed, clues, bounty, moved, doors, quest } = input;
   const out: Record<string, string> = {};
   if (!clues && !bounty.length) return out;
   const rng = createRNG(seed ^ 0x434c5545); // 'CLUE'
@@ -151,15 +156,19 @@ export function cainClues(input: ClueInput): Record<string, string> {
   const wanted = new Set(quest ? placeVerdicts(quest).map(v => v.place) : []);
   const pool = clues ? rng.shuffle(allClues(input)) : [];
   pool.sort((a, b) => Number(b.kind === 'path' && wanted.has(b.subject)) - Number(a.kind === 'path' && wanted.has(a.subject)));
+  // Without moved doors he runs short, and would only repeat how many items lie in each act.
+  const others = clues && !doors ? rng.shuffle(moved.filter(m => !bounty.some(b => b.name === m.name)).map(sighting)) : [];
   for (const act of [1, 2, 3]) {
     const keys: string[] = CAIN_GOSSIP_KEYS.filter(k => k.startsWith(act === 1 ? 'CainGossip' : `CainAct${act}Gossip`));
     if (quest) keys.shift(); // how many items lie in each act (hints.ts)
     if (bounty.length) out[keys.shift()!] = bountyLine(bounty);
-    const mine = (kind: Kind) => pool.filter(c => c.kind === kind && (c.act === act || (act === 3 && c.act > 3)));
+    const here = (c: Clue) => c.act === act || (act === 3 && c.act > 3);
+    const mine = (kind: Kind) => pool.filter(c => c.kind === kind && here(c));
     const queues: Clue[][] = [mine('path'), mine('skip'), mine('sighting')];
     while (keys.length && queues.some(q => q.length)) {
       for (const q of queues) if (keys.length && q.length) out[keys.shift()!] = q.shift()!.text;
     }
+    for (const c of others.filter(here).slice(0, keys.length)) out[keys.shift()!] = c.text;
   }
   return out;
 }

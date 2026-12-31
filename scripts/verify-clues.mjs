@@ -20,7 +20,9 @@ const { planGuests, withGuests } = load('src/lib/randomizer/dungeon-guests.ts');
 const { BOUNTY_COUNT, BOUNTY_KILLS, bountyTargets } = load('src/lib/bounties.ts');
 const tracker = load('src/lib/tracker.ts');
 const { DEFAULT_OPEN_ACTS } = load('src/lib/randomizer/open-acts/options.ts');
-const { DEFAULT_EXPLORATION } = load('src/lib/exploration.ts');
+const { DEFAULT_EXPLORATION, hasClues } = load('src/lib/exploration.ts');
+const { ENTRANCES } = load('src/lib/randomizer/entrance-shuffle.ts');
+const { shuffleNamedMonsters } = load('src/lib/randomizer/named-monsters.ts');
 
 const modes = hostModes(loadTxtFile('objects.txt'));
 const levels = loadTxtFile('levels.txt');
@@ -70,8 +72,10 @@ test('what Cain says: true clues, no repeats, never where an item is, no wasted 
     const targets = bountyTargets(seed, crossActs);
     // Any arrangement will do here: each target stands in the next one's place.
     const bounty = targets.map((t, i) => { const at = targets[(i + 1) % targets.length]; return { name: t.name, act: at.act, place: at.place, moved: true }; });
-    const input = { seed, clues: true, bounty, doors, quest: { placements, opts } };
+    const input = { seed, clues: true, bounty, moved: [], doors, quest: { placements, opts } };
     const lines = cainClues(input);
+    // Named monsters that moved never change what he says about a seed with shuffled doors.
+    assert.deepEqual(cainClues({ ...input, moved: NAMED_MONSTER_SLOTS.map(s => ({ name: s.name, act: s.act, place: s.place })) }), lines);
     assert.deepEqual(cainClues(input), lines);
     assert.deepEqual(Object.keys(lines).sort(), CAIN_GOSSIP_KEYS.filter(k => !/Gossip1$/.test(k)).sort());
     const clues = new Map(allClues(input).map(c => [c.text, c]));
@@ -87,10 +91,59 @@ test('what Cain says: true clues, no repeats, never where an item is, no wasted 
     for (const s of Object.values(lines)) assert.doesNotMatch(s, /undefined|null|the the /);
     // Bounty only, and nothing to say.
     assert.equal(Object.keys(cainClues({ ...input, clues: false })).length, 3);
-    assert.deepEqual(cainClues({ seed, clues: true, bounty: [], doors: null, quest: null }), {});
+    assert.deepEqual(cainClues({ seed, clues: true, bounty: [], moved: [], doors: null, quest: null }), {});
   }
   assert.ok(longest <= 330, `longest line ${longest}`); // vanilla Cain gossip runs to 324
   console.log(`  longest line ${longest}; clues per seed: ${Object.entries(kinds).map(([k, v]) => `${k} ${(v / SEEDS).toFixed(1)}`).join(', ')}`);
+});
+
+test('entrances not shuffled: moved named monsters fill the lines Cain has no paths for', () => {
+  const models = JSON.parse(fs.readFileSync('data/hd/character/monsters.json', 'utf8').replace(/^\uFEFF/, ''));
+  const nameOf = key => NAMED_MONSTER_SLOTS.find(s => s.superunique === key).name;
+  let filled = 0;
+  for (let seed = 1; seed <= 96; seed++) {
+    const { moves } = shuffleNamedMonsters({ seed, monstats: loadTxtFile('monstats.txt'), monstats2: loadTxtFile('monstats2.txt'), missiles: loadTxtFile('missiles.txt'),
+      superuniques: loadTxtFile('superuniques.txt'), graphics: { ...models }, reserved: new Set() });
+    const moved = moves.map(m => ({ name: nameOf(m.monster), act: m.slot.act, place: m.slot.place }));
+    const opts = SETUPS[seed % SETUPS.length], quest = seed % 3 ? { placements: shuffleOpenActs(seed, opts, modes).placements, opts } : null;
+    const bounty = seed % 2 ? bountyTargets(seed).map(t => { const m = moved.find(x => x.name === t.name); return { name: t.name, act: m?.act ?? t.act, place: m?.place ?? t.place, moved: !!m }; }) : [];
+    const input = { seed, clues: true, bounty, moved, doors: null, quest }, lines = cainClues(input), why = `seed ${seed}`;
+    assert.deepEqual(cainClues(input), lines);
+    // Every line but the count of items, which quest hints put first in each act.
+    assert.deepEqual(Object.keys(lines).sort(), CAIN_GOSSIP_KEYS.filter(k => !quest || !/Gossip1$/.test(k)).sort(), why);
+    const seen = Object.entries(lines).flatMap(([key, line]) => {
+      assert.doesNotMatch(line, /old paths|undefined|null|the the /, why);
+      const m = /^Travelers speak of (.+)\. The fiend now haunts (.+)\.$/.exec(line);
+      return m ? [{ town: Number(/Act([23])/.exec(key)?.[1] ?? 1), name: m[1], place: m[2] }] : [];
+    });
+    assert.equal(new Set(seen.map(s => s.name)).size, seen.length, `${why}: a monster is told of twice`);
+    for (const s of seen) assert.ok(moved.some(m => m.name === s.name && m.place === s.place && Math.min(m.act, 3) === s.town), `${why}: ${s.name}`);
+    filled += seen.length;
+    // Only the clues option buys them, and nothing moved means nothing added.
+    assert.equal(Object.keys(cainClues({ ...input, clues: false })).length, bounty.length ? 3 : 0);
+    if (!quest && !bounty.length) assert.deepEqual(cainClues({ ...input, moved: [] }), {});
+  }
+  console.log(`  ${(filled / 96).toFixed(1)} sightings per seed`);
+});
+
+test('tracker with entrances not shuffled: the base game\'s doors, and only what the seed hides', () => {
+  const off = tracker.parseTracker('#seed=5&namedMonsters=1&shuffleQuests=1'), on = tracker.parseTracker('#seed=5&entrances=1&goal=bounty');
+  for (const e of ENTRANCES) {
+    assert.equal(tracker.doorOf(e.dungeonName, off, tracker.NO_NOTES), e);
+    assert.equal(tracker.doorOf(e.dungeonName, on, tracker.NO_NOTES), undefined); // never given away
+  }
+  const [door, dungeon] = [ENTRANCES[0], ENTRANCES[2]], noted = { ...tracker.NO_NOTES, doors: { [door.dungeon]: String(dungeon.dungeon) } };
+  assert.equal(tracker.doorOf(dungeon.dungeonName, on, noted), door);
+  assert.equal(tracker.doorOf(dungeon.dungeonName, off, noted), dungeon); // notes from another option don't matter
+  for (const c of [off, on]) assert.equal(tracker.doorOf('the Cold Plains', c, tracker.NO_NOTES), undefined);
+  const facts = ['door', 'monster', 'kill', 'spot', 'have'].map((kind, at) => ({ at: at + 1, kind, key: 'k', value: 'v' }));
+  const kinds = c => tracker.relevantFacts(c, facts).map(f => f.kind);
+  assert.deepEqual(kinds(off), ['monster', 'spot', 'have']);
+  assert.deepEqual(kinds(on), ['door', 'kill']);
+  // Clues can be ticked whenever someone has something to tell.
+  const e = DEFAULT_EXPLORATION;
+  assert.deepEqual([hasClues(e, false), hasClues(e, true), hasClues({ ...e, entrances: true }, false), hasClues({ ...e, namedMonsters: true }, false), hasClues({ ...e, goal: 'bounty' }, false)],
+    [false, true, true, true, false]);
 });
 
 test('bounty list: seven targets from the seed, at most two per act, under the names the game shows', () => {

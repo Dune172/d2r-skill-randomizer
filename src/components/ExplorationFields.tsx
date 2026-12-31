@@ -1,7 +1,7 @@
 'use client';
 
 import { Checkbox, Tip } from './builder/FormControls';
-import type { ExplorationOptions } from '@/lib/exploration';
+import { hasClues, type ExplorationOptions } from '@/lib/exploration';
 
 /** The exploration options (src/lib/exploration.ts), shared by the seed generator and the Class Builder. */
 export default function ExplorationFields({
@@ -18,7 +18,7 @@ export default function ExplorationFields({
   idPrefix?: string;
 }) {
   // Cain needs something to talk about; the pick is kept for when there is.
-  const hasClues = questHints || value.entrances || (value.goal === 'bounty' && value.namedMonsters);
+  const cluesOn = hasClues(value, questHints);
   return (
     <div className="flex flex-col gap-3">
       <Checkbox
@@ -44,13 +44,13 @@ export default function ExplorationFields({
           tooltip="Experimental. 13 side dungeons of Acts I, II and III can be in each other's acts, so the cave in the Cold Plains could hold the Stony Tomb. They bring their own rooms, monsters and chests. Dungeons with a quest stay in their act, and so do the Ancient Tunnels. In Act V a crypt, tomb or spider lair takes the place of the Drifter Cavern and the Icy Cellar. Bonebreaker, Coldcrow, Creeping Feature and Snapchip Shatter lose their homes and sit this one out."
         />
       </fieldset>
-      <fieldset disabled={!hasClues} className={hasClues ? undefined : 'opacity-40 pointer-events-none'}>
+      <fieldset disabled={!cluesOn} className={cluesOn ? undefined : 'opacity-40 pointer-events-none'}>
         <Checkbox
           id={`${idPrefix}clues`}
-          checked={hasClues && value.clues}
+          checked={cluesOn && value.clues}
           onChange={v => onChange({ ...value, clues: v })}
           label="Clues from the townspeople"
-          tooltip="Choose Talk, then gossip, with anyone in the towns of Acts I, II and III. With shuffled quest items, some tell you which region holds something you need and others which region to leave for later. With shuffled dungeon entrances, they warn you about dungeons that got much harder. Deckard Cain names places to skip, and always ends with where to begin. Only the subtitles change, not the voices. Needs shuffled dungeon entrances, or shuffled quest items with hints on."
+          tooltip="Choose Talk, then gossip, with anyone in the towns of Acts I, II and III. With shuffled quest items, some tell you which region holds something you need and others which region to leave for later. With shuffled dungeon entrances, they warn you about dungeons that got much harder. Deckard Cain names places to skip and says where to begin. He also tells you where some moved doors lead, or where some named monsters went if the doors stay as they are. Only the subtitles change, not the voices. Needs shuffled dungeon entrances, shuffled named monsters, or shuffled quest items with hints on."
         />
       </fieldset>
       <div className="flex items-center gap-2.5">

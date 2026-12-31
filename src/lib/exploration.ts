@@ -9,8 +9,9 @@
  * - crossActs: with entrances, 13 of those dungeons also trade places across Acts I to III, and
  *   two Act V caves are replaced (src/lib/randomizer/dungeon-guests.ts). Nothing without entrances.
  * - clues: the townspeople's gossip says where to go next and what to leave for later, and
- *   Deckard Cain also says which places matter, which to skip and where moved doors lead
- *   (src/lib/randomizer/clues.ts). It adds to the quest-item hints.
+ *   Deckard Cain also says which places to skip, where moved doors lead and, with the doors
+ *   left alone, where named monsters went (src/lib/randomizer/clues.ts). It adds to the
+ *   quest-item hints.
  * - goal: 'baal' as ever, or 'bounty' (kill any five of seven named monsters first;
  *   src/lib/bounties.ts). On the honour system: the game can't check it.
  *
@@ -40,6 +41,10 @@ export function pickExploration({ namedMonsters, entrances, crossActs, clues, go
 }
 
 export const explorationActive = (e: ExplorationOptions): boolean => explorationParams(e).length > 0;
+
+/** Whether anyone in town has something to tell. `questHints`: the quest items are shuffled with hints on. */
+export const hasClues = (e: Pick<ExplorationOptions, 'entrances' | 'namedMonsters'>, questHints: boolean): boolean =>
+  questHints || e.entrances || e.namedMonsters;
 
 /** From an /api/randomize body: anything but an explicit true is off. */
 export function normalizeExploration(body: { [K in keyof ExplorationOptions]?: unknown } | null | undefined): ExplorationOptions {

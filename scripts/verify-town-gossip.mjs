@@ -18,6 +18,7 @@ const { ENTRANCES, shuffleEntrances } = load('src/lib/randomizer/entrance-shuffl
 const { applyGuests, planGuests, withGuests, SPOTS_CLOSED_BY_GUESTS } = load('src/lib/randomizer/dungeon-guests.ts');
 const { dungeonFloorLevels, matchDungeonLevels } = load('src/lib/randomizer/dungeon-levels.ts');
 const { shuffleNamedMonsters } = load('src/lib/randomizer/named-monsters.ts');
+const { NAMED_MONSTER_SLOTS } = load('src/lib/randomizer/named-slots.ts');
 const { bountyTargets } = load('src/lib/bounties.ts');
 const { dangerMap } = load('src/lib/randomizer/danger.ts');
 const { SAYINGS, TOWNSPEOPLE } = load('src/lib/randomizer/gossip-lines.ts');
@@ -42,9 +43,10 @@ function world(seed, doorsOn, cross) {
     }
     levels = matchDungeonLevels({ links, ...t, graphics, guests: before ? { before, missiles } : undefined });
   }
-  shuffleNamedMonsters({ seed, monstats: t.monstats, monstats2: loadTxtFile('monstats2.txt'), missiles, superuniques: t.superuniques,
+  const { moves } = shuffleNamedMonsters({ seed, monstats: t.monstats, monstats2: loadTxtFile('monstats2.txt'), missiles, superuniques: t.superuniques,
     graphics, spellLevels: levels?.spellLevels, reserved: cross ? SPOTS_CLOSED_BY_GUESTS : new Set() });
-  return { t, links };
+  const moved = moves.map(m => ({ name: NAMED_MONSTER_SLOTS.find(s => s.superunique === m.monster).name, act: m.slot.act, place: m.slot.place }));
+  return { t, links, moved };
 }
 
 /** levels.txt Ids by place, written out here on purpose. */
@@ -106,10 +108,10 @@ test(`every hint is true and everyone has one: ${SEEDS} seeds`, () => {
   for (let seed = 1 + PART; seed <= SEEDS; seed += PARTS) {
     // Half the seeds use the Expedition preset's own settings; the rest go through every setup.
     const usual = seed % 2 === 0, opts = usual ? QUESTS[0] : QUESTS[(seed >> 1) % QUESTS.length], [doorsOn, cross] = usual ? DOORS[0] : DOORS[seed % 3];
-    const { t, links } = world(seed, doorsOn, cross), why = `seed ${seed} ${JSON.stringify(opts)} ${doorsOn} ${cross}`;
+    const { t, links, moved } = world(seed, doorsOn, cross), why = `seed ${seed} ${JSON.stringify(opts)} ${doorsOn} ${cross}`;
     const shuffle = shuffleOpenActs(seed, opts, modes), { placements } = shuffle;
     const quest = { placements, opts }, bounty = bountyTargets(seed, cross).map(b => ({ name: b.name, act: b.act, place: b.place, moved: true }));
-    const clues = cainClues({ seed, clues: true, bounty, doors: links, quest });
+    const clues = cainClues({ seed, clues: true, bounty, moved, doors: links, quest });
     const danger = dangerMap(t, links), input = { seed, quest, doors: links, danger, vanilla: before, cain: clues, bounty };
     const { lines, cainRoad } = townGossip(input);
     assert.deepEqual(townGossip(input), { lines, cainRoad });

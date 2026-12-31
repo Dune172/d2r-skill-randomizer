@@ -3,6 +3,7 @@
  * exactly what the mod's spoiler files say, and nothing before the player gets there.
  *   node --test scripts/verify-tracker-link.mjs          (builds seed 7 into a temp folder)
  *   CROSS_ACTS=1 node --test scripts/verify-tracker-link.mjs   (the same, with dungeons from other acts)
+ *   ENTRANCES=0 node --test scripts/verify-tracker-link.mjs    (entrances not shuffled, nor ordinary monsters)
  *   MOD_DIR=<mods/seedN> node --test scripts/verify-tracker-link.mjs   (an installed mod)
  */
 import assert from 'node:assert/strict';
@@ -24,14 +25,15 @@ const t = load('src/lib/tracker.ts');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tracker-link-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 let dir = process.env.MOD_DIR;
+const entrances = process.env.ENTRANCES !== '0';
 if (!dir) {
   const { generateMod } = load('src/lib/randomizer/generate-mod.ts');
   const { zip, modName } = await generateMod(7, {
     classBuild: null, weeklyEnabled: false, weekNumber: 0, forgottenArts: false, enablePrereqs: true, playersEnabled: false,
     playersCount: 1, playersActs: [], startingTeleportStaff: false, teleportStaffLevel: 1, teleportStaffDropSource: 'Corpsefire',
     teleportStaffSpeed: false, hirelingAura: true, disableChat: false, startingHoradricCube: false, xpMultiplier: 1, xpActs: [],
-    xpDifficulties: [], raceMode: false, enemyShuffle: true, mutationIds: [], customMutations: [],
-    exploration: { namedMonsters: true, entrances: true, crossActs: process.env.CROSS_ACTS === '1', clues: true, goal: 'baal' },
+    xpDifficulties: [], raceMode: false, enemyShuffle: entrances, mutationIds: [], customMutations: [],
+    exploration: { namedMonsters: true, entrances, crossActs: process.env.CROSS_ACTS === '1', clues: true, goal: 'baal' },
     openActs: { ...normalizeOpenActs({ shuffle: true, acts: [2, 3] }, false), pool: 3 }, extras: { seasonal: false, anyClassItems: false },
   });
   dir = path.join(tmp, modName);
@@ -40,6 +42,8 @@ if (!dir) {
 const mod = readMod(dir);
 const json = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
 const quest = json('quest-shuffle.json'), world = json('exploration.json');
+/** The tracker's options for this mod. */
+const config = { ...t.parseTracker('#seed=7&shuffleQuests=1'), entrances: !!world.entrances, namedMonsters: !!world.namedMonsters };
 const spots = activeLocations({ startWithCube: quest.startWithCube, bossLocations: quest.bossesHoldItems, openActs: quest.openActs, pool: quest.poolVersion });
 const itemByName = new Map(Object.values(ITEMS).map(i => [i.name, i.code]));
 
@@ -90,10 +94,13 @@ function playthrough() {
 }
 
 test('a full playthrough fills in exactly what the spoiler files say', () => {
-  const notes = t.applyFacts(t.NO_NOTES, factsFrom(playthrough(), mod));
-  assert.equal(Object.keys(notes.doors).length, ENTRANCES.length);
-  const told = ENTRANCES.map(e => [e.fieldName, e.dungeonName, ENTRANCES.find(d => String(d.dungeon) === notes.doors[e.dungeon]).dungeonName].join('|'));
-  assert.deepEqual(told.sort(), world.entrances.map(e => [e.field, e.normally, e.leadsTo].join('|')).sort());
+  const notes = t.applyFacts(t.NO_NOTES, t.relevantFacts(config, factsFrom(playthrough(), mod)));
+  assert.equal(Object.keys(notes.doors).length, config.entrances ? ENTRANCES.length : 0);
+  assert.deepEqual(notes.kills, []); // no bounty hunt, so a kill is nothing to note
+  if (config.entrances) {
+    const told = ENTRANCES.map(e => [e.fieldName, e.dungeonName, ENTRANCES.find(d => String(d.dungeon) === notes.doors[e.dungeon]).dungeonName].join('|'));
+    assert.deepEqual(told.sort(), world.entrances.map(e => [e.field, e.normally, e.leadsTo].join('|')).sort());
+  }
   assert.deepEqual(NAMED_MONSTER_SLOTS.map(s => `${NAMED_MONSTER_SLOTS.find(m => m.superunique === notes.monsters[s.superunique]).name}|${s.place}`).sort(),
     // The spoiler lists only those that moved: anyone else is at home.
     [...world.namedMonsters.map(m => `${m.monster}|${m.place}`), ...NAMED_MONSTER_SLOTS

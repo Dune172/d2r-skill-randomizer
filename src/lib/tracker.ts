@@ -67,6 +67,16 @@ export function doorChoices(door: Entrance, { crossActs }: Pick<ExplorationOptio
 export const monstersInPlay = ({ crossActs }: Pick<ExplorationOptions, 'crossActs'>): NamedMonsterSlot[] =>
   NAMED_MONSTER_SLOTS.filter(s => !crossActs || !SPOTS_CLOSED_BY_GUESTS.has(s.superunique));
 
+/**
+ * The door to a dungeon: the base game's when the entrances aren't shuffled, or else the one
+ * the player noted. Undefined for a place without such a door, or one not found yet.
+ */
+export function doorOf(place: string, { entrances }: Pick<ExplorationOptions, 'entrances'>, { doors }: Pick<TrackerNotes, 'doors'>): Entrance | undefined {
+  const dungeon = ENTRANCES.find(e => e.dungeonName === place);
+  if (!dungeon || !entrances) return dungeon;
+  return ENTRANCES.find(e => Number(doors[e.dungeon]) === dungeon.dungeon);
+}
+
 export interface TrackerNotes {
   /** Quest spot id → item code, or EMPTY. */
   spots: Record<string, string>;
@@ -109,6 +119,14 @@ export const wantsLink = (hash: string): boolean => new URLSearchParams(hash.rep
 
 export interface GameFact { at: number; kind: 'door' | 'spot' | 'monster' | 'kill' | 'have'; key: string; value: string }
 export interface LinkState { seed: number | null; playing: boolean; facts: GameFact[] }
+
+/** Only what this seed hides: the helper reports every door and monster, moved or not. */
+export function relevantFacts(c: TrackerOptions, facts: readonly GameFact[]): GameFact[] {
+  const hidden: Record<GameFact['kind'], boolean> = {
+    door: c.entrances, monster: c.namedMonsters, kill: c.goal === 'bounty', spot: c.openActs.shuffle, have: c.openActs.shuffle,
+  };
+  return facts.filter(f => hidden[f.kind]);
+}
 
 /** Fills in what is new since last time. The player's later corrections stay as they made them. */
 export function applyFacts(notes: TrackerNotes, facts: readonly GameFact[]): TrackerNotes {
