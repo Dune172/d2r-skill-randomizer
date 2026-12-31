@@ -17,7 +17,8 @@
 //     weeds and snow clumps; puddles freeze. All textures and models used are
 //     vanilla Act V ones, so the ground costs no download.
 //   - their time-of-day lighting: a gentle cool grade (no hue shifts: see
-//     docs/autumn-towns.md), a cooler key light and paler fog.
+//     docs/autumn-towns.md), a cooler key light, paler fog and a softer
+//     player light, so the snow around the player doesn't glare.
 //   - frosted maple / hawthorn / witch hazel leaves and fallen-leaf decals.
 import fs from 'fs';
 import { createOverlay, parseArgs, CANDLE_PARTICLES as PARTICLES } from './lib/season-overlay.mjs';
@@ -81,6 +82,15 @@ const CLUMPS = [
   { m: 'data/hd/env/model/global/decorator/expansion/siege/expansion_siege_rocks/snow_clump01.model', density: 0.05, scale: { x: 0.25, y: 0.45 }, sink: { x: -0.15, y: 0.0 } },
 ];
 const cool = (c, k) => { c.x *= 1 - 0.1 * k; c.z = Math.min(1, c.z * (1 + 0.12 * k)); };
+// The light each player carries. Snow reflects several times more of it than the
+// grass it replaces, and Act V's snow01/02 are glossy (roughness ~0.3, grass ~0.85),
+// so at vanilla strength the ground around the player glared. Its reach
+// (attenuation, distance scaler) stays vanilla, so you see as far as before.
+const PLAYER_LIGHT = { power: 0.35, specular: 0.2 }; // vanilla: 1x, 0.666
+const softenPlayerLight = vd => {
+  vd.playerUnitLightPower = Math.round(vd.playerUnitLightPower * PLAYER_LIGHT.power);
+  vd.playerUnitLightContributions.y = PLAYER_LIGHT.specular; // x = diffuse, y = specular
+};
 const pale = (c, k) => { c.x += (0.86 - c.x) * k; c.y += (0.9 - c.y) * k; c.z += (1 - c.z) * k; };
 
 for (const biome of ['act1_outdoors', 'act1_tristram', 'act1_campfire']) {
@@ -91,6 +101,7 @@ for (const biome of ['act1_outdoors', 'act1_tristram', 'act1_campfire']) {
     const vd = vis.entities[0].components[0];
     const tod = rel.match(/_(\w+)\.json$/)[1];
     vd.gradingLutFile = LUT;
+    softenPlayerLight(vd);
     if (vd.fogDiffuse) pale(vd.fogDiffuse, 0.5);
     for (const e of vis.entities) for (const c of e.components)
       if (c.type === 'DirectionalLightDefinitionComponent' && e.name === 'global_key_light') cool(c.color, tod === 'night' ? 0.3 : 1);
@@ -126,6 +137,15 @@ for (const biome of ['act1_outdoors', 'act1_tristram', 'act1_campfire']) {
   addDeps(b, 'models', CLUMPS.map(c => c.m));
   addDeps(b, 'textures', [...used, ...SNOW('snow01')]);
   putJson(`hd/env/biome/${biome}.json`, b);
+}
+
+// Terror zones swap in their own lighting (hd/env/weather/vis_event_map.json) for both
+// the wilderness and Tristram, over the same snow. Only the player's light changes.
+{
+  const rel = 'hd/env/vis/act1_outdoors_desecrated.json';
+  const vis = readJson(rel);
+  softenPlayerLight(vis.entities[0].components[0]);
+  putJson(rel, vis);
 }
 
 // A gentle, global cool grade: a touch of desaturation, blue lifted a little,
