@@ -19,6 +19,7 @@
     "test:base": "node --test scripts/verify-base-game.mjs",
     "test:strings": "node --test scripts/verify-skill-strings.mjs",
     "test:items": "node --test scripts/verify-item-randomizer.mjs",
+    "test:doubles": "node --test scripts/verify-no-doubles.mjs",
     "test:mercs": "node --test scripts/verify-merc-monster-skills.mjs",
     "test:binddemon": "node --test scripts/verify-bind-demon.mjs",
     "test:enginerefs": "node --test scripts/verify-engine-refs.mjs",

@@ -172,4 +172,7 @@
 // items and runewords since v0.346). Trees and skills.txt are unchanged.
 // v95: with the clues option, named monsters shuffled and dungeon entrances not, Cain's spare
 // lines say where named monsters went instead of repeating the item count. Only vo.json.
+// From pool version 3 on, every quest spot without an item drops one piece of armor, and a spot
+// no longer locks once its own quest is done. No class shows the same skill twice
+// (noDoubleSkills): only the doubled stand-ins change; challenges 1-19 and Archipelago keep theirs.
 export const PIPELINE_VERSION = 95;

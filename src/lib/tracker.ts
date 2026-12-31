@@ -6,12 +6,14 @@
  * The page never works out an answer. The only thing taken from the seed is the bounty list,
  * which Cain tells every player.
  */
+import { bountyTargets } from './bounties';
 import { explorationFromParams, explorationParams, pickExploration, type ExplorationOptions } from './exploration';
 import { ACT5_GUESTS, ACT5_HOSTS, GUESTS, SPOTS_CLOSED_BY_GUESTS } from './randomizer/dungeon-guests';
 import { ENTRANCES, type Entrance } from './randomizer/entrance-shuffle';
 import { NAMED_MONSTER_SLOTS, type NamedMonsterSlot } from './randomizer/named-slots';
+import { scrollPinned } from './randomizer/open-acts/fill';
 import { DEFAULT_OPEN_ACTS, launchedPool, openActsFromParams, openActsToParams, withLaunchedPool, type OpenActsSettings } from './randomizer/open-acts/options';
-import { POOL_VERSIONS, type OpenActsOptions } from './randomizer/open-acts/pool';
+import { POOL_VERSIONS, activeLocations, cainRescued, fillerItems, keyItems, type ItemCode, type OpenActsOptions, type PoolLocation } from './randomizer/open-acts/pool';
 import { seedFromString } from './randomizer/seed';
 
 export interface TrackerOptions extends ExplorationOptions {
@@ -54,6 +56,21 @@ export function parseTracker(text: string): TrackerConfig | null {
 export const questOptions = (c: TrackerConfig): OpenActsOptions => ({
   startWithCube: c.startWithCube, bossLocations: c.openActs.bosses, openActs: c.openActs.acts, pool: c.openActs.pool ?? 1,
 });
+
+/** The quest spots of these options, the items worth ticking off, and what else a spot can hold. Null without the shuffle. */
+export function questTracked(c: TrackerConfig): { spots: PoolLocation[]; needed: ItemCode[]; others: ItemCode[] } | null {
+  if (!c.openActs.shuffle) return null;
+  const opts = questOptions(c), keys = keyItems(opts);
+  return {
+    spots: activeLocations(opts),
+    // With Cain rescued the Scroll of Inifuss never drops, so it isn't worth looking for.
+    needed: keys.filter(k => !(k === 'bks' && cainRescued(opts))),
+    others: [...fillerItems(opts), ...(scrollPinned(opts) ? ['bks' as const] : [])].filter(i => !keys.includes(i)),
+  };
+}
+
+/** The bounty targets; empty without a bounty hunt. */
+export const bountyTracked = (c: TrackerConfig): NamedMonsterSlot[] => (c.goal === 'bounty' ? bountyTargets(c.seed, c.crossActs) : []);
 
 /** Every dungeon that can be behind a door with these options, whatever the seed. */
 export function doorChoices(door: Entrance, { crossActs }: Pick<ExplorationOptions, 'crossActs'>): Entrance[] {
@@ -120,12 +137,17 @@ export const wantsLink = (hash: string): boolean => new URLSearchParams(hash.rep
 export interface GameFact { at: number; kind: 'door' | 'spot' | 'monster' | 'kill' | 'have'; key: string; value: string }
 export interface LinkState { seed: number | null; playing: boolean; facts: GameFact[] }
 
-/** Only what this seed hides: the helper reports every door and monster, moved or not. */
-export function relevantFacts(c: TrackerOptions, facts: readonly GameFact[]): GameFact[] {
-  const hidden: Record<GameFact['kind'], boolean> = {
-    door: c.entrances, monster: c.namedMonsters, kill: c.goal === 'bounty', spot: c.openActs.shuffle, have: c.openActs.shuffle,
+/** Only what the page has a place for: the helper reports every door, monster, spot and item, hidden in this seed or not. */
+export function relevantFacts(c: TrackerConfig, facts: readonly GameFact[]): GameFact[] {
+  const quest = questTracked(c);
+  const tracked: Record<GameFact['kind'], ReadonlySet<string>> = {
+    door: new Set(c.entrances ? ENTRANCES.map(e => String(e.dungeon)) : []),
+    monster: new Set(c.namedMonsters ? monstersInPlay(c).map(s => s.superunique) : []),
+    kill: new Set(bountyTracked(c).map(s => s.superunique)),
+    spot: new Set<string>(quest?.spots.map(l => l.id)),
+    have: new Set<string>(quest?.needed),
   };
-  return facts.filter(f => hidden[f.kind]);
+  return facts.filter(f => tracked[f.kind].has(f.key));
 }
 
 /** Fills in what is new since last time. The player's later corrections stay as they made them. */

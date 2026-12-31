@@ -96,7 +96,8 @@ A generator option where **Acts I–III are open from the start** and the **key 
    - **Act III always holds a needed item when it starts open** (`interestingV3`). A Staff behind the Palace counts as moved; before that, Cube-start seeds left Act III empty 61% of the time.
    - **The Council gives a free Cube:** after the Flail, its next kill drops a Cube for a player in Act III without one (`A3Q5.cpp:754-773`). So with Act III open the Cube is never put behind a gate.
    - **New items:** the Horadric Scroll (`tr1`, handler 40, object spots) and the Jade Figurine (`j34`, boss drops), both fillers.
-   - **New spots:** `scroll-chest` (Radament's Lair), `tower-tome` (Stony Field), `bone-ash`, `smith`. The Moldy Tome's InitFn 4 puts it in SPECIAL1 once the Forgotten Tower quest is done, where no handler accepts it, so `apply.ts` clears its InitFn while it holds an item (`clearInit`).
+   - **New spots:** `scroll-chest` (Radament's Lair), `tower-tome` (Stony Field), `bone-ash`, `smith`. The Moldy Tome's InitFn 4 puts it in SPECIAL1 once the Forgotten Tower quest is done, where no handler accepts it, so its InitFn is cleared.
+   - **Empty spots and locked spots (v0.380):** every object spot without a pool item runs OperateFn 19 (armor stand), which always drops one piece of armor. Spots that aren't chests also lose their InitFn unless they hold their own item (`clearsInit` in `fill.ts`): per D2MOO the Malus (15), Lam Esen's Tome (23) and the Gidbinn altar (25) come up used, and unclickable, once their own quest is rewarded. Placements are unchanged. Not yet seen in game.
    - **Hints:** Cain gives the counts per act without names. The quest log still names an item's act once its quest starts.
    - **Pools 1 and 2 are frozen:** `verify-open-acts-fill.mjs` hashes their output (spots, handlers, hints, tables) and fails on any change.
    - **To check in game:** seed 1104 with Cube start and Acts II–III open has the Amulet in Radament's Lair and Khalim's Heart in the Moldy Tome. If the Palace stays shut after Drognan, pin the Amulet to its altar; if the tome gives nothing, drop that spot. Both need a new pool version once pool 3 has launched.
@@ -136,6 +137,7 @@ A generator option where **Acts I–III are open from the start** and the **key 
   - Rejection sampling for depth 2 needed up to 432 tries; building it takes 1–7.
 - **The Inifuss scroll is object-only.** Akara decodes it only if the handler set the quest step, so it never comes from a treasure class.
 - **Fillers fill object slots only:** Malus, Lam Esen's Tome, Wirt's Leg.
+  - From pool 3 a vacant host gets handler 19 (one piece of armor). In pools 1 and 2:
   - A vacant chest host gets handler 4 (plain chest).
   - A vacant non-chest host gets a filler handler. A duplicate source is harmless.
 - **Malus host whitelist:** handlers 21/39/41/57/58/59 only (from `Mode1=0` in objects.txt).

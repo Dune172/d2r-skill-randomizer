@@ -41,6 +41,15 @@ export function engineRefFixes(weekNumber: number, archipelago = false): boolean
   return weekNumber === 0 || weekNumber >= ENGINE_REF_FIXES_FROM_CHALLENGE;
 }
 
+/** The first challenge whose classes never show a skill twice; earlier ones keep their trees. */
+export const NO_DOUBLES_FROM_CHALLENGE = 20;
+
+/** Whether no class may show the same skill twice (week 0 = not a challenge). */
+export function noDoubleSkills(weekNumber: number, archipelago = false): boolean {
+  if (archipelago) return false;
+  return weekNumber === 0 || weekNumber >= NO_DOUBLES_FROM_CHALLENGE;
+}
+
 /** Levels between a skill's vanilla requirement and the row it sits in. */
 function levelDrift(skill: SkillEntry, row: number): number {
   return Math.abs((ROW_TO_LEVEL[row] ?? 1) - skill.reqlevel);
@@ -255,6 +264,8 @@ export function placeSkills(
     leftOutClasses?: readonly ClassCode[];
     /** Shuffle UNLOCKED_CLASS_SKILLS like any other skill (engineRefFixes). */
     unlockClassSkills?: boolean;
+    /** No class shows the same skill twice (noDoubleSkills). Uses no RNG. */
+    noDoubles?: boolean;
   },
 ): { placements: SkillPlacement[]; droppedSkillNames: Set<string>; substitutes: SkillSubstitute[] } {
   // Drop categorization: a skill is dropped if (a) the user explicitly excluded it
@@ -688,6 +699,8 @@ export function placeSkills(
     balanceLevels(placements, lockedSkills, substitutes, locked, stayHome);
   }
 
+  if (opts?.noDoubles) replaceDoubles(placements, substitutes, lockedSkills);
+
   // reorderSkillsRows (skills-writer.ts) lays skills.txt out in contiguous
   // 30-row class blocks; a class with any other count corrupts every block
   // after it without raising anything. Seed mode has always produced 30 per
@@ -1037,6 +1050,66 @@ function balanceLevels(
       break;
     }
     if (!improved) break;
+  }
+}
+
+/**
+ * No class shows the same skill twice. A stand-in copies another skill, so a class could get
+ * a skill beside its own copy (a later swap brought it) or two copies of one skill. Runs last
+ * and gives each doubled stand-in another source; nothing else in any tree moves. The new
+ * source works on every class, suits the row, and has the fewest copies so far.
+ */
+function replaceDoubles(
+  placements: SkillPlacement[],
+  substitutes: SkillSubstitute[],
+  lockedSkills: Readonly<Record<string, ClassCode>>,
+): void {
+  // What a stand-in really runs: its source may be an earlier stand-in.
+  const subOf = new Map(substitutes.map(s => [s.droppedSkill.skill, s]));
+  const real = (name: string): string => {
+    const sub = subOf.get(name);
+    return sub ? real(sub.sourceSkill.skill) : name;
+  };
+  const originals = placements.filter(p => !subOf.has(p.skill.skill)).map(p => p.skill);
+  const byName = new Map(originals.map(s => [s.skill, s]));
+  const excluded = new Set(Object.values(SKILL_CLASS_EXCLUSIONS).flatMap(set => [...set]));
+  const sources = originals.filter(s =>
+    !(s.skill in lockedSkills) && !(s.skill in COPACEMENT_REQUIRES) && !excluded.has(s.skill));
+  const copies = new Map<string, number>();
+  for (const s of substitutes) {
+    const name = real(s.droppedSkill.skill);
+    copies.set(name, (copies.get(name) ?? 0) + 1);
+  }
+
+  for (const [cls, own] of groupByClass(placements)) {
+    const shown = new Set(own.filter(p => !subOf.has(p.skill.skill)).map(p => p.skill.skill));
+    for (const p of own) {
+      const sub = subOf.get(p.skill.skill);
+      if (!sub) continue;
+      const old = real(p.skill.skill);
+      if (!shown.has(old)) {
+        shown.add(old);
+        continue;
+      }
+      const free = sources.filter(s => !shown.has(s.skill));
+      if (free.length === 0) throw new Error(`No other skill can stand in for ${p.skill.skill} on ${cls}`);
+      // Copies matter only among skills that are in range for the row (balanceLevels).
+      const score = (s: SkillEntry) => [levelExcess(s, p.row), copies.get(s.skill) ?? 0, levelDrift(s, p.row)];
+      const source = free.reduce((best, s) => {
+        const a = score(s), b = score(best);
+        const k = a.findIndex((v, i) => v !== b[i]);
+        return k >= 0 && a[k] < b[k] ? s : best;
+      });
+      // Stand-ins that copied this one keep the skill they show.
+      for (const s of substitutes) if (s.sourceSkill.skill === p.skill.skill) s.sourceSkill = byName.get(old)!;
+      sub.sourceSkill = source;
+      p.skill = {
+        ...source, skill: p.skill.skill, skilldesc: p.skill.skilldesc, id: p.skill.id, lineNumber: p.skill.lineNumber,
+      };
+      copies.set(old, copies.get(old)! - 1);
+      copies.set(source.skill, (copies.get(source.skill) ?? 0) + 1);
+      shown.add(source.skill);
+    }
   }
 }
 

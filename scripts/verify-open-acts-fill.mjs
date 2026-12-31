@@ -102,7 +102,7 @@ for (const opts of actCombos) {
   const locs = new Map(pool.activeLocations(opts).map(l => [l.id, l]));
   const freq = {};
   let maxTries = 0, totalTries = 0, gatedSeeds = 0;
-  const depth = {}, held = { palace: 0, duriel: 0 }, inAct3 = {}, chains = { long: 0, short: 0, none: 0 };
+  const depth = {}, held = { palace: 0, duriel: 0 }, inAct3 = {}, empties = {}, chains = { long: 0, short: 0, none: 0 };
   const rescued = pool.cainRescued(opts), open3 = (opts.openActs ?? [2, 3]).includes(3);
   for (let seed = 1; seed <= seeds; seed++) {
     let r;
@@ -162,17 +162,21 @@ for (const opts of actCombos) {
       for (const g of Object.keys(has)) held[g]++;
       const staffGated = ['msf', 'box'].some(k => at(k) && pool.gateOf(locs.get(at(k)), opts) !== 'none');
       chains[has.duriel && staffGated ? 'long' : Object.keys(has).length ? 'short' : 'none']++;
-      const tree = r.objectHandlers.get('InifussTree');
-      if (rescued && !r.placements.has('inifuss-tree') && tree !== 19) fail(`seed ${seed}: empty tree runs ${tree}`);
-      if (!r.placements.has('tower-tome') && r.objectHandlers.get('TowerTome') !== 6) fail(`seed ${seed}: empty Moldy Tome is not vanilla`);
+      // Every empty spot gives one ordinary item (the armor stand's handler).
+      for (const l of objects) if (!r.placements.has(l.id)) {
+        empties[l.id] = (empties[l.id] ?? 0) + 1;
+        if (r.objectHandlers.get(l.objectClass) !== 19) fail(`seed ${seed}: empty ${l.id} runs ${r.objectHandlers.get(l.objectClass)}`);
+      }
       if (seed <= 12) {
         const t = freshTables(), was = freshTables();
         apply.applyOpenActsShuffle(r, t);
-        const cell = (tb, c) => tb.objects.rows.find(x => x[tb.objects.headers.indexOf('Class')] === 'TowerTome')[tb.objects.headers.indexOf(c)];
-        if (cell(t, 'InitFn') !== (r.placements.has('tower-tome') ? '0' : '4')) fail(`seed ${seed}: Moldy Tome InitFn ${cell(t, 'InitFn')}`);
+        const hosts = new Map(objects.map(l => [l.objectClass, l]));
         const init = t.objects.headers.indexOf('InitFn'), op = t.objects.headers.indexOf('OperateFn'), cls = t.objects.headers.indexOf('Class');
         t.objects.rows.forEach((row, i) => row.forEach((v, c) => {
-          if (v !== was.objects.rows[i][c] && c !== op && !(c === init && (row[cls] === 'TowerTome' || (rescued && row[cls] === 'InifussTree' && v === '0')))) fail(`seed ${seed}: objects.txt ${row[cls]} column ${c} changed`);
+          // A host that isn't a chest loses its InitFn, which can lock it, unless it holds its own item.
+          const host = hosts.get(row[cls]);
+          const want = c === init && host && !host.chest && !(at(host.vanilla) === host.id) ? '0' : was.objects.rows[i][c];
+          if (c === op && host ? v !== String(r.objectHandlers.get(row[cls])) : v !== want) fail(`seed ${seed}: objects.txt ${row[cls]} ${t.objects.headers[c]} is ${v}, not ${want}`);
         }));
       }
     }
@@ -194,6 +198,7 @@ for (const opts of actCombos) {
       for (const [g, n] of Object.entries(held)) if (n / seeds > 0.7) fail(`${JSON.stringify(opts)}: ${g} holds a needed item in ${pct(n)} of seeds`);
       const used = new Set(Object.values(freq).flatMap(f => Object.keys(f)));
       for (const id of locs.keys()) if (!used.has(id)) fail(`${JSON.stringify(opts)}: ${id} never holds anything`);
+      for (const l of locs.values()) if (l.kind === 'object' && l.id !== 'inifuss-tree' && !empties[l.id]) fail(`${JSON.stringify(opts)}: ${l.id} is never empty`);
     }
   }
   for (const item of [...pool.keyItems(opts), ...pool.fillerItems(opts)]) {

@@ -43,7 +43,12 @@ const mod = readMod(dir);
 const json = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
 const quest = json('quest-shuffle.json'), world = json('exploration.json');
 /** The tracker's options for this mod. */
-const config = { ...t.parseTracker('#seed=7&shuffleQuests=1'), entrances: !!world.entrances, namedMonsters: !!world.namedMonsters };
+const config = {
+  ...t.parseTracker(`#seed=7&shuffleQuests=1&questBosses=${Number(quest.bossesHoldItems)}&cube=${Number(quest.startWithCube)}&openActs=${quest.openActs}&pool=${quest.poolVersion}`),
+  entrances: !!world.entrances, namedMonsters: !!world.namedMonsters,
+  crossActs: !!world.entrances?.some(e => ENTRANCES.find(d => d.dungeonName === e.leadsTo).act !== e.act),
+};
+assert.equal(config.crossActs, process.env.MOD_DIR ? config.crossActs : process.env.CROSS_ACTS === '1');
 const spots = activeLocations({ startWithCube: quest.startWithCube, bossLocations: quest.bossesHoldItems, openActs: quest.openActs, pool: quest.poolVersion });
 const itemByName = new Map(Object.values(ITEMS).map(i => [i.name, i.code]));
 
@@ -101,12 +106,16 @@ test('a full playthrough fills in exactly what the spoiler files say', () => {
     const told = ENTRANCES.map(e => [e.fieldName, e.dungeonName, ENTRANCES.find(d => String(d.dungeon) === notes.doors[e.dungeon]).dungeonName].join('|'));
     assert.deepEqual(told.sort(), world.entrances.map(e => [e.field, e.normally, e.leadsTo].join('|')).sort());
   }
-  assert.deepEqual(NAMED_MONSTER_SLOTS.map(s => `${NAMED_MONSTER_SLOTS.find(m => m.superunique === notes.monsters[s.superunique]).name}|${s.place}`).sort(),
+  const inPlay = t.monstersInPlay(config);
+  assert.equal(Object.keys(notes.monsters).length, inPlay.length); // across acts, four have no home and no row on the page
+  assert.deepEqual(inPlay.map(s => `${NAMED_MONSTER_SLOTS.find(m => m.superunique === notes.monsters[s.superunique]).name}|${s.place}`).sort(),
     // The spoiler lists only those that moved: anyone else is at home.
-    [...world.namedMonsters.map(m => `${m.monster}|${m.place}`), ...NAMED_MONSTER_SLOTS
+    [...world.namedMonsters.map(m => `${m.monster}|${m.place}`), ...inPlay
       .filter(s => !world.namedMonsters.some(m => m.monster === s.name)).map(s => `${s.name}|${s.place}`)].sort());
   for (const l of spots) assert.equal(notes.spots[l.id], holds.get(l.id) ?? t.EMPTY, l.id);
-  assert.deepEqual([...notes.have].sort(), [...holds.values()].sort());
+  // Only the items you need have a box to tick; the rest show on their quest spot.
+  const { needed } = t.questTracked(config);
+  assert.deepEqual([...notes.have].sort(), [...holds.values()].filter(i => needed.includes(i)).sort());
 });
 
 test('nothing is told before it happens', () => {
@@ -144,6 +153,11 @@ test('unsure cases stay quiet', () => {
   const pack = mod.slots.find(s => s.moved && !s.alone);
   const kinds = factsFrom([start, at('kill', 5, { monster: pack.row, areaId: pack.areas[0], su: false, x: 1, y: 1 })], mod, 60_000).map(f => f.kind);
   assert.deepEqual(kinds, ['monster']);
+  // The leader's item can land nearer a pack member killed just before (seen in play): one item, and no empty spot.
+  const holder = mod.spots.find(s => s.named?.moved && !s.named.alone), area = holder.named.areas[0];
+  const fight = [start, at('kill', 1000, { monster: holder.row, areaId: area, su: false, x: 12, y: 10 }), at('kill', 5000, { monster: holder.row, areaId: area, su: true, x: 10, y: 10 }),
+    at('drop', 5000, { classId: box, x: 13, y: 10 })];
+  assert.deepEqual(spotsOf(fight, 60_000), ['box']);
   const elsewhere = [start, at('meet', 5, { monster: pack.row, areaId: 1, su: true })];
   assert.deepEqual(factsFrom(elsewhere, mod), []);
 });

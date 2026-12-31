@@ -97,12 +97,12 @@ for (const v of variants) {
     const init = vObj.h.indexOf('InitFn');
     const hosts = spots().filter(l => l.kind === 'object');
     const pool = new Set(hosts.map(l => l.objectClass));
-    const cleared = new Set([...hosts.filter(l => l.clearInit).map(l => l.objectClass), 'InifussTree']);
+    const cleared = new Set(hosts.filter(l => !l.chest).map(l => l.objectClass)); // pool 3; pools 1 and 2 only the tree
     zObj.rows.forEach((r, i) => {
       const before = vObj.rows[i] ?? [];
       if (r.join('\t') === before.join('\t')) return;
       if (!pool.has(r[cls])) fail(`${label}: objects.txt row ${r[cls]} changed`);
-      if (r.some((c, j) => j !== fn && c !== before[j] && !(j === init && cleared.has(r[cls]) && c === '0' && (r[cls] === 'InifussTree' || r[fn] !== before[fn])))) fail(`${label}: objects.txt ${r[cls]} changed beyond OperateFn`);
+      if (r.some((c, j) => j !== fn && c !== before[j] && !(j === init && cleared.has(r[cls]) && c === '0' && r[fn] !== before[fn]))) fail(`${label}: objects.txt ${r[cls]} changed beyond OperateFn`);
     });
     // Starters have Cain rescued when Act II is open: the tree's own InitFn makes it unclickable.
     const tree = zObj.rows.find(r => r[cls] === 'InifussTree');

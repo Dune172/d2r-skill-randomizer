@@ -3,15 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Checkbox } from '@/components/builder/FormControls';
-import { BOUNTY_KILLS, bountyTargets } from '@/lib/bounties';
+import { BOUNTY_KILLS } from '@/lib/bounties';
 import { spotPlace } from '@/lib/randomizer/clues';
 import { ENTRANCES } from '@/lib/randomizer/entrance-shuffle';
 import { NAMED_MONSTER_SLOTS } from '@/lib/randomizer/named-slots';
-import { scrollPinned } from '@/lib/randomizer/open-acts/fill';
-import { ITEMS, LOCATIONS, activeLocations, cainRescued, fillerItems, keyItems, type ItemCode } from '@/lib/randomizer/open-acts/pool';
+import { ITEMS, LOCATIONS, type ItemCode } from '@/lib/randomizer/open-acts/pool';
 import {
-  EMPTY, LINK_URL, NO_NOTES, applyFacts, doorChoices, doorOf, monstersInPlay, notesKey, parseTracker, questOptions, readNotes, relevantFacts, trackable,
-  trackerParams, wantsLink,
+  EMPTY, LINK_URL, NO_NOTES, applyFacts, bountyTracked, doorChoices, doorOf, monstersInPlay, notesKey, parseTracker, questTracked, readNotes,
+  relevantFacts, trackable, trackerParams, wantsLink,
   type GameFact, type LinkState, type TrackerConfig, type TrackerNotes,
 } from '@/lib/tracker';
 
@@ -180,16 +179,8 @@ export default function TrackerApp() {
     return () => window.removeEventListener('hashchange', load);
   }, []);
 
-  const quest = useMemo(() => {
-    if (!config?.openActs.shuffle) return null;
-    const opts = questOptions(config);
-    const keys = keyItems(opts);
-    const others = [...fillerItems(opts), ...(scrollPinned(opts) ? ['bks' as ItemCode] : [])].filter(c => !keys.includes(c));
-    // With Cain rescued the Scroll of Inifuss never drops, so it isn't worth looking for.
-    const needed = keys.filter(k => !(k === 'bks' && cainRescued(opts)));
-    return { spots: activeLocations(opts), needed, others };
-  }, [config]);
-  const bounty = useMemo(() => (config?.goal === 'bounty' ? bountyTargets(config.seed, config.crossActs) : []), [config]);
+  const quest = useMemo(() => config && questTracked(config), [config]);
+  const bounty = useMemo(() => (config ? bountyTracked(config) : []), [config]);
 
   if (config === undefined) return <p className="text-sm text-[#a89060]">Loading&hellip;</p>;
   if (!config) return <OpenLink message="Paste the share link of a seed, or use the tracker link under the download button." />;

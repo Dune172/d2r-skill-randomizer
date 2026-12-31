@@ -136,10 +136,16 @@ test('tracker with entrances not shuffled: the base game\'s doors, and only what
   assert.equal(tracker.doorOf(dungeon.dungeonName, on, noted), door);
   assert.equal(tracker.doorOf(dungeon.dungeonName, off, noted), dungeon); // notes from another option don't matter
   for (const c of [off, on]) assert.equal(tracker.doorOf('the Cold Plains', c, tracker.NO_NOTES), undefined);
-  const facts = ['door', 'monster', 'kill', 'spot', 'have'].map((kind, at) => ({ at: at + 1, kind, key: 'k', value: 'v' }));
-  const kinds = c => tracker.relevantFacts(c, facts).map(f => f.kind);
-  assert.deepEqual(kinds(off), ['monster', 'spot', 'have']);
-  assert.deepEqual(kinds(on), ['door', 'kill']);
+  // The game link: everything the page has a place for, and nothing else.
+  const target = bountyTargets(5)[0].superunique, other = NAMED_MONSTER_SLOTS.find(s => !bountyTargets(5).includes(s)).superunique;
+  const facts = [['door', '8'], ['monster', 'Coldcrow'], ['kill', target], ['kill', other], ['spot', 'malus'], ['spot', 'radament'], ['spot', 'smith'], ['have', 'box'], ['have', 'hdm']]
+    .map(([kind, key], at) => ({ at: at + 1, kind, key, value: 'v' }));
+  const told = hash => tracker.relevantFacts(tracker.parseTracker(hash), facts).map(f => `${f.kind} ${f.key}`);
+  assert.deepEqual(told('#seed=5&namedMonsters=1&shuffleQuests=1&pool=3'), ['monster Coldcrow', 'spot malus', 'spot radament', 'spot smith', 'have box']);
+  assert.deepEqual(told('#seed=5&shuffleQuests=1&questBosses=0&cube=1&pool=3'), ['spot malus']); // bosses hold nothing, and you start with the Cube
+  assert.deepEqual(told('#seed=5&shuffleQuests=1&pool=1').slice(0, 2), ['spot malus', 'spot radament']); // the Smith came with pool 3
+  assert.deepEqual(told('#seed=5&entrances=1&goal=bounty'), ['door 8', `kill ${target}`]);
+  assert.deepEqual(told('#seed=5&namedMonsters=1&entrances=1&crossActs=1'), ['door 8']); // Coldcrow has no home then
   // Clues can be ticked whenever someone has something to tell.
   const e = DEFAULT_EXPLORATION;
   assert.deepEqual([hasClues(e, false), hasClues(e, true), hasClues({ ...e, entrances: true }, false), hasClues({ ...e, namedMonsters: true }, false), hasClues({ ...e, goal: 'bounty' }, false)],

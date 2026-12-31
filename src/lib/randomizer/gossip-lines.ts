@@ -76,7 +76,7 @@ export const SAYINGS: Readonly<Record<Speaker, { nudge: string; order: string }>
   Elzix: { nudge: 'I was a thief once, and I still know where to look. Something you need lies {where}.', order: 'Take it from an old bandit. Rob {easy} before you try {hard}.' },
   Lysander: { nudge: "Eh? Speak up! Oh, that. Something you need lies {where}. Now don't shake anything.", order: 'Eh? {Easy} first, I say, and {hard} after! Now let me work.' },
   Greiz: { nudge: 'My men heard this on patrol. Something you need lies {where}.', order: 'I lost good men learning this. Take {easy} before you take {hard}.' },
-  Fara: { nudge: 'I pray for those who search. Something you need lies {where}.', order: 'Do not let courage blind you. {Easy} will test you, but {hard} is far worse.' },
+  Fara: { nudge: 'I pray for those who search. Something you need lies {where}.', order: 'Do not let courage blind you. {Easy} will test you, but far worse waits in {hard}.' },
   Geglash: { nudge: "I may be drunk, but I'm not deaf! Something you need lies {where}.", order: "I'd fight anything in {easy}! But {hard}? Buy me a few more drinks first." },
   Ormus: { nudge: 'Ormus speaks plainly for once. Something you need lies {where}.', order: 'Ormus sees two roads. The wise walk {easy} before {hard}.' },
   Alkor: { nudge: "You again? Fine. Something you need lies {where}. Now leave me to my potions.", order: 'Go to {easy} before {hard}, unless you want to end up in one of my jars.' },

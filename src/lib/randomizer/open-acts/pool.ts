@@ -87,12 +87,12 @@ export const ITEMS: Record<ItemCode, PoolItem> = {
   j34: { code: 'j34', name: 'Jade Figurine', handler: null, key: false, vanillaAct: 3, objectOnly: false, needsOperatingMode: false, since: 3 },
 };
 
-/** Handler used for an object slot left without a pool item (a plain chest). */
+/** Pools 1 and 2: handler of a chest left without a pool item (a plain chest). */
 export const PLAIN_CHEST_HANDLER = 4;
 
 /**
- * An armor stand's handler: always drops one piece of armor, then shows the object used up. It
- * asks nothing of the object or the quests. Chests come up empty about four times in ten.
+ * From pool 3: handler of every spot left without a pool item. An armor stand's: always drops one
+ * piece of armor, then shows the object used up. It asks nothing of the object or the quests.
  */
 export const ONE_ITEM_HANDLER = 19;
 
@@ -128,18 +128,10 @@ export interface ObjectLocation extends LocationBase {
   kind: 'object';
   /** objects.txt Class of the host row. */
   objectClass: string;
-  /** objects.txt Name is "chest": a vacant slot becomes a plain chest. */
+  /** objects.txt Name is "chest": it has no InitFn that can lock it. */
   chest: boolean;
   /** The pool item this host gives in vanilla (none: the Moldy Tome). */
   vanilla?: ItemCode;
-  /** OperateFn of the slot when it holds nothing, for a host with no item of its own. */
-  vacantHandler?: number;
-  /**
-   * The host's InitFn is cleared while it holds an item. The Moldy Tome's puts it in a mode
-   * no handler accepts once the Forgotten Tower quest is done, which would strand the item.
-   * The Tree of Inifuss has its own rule: fill.ts clearsInit.
-   */
-  clearInit?: boolean;
 }
 
 export interface BossLocation extends LocationBase {
@@ -187,7 +179,7 @@ export const LOCATIONS: PoolLocation[] = [
   { id: 'stormtree', kind: 'boss', name: 'Stormtree', act: 3, gate: 'none', superunique: 'Stormtree', since: 2 },
   // Pool version 3
   { id: 'scroll-chest', kind: 'object', name: "Radament's Lair", act: 2, gate: 'none', objectClass: 'HoradricScrollChest', chest: true, vanilla: 'tr1', since: 3 },
-  { id: 'tower-tome', kind: 'object', name: 'the Moldy Tome in the Stony Field', act: 1, gate: 'none', objectClass: 'TowerTome', chest: false, vacantHandler: 6, clearInit: true, since: 3 },
+  { id: 'tower-tome', kind: 'object', name: 'the Moldy Tome in the Stony Field', act: 1, gate: 'none', objectClass: 'TowerTome', chest: false, since: 3 },
   { id: 'bone-ash', kind: 'boss', name: 'Bone Ash', act: 1, gate: 'none', superunique: 'Boneash', since: 3 },
   { id: 'smith', kind: 'boss', name: 'the Smith', act: 1, gate: 'none', superunique: 'The Smith', since: 3 },
 ];

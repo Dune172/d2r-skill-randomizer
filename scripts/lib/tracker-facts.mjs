@@ -101,7 +101,8 @@ export function factsFrom(events, mod, now = Infinity) {
     const best = sources.filter(s => at >= s.at && at - s.at <= DROP_WAIT_MS).map(s => ({ s, d: near ? Math.hypot(s.x - near.x, s.y - near.y) : at - s.at }))
       .filter(({ d }) => !near || d <= DROP_RANGE).sort((a, b) => a.d - b.d)[0]?.s;
     if (!best) return;
-    best.item = code;
+    // A pack can share its leader's row: an item beside one of them is the whole spot's.
+    for (const s of sources) if (s === best || (s.id === best.id && !s.item)) s.item = code;
     placed.add(code);
     tell(at, 'spot', best.id, code);
   };
