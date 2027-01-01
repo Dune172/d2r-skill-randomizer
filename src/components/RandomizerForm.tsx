@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { DEFAULT_OPEN_ACTS, defaultSpoiler, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
 import OpenActsFields from './OpenActsFields';
 import MutationPicker from './mutations/MutationPicker';
-import { mutationOptionConflict } from '@/lib/mutations/custom';
+import { mutationName, mutationOptionConflict } from '@/lib/mutations/custom';
 import { baseGameConflict } from '@/lib/base-game';
 import RotwSwitch from './RotwSwitch';
 import { ITEM_RANDO_LABELS, ITEM_RANDO_LEVELS, normalizeItemRando, type ItemRandoLevel } from '@/lib/item-rando';
@@ -354,6 +354,8 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
   // For players without Reign of the Warlock (src/lib/base-game.ts). Not part of any
   // preset: it describes the player's game, so a preset never changes it.
   const [baseGame, setBaseGame] = useState(initialOptions?.baseGame ?? false);
+  // Everything but the preset and the seed sits behind "More options", closed at first.
+  const [showMore, setShowMore] = useState(false);
   const openActsBlocked = baseGameConflict({ baseGame, openActs: true });
   const mutationsBlocked = baseGameConflict({ baseGame, mutations: 1 });
   const toggleBaseGame = (v: boolean) => {
@@ -470,6 +472,32 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
           ? 'Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.'
           : null;
 
+  // What differs from Full Shuffle, so a preset or a shared link never hides what it changed.
+  const changes = [
+    raceMode && 'Race Mode',
+    enemyShuffle && 'random monsters',
+    openActs.shuffle && 'shuffled quest items',
+    openActs.acts.length > 0 && `acts open to ${['II', 'III', 'IV', 'V'][Math.max(...openActs.acts) - 2]}`,
+    ...mutations.map(mutationName),
+    shuffleAmount < 100 && `${shuffleAmount}% shuffle`,
+    shuffleAmount === 100 && ownClassSkills > 0 && `${ownClassSkills} own-class skills`,
+    leftOutClasses.length > 0 && `no skills from ${CLASS_DEFS.filter(d => leftOutClasses.includes(d.code)).map(d => d.name).join(', ')}`,
+    playersCount > 1 && `players ${playersCount}`,
+    xpMultiplier > 1 && `${xpMultiplier}× XP`,
+    skillPoints > 1 && `${skillPoints} skill points a level`,
+    statPoints !== FULL_SHUFFLE_PRESET.statPoints && `${statPoints} stat points a level`,
+    teleportStaff && 'Teleport Staff',
+    horadricCube && 'Horadric Cube',
+    itemRando > 0 && `item stats ${ITEM_RANDO_LABELS[itemRando].toLowerCase()}`,
+    anyClassItems && 'any class can use class items',
+    townSkills && 'skills usable in town',
+    leftClick && 'any skill on left click',
+    !enablePrereqs && 'no skill prerequisites',
+    !hirelingAura && 'no mercenary auras',
+    disableChat && 'chat off',
+    !seasonal && 'no seasonal decorations',
+  ].filter((c): c is string => !!c);
+
   return (
     <form onSubmit={handleSubmit} className="space-y-1">
 
@@ -507,6 +535,26 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
         </div>
       </div>
 
+      {/* More options: kept mounted while closed, so nothing picked is lost */}
+      <div className="pt-2 pb-1 space-y-1.5">
+        <p className="text-xs text-[#a89060]">
+          {changes.length
+            ? `Changed from Full Shuffle: ${changes.join(', ')}.`
+            : 'Every class gets new skill trees. Normal XP, no race rules.'}
+        </p>
+        <button
+          type="button"
+          aria-expanded={showMore}
+          aria-controls="more-options"
+          onClick={() => setShowMore(v => !v)}
+          className="flex items-center gap-2 py-1.5 font-cinzel text-[11px] tracking-[0.2em] uppercase text-[#c8a870] hover:text-[#f0d090] transition-colors"
+        >
+          {showMore ? 'Fewer options' : 'More options'}
+          <span aria-hidden="true" className={`transition-transform duration-200 ${showMore ? 'rotate-180' : ''}`}>▾</span>
+        </button>
+      </div>
+
+      <div id="more-options" hidden={!showMore} className="space-y-1">
       {/* Gameplay section */}
       <div className="space-y-3 pt-1 pb-2">
         <SectionDivider label="Gameplay" />
@@ -869,7 +917,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
         </div>
       </div>
 
-      {/* Seed */}
+      {/* Race Mode */}
       <div className="space-y-3 pt-1 pb-2">
         <div className="h-px bg-[#3a1510]/50" />
         <Checkbox
@@ -880,6 +928,11 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
           label="Race Mode"
           tooltip="Includes -seed in the launch shortcut and manual args, locking the map seed so all racers see the same maps. Also hides the spoiler so the randomized skill trees stay secret."
         />
+      </div>
+      </div>{/* more-options */}
+
+      {/* Seed */}
+      <div className="pt-1 pb-2">
         <div className="flex items-center gap-3">
           <label htmlFor="seed" className="font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870] whitespace-nowrap flex-shrink-0">
             Seed
