@@ -536,7 +536,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       </div>
 
       {/* More options: kept mounted while closed, so nothing picked is lost */}
-      <div className="pt-2 pb-1 space-y-1.5">
+      <div className="pt-2">
         <p className="text-xs text-[#a89060]">
           {changes.length
             ? `Changed from Full Shuffle: ${changes.join(', ')}.`
@@ -547,7 +547,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
           aria-expanded={showMore}
           aria-controls="more-options"
           onClick={() => setShowMore(v => !v)}
-          className="flex items-center gap-2 py-1.5 font-cinzel text-[11px] tracking-[0.2em] uppercase text-[#c8a870] hover:text-[#f0d090] transition-colors"
+          className="flex items-center gap-2 min-h-10 font-cinzel text-[11px] tracking-[0.2em] uppercase text-[#c8a870] hover:text-[#f0d090] transition-colors"
         >
           {showMore ? 'Fewer options' : 'More options'}
           <span aria-hidden="true" className={`transition-transform duration-200 ${showMore ? 'rotate-180' : ''}`}>▾</span>

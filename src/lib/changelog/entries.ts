@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.383',
+    date: 'January 2027',
+    tagline: 'A shorter Generate page: pick a preset, type a seed if you have one, and generate',
+    notes: [
+      'The Generate page now shows the preset, the seed and the Generate button. Every other option is still there, under More options',
+      'A line above More options lists what your preset or a shared link changes, such as Race Mode or extra XP',
+      'After you generate, one line names an odd skill in your mod, such as “Your Barbarian has Blizzard.” Race Mode and Mystery Box don’t show it, and the full trees stay closed until you open them',
+      'Links you already shared make the same mod as before',
+    ],
+  },
+  {
     version: 'v0.382',
     date: 'January 2027',
     tagline: 'The Generate page now opens on Full Shuffle, so your first mod shuffles every class and lets you preview the trees',

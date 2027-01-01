@@ -21,6 +21,7 @@
     "test:items": "node --test scripts/verify-item-randomizer.mjs",
     "test:mercs": "node --test scripts/verify-merc-monster-skills.mjs",
     "test:binddemon": "node --test scripts/verify-bind-demon.mjs",
+    "test:strange": "node --test scripts/verify-strange-skill.mjs",
     "test:enginerefs": "node --test scripts/verify-engine-refs.mjs",
     "start": "VIPS_CONCURRENCY=2 UV_THREADPOOL_SIZE=4 next start"
   },

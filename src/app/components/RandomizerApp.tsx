@@ -20,6 +20,7 @@ import { DEFAULT_QOL, qolFromParams, qolParams } from '@/lib/qol';
 import { baseGameFromParams, baseGameParams } from '@/lib/base-game';
 import { itemRandoParam, parseItemRando, type ItemRandoLevel } from '@/lib/item-rando';
 import { SITE_UPDATED, SITE_VERSION } from '@/lib/site-version';
+import { pickStrangeSkill } from '@/lib/strange-skill';
 
 type Status = 'idle' | 'generating' | 'building' | 'ready' | 'error';
 
@@ -231,6 +232,9 @@ export default function RandomizerApp() {
     window.open(`/api/download?${buildQueryParams(currentSeed)}`, '_blank');
   };
 
+  // Race Mode keeps its trees secret, so it names nothing (Mystery Box: see the picker).
+  const strange = preview && !currentOptions.raceMode ? pickStrangeSkill(preview) : null;
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 md:py-8 space-y-6">
       {/* ── Form panel ── */}
@@ -246,6 +250,11 @@ export default function RandomizerApp() {
 
         {status === 'ready' && (
           <div className="pt-3 space-y-3">
+            {strange && (
+              <p className="text-center text-base text-[#e8d5a0]">
+                Your {strange.className} has <strong className="text-[#f0c040]">{strange.skillName}</strong>.
+              </p>
+            )}
             <button
               onClick={handleDownload}
               className="w-full rounded py-3
