@@ -11,6 +11,7 @@
     "test:enemies": "node scripts/verify-enemy-shuffle.mjs",
     "test:mutations": "node --test scripts/verify-custom-mutations.mjs",
     "test:soulmates": "node --test scripts/verify-soulmates.mjs",
+    "test:love-hurts": "node --test scripts/verify-love-hurts.mjs",
     "test:stampede": "node --test scripts/verify-stampede.mjs",
     "test:options": "node --test scripts/verify-quick-options.mjs",
     "test:builder": "node --test scripts/verify-class-build.mjs",

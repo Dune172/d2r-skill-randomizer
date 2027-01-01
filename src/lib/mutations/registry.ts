@@ -4,7 +4,7 @@
  */
 
 import { FORGOTTEN_ARTS } from './forgotten-arts';
-import { OCTOBER_2026_CHALLENGE, DECEMBER_2026_CHALLENGE, MARCH_2027_CHALLENGE } from '../challenge/week';
+import { OCTOBER_2026_CHALLENGE, DECEMBER_2026_CHALLENGE, FEBRUARY_2027_CHALLENGE, MARCH_2027_CHALLENGE } from '../challenge/week';
 
 export interface MutationDef {
   /** Slug used as the image filename: public/mutations/{id}.webp */
@@ -190,6 +190,22 @@ export const MUTATIONS: Record<number, MutationDef> = {
       'Bosses no longer lead a crowd. They bring more bosses: every follower is as tough as its leader, ' +
       'shares its strength, speed and elemental damage, and drops a boss\'s loot. This goes for random and named bosses.',
   },
+  25: {
+    id: 'lovestruck',
+    name: 'Lovestruck',
+    emoji: '💍',
+    description:
+      'Every new character wears a Promise Ring with 10 charges of Attract: pick a monster, and every ' +
+      'monster near it attacks it instead of you. Repair the ring at a vendor to recharge it.',
+  },
+  26: {
+    id: 'heartbreaker',
+    name: 'Heartbreaker',
+    emoji: '💔',
+    description:
+      'Monsters drop Hearts, and bosses and champions drop them often. Cube three Hearts for a Box of Chocolates, then cube ' +
+      'the box for a random unique item. You never know what you\'re going to get.',
+  },
   18: {
     id: 'band-of-brothers',
     name: 'Band of Brothers',
@@ -235,6 +251,8 @@ export const EXCLUSIVE_MUTATION_PAIRS: ReadonlyArray<readonly [number, number]> 
   [23, 11],
   // Three times the boss packs, each of them all bosses.
   [24, 17],
+  // Both use the Gift Pool item type and their own extra drop.
+  [26, 20],
 ];
 
 /**
@@ -346,12 +364,15 @@ export function getActiveMutations(weekNumber: number): MutationDef[] {
  * Authored calendar events do not rewrite the historical rotation.
  * December 2026 is Dead Reckoning, Krampus Is Coming and Cold Snap. Krampus runs
  * before Cold Snap; he is Cold Enchanted either way.
+ * February 2027 is Soulmates, Lovestruck and Heartbreaker. Soulmates runs first, so the
+ * partners it adds drop Hearts as bosses do.
  * March 2027 is Holy Cow, Hunting Season and The Horde. Holy Cow runs first: Hunting
  * Season counts its cow superuniques as beasts.
  */
 export function getMutationIds(challenge: number): readonly number[] {
   if (challenge === OCTOBER_2026_CHALLENGE) return [19, 15, 14];
   if (challenge === DECEMBER_2026_CHALLENGE) return [13, 20, 21];
+  if (challenge === FEBRUARY_2027_CHALLENGE) return [24, 25, 26];
   if (challenge === MARCH_2027_CHALLENGE) return [22, 23, 5];
   if (!Number.isInteger(challenge) || challenge < 1) return [];
   return WEEKLY_MUTATIONS[(challenge - 1) % WEEKLY_MUTATIONS.length];
@@ -361,6 +382,7 @@ export function getMutationIds(challenge: number): readonly number[] {
 export function getWeekName(weekNumber: number): string {
   if (weekNumber === OCTOBER_2026_CHALLENGE) return 'Return to Tristram';
   if (weekNumber === DECEMBER_2026_CHALLENGE) return 'Krampusnacht';
+  if (weekNumber === FEBRUARY_2027_CHALLENGE) return 'Love Hurts';
   if (weekNumber === MARCH_2027_CHALLENGE) return 'The Stampede';
   return WEEK_NAMES[(weekNumber - 1) % WEEK_NAMES.length];
 }

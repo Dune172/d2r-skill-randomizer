@@ -35,6 +35,22 @@ It is also played with Open Acts (`challengeOpenActs`) and fully random item sta
 Like October's override, December's doesn't replace the rotation slot it would have
 used (slot 17, The Long Rot); January carries on with slot 18, Ruin.
 
+February 1–28, 2027 is **Challenge 20: Love Hurts**, seed **26740**
+(`FEBRUARY_2027_CHALLENGE`), in place of rotation slot 19, Slow Fortune. All three
+mutations are new and challenge-only. Its changelog entry is hidden until February 1.
+
+- Soulmates: a boss's followers are bosses (`mutations/soulmates.ts`).
+- Lovestruck: a starting Promise Ring with 10 charges of Attract, a class-less copy of the
+  game's own with no level requirement and a recharge of about 5,000 gold. The engine
+  protects boss pack leaders; their followers, Soulmates partners included, can be
+  attracted (`mutations/lovestruck.ts`).
+- Heartbreaker: Hearts (the game's unused body part) from about 1 in 8 bosses and
+  champions and 1 in 250 other monsters. Three make a Box of Chocolates; the box makes a
+  random unique at 120% of the character's level (`mutations/heartbreaker.ts`).
+
+Art: `scripts/build-love-hurts-art.mjs`. Verification: `npm run test:soulmates`,
+`npm run test:love-hurts`. **None of it has been seen in game.**
+
 March 1–31, 2027 is **Challenge 21: The Stampede**, seed **28077**
 (`MARCH_2027_CHALLENGE`), in place of rotation slot 20, The Warband. Built in September
 for November 2026, never merged, and nearly swapped in for January's Ruin; a finished

@@ -61,6 +61,8 @@ import { scaleExperienceRows } from '@/lib/randomizer/experience-scaler';
 import { applyMutations, preApplyMagicAffixMutationsFor, getMutationExcludedSkillsFor, hasMutation } from '@/lib/randomizer/mutations';
 import { KRAMPUS_NAME_KEY, KRAMPUS_HELPER_KEY, presentSaveItem } from '@/lib/randomizer/mutations/krampus';
 import { krampusAssetFiles, useKrampusUnit, monsterStringsWithKrampus, presentAssetFiles, itemNamesWithPresent, uniqueGraphicsWithPresent } from '@/lib/krampus-assets';
+import { RING_SKILL, RING_SKILL_SOURCE, controllerSettingsWithRingSkill } from '@/lib/randomizer/mutations/lovestruck';
+import { LOVESTRUCK_STRINGS, HEARTBREAKER_STRINGS, itemNamesWith, ringSkillIcons, uniqueGraphicsWithRing, itemGraphicsWithBox, boxAssetFiles } from '@/lib/love-hurts-assets';
 import { MUTATIONS } from '@/lib/mutations/registry';
 import { mutationSavepathSuffix } from '@/lib/mutations/custom';
 import { buildGambleTable } from '@/lib/randomizer/mutations/house-always-wins';
@@ -471,7 +473,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   skillsTxt.rows = reorderedRows;
 
   // Controller behavior is keyed by skills.txt row — move it with the skills.
-  const controllerSkillSettingsJson = buildControllerSkillSettings(vanillaRowNames, idMapping, substitutes);
+  let controllerSkillSettingsJson = buildControllerSkillSettings(vanillaRowNames, idMapping, substitutes);
 
   writeSkillDescRows(skillDescTxt.headers, skillDescTxt.rows, placements, descSynergyUpdates);
 
@@ -915,6 +917,9 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let monsterStringsJson: string | undefined;
   let monseqTxt: string | undefined;
   let mutationAssets: Map<string, Buffer> | undefined;
+  let globalSkillIcons: Map<string, Buffer> | undefined;
+  let itemGraphicsJson: string | undefined;
+  let uniqueGraphicsJson: string | undefined;
   // monster id → HD token. The enemy shuffle's map when it ran; Krampus, Holy Cow and Soulmates need one either way.
   let monsterGraphics: Record<string, string> | undefined = enemies?.graphics;
   const mutationCopies: MonsterCopy[] = [];
@@ -934,8 +939,10 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     }
     const krampus = hasMutation(mutationIds, 'krampus');
     // The Wrapped Present's unwrap recipe and its Gift Pool item type.
-    const cubemainSrc = krampus ? loadCubemain() : null;
-    const itemtypesSrc = krampus ? txt('itemtypes.txt') : null;
+    // Heartbreaker's Box of Chocolates has the same two.
+    const heartbreaker = hasMutation(mutationIds, 'heartbreaker');
+    const cubemainSrc = krampus || heartbreaker ? loadCubemain() : null;
+    const itemtypesSrc = krampus || heartbreaker ? txt('itemtypes.txt') : null;
     // The present's "cube it" tooltip line: a text-only stat and its property.
     const itemstatcostSrc = krampus ? txt('itemstatcost.txt') : null;
     const propertiesSrc = krampus ? txt('properties.txt') : null;
@@ -943,6 +950,9 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     const monseqSrc = hasMutation(mutationIds, 'holy-cow') ? txt('monseq.txt') : null;
     const soulmates = hasMutation(mutationIds, 'soulmates');
     if ((krampus || monseqSrc || soulmates) && !monsterGraphics) monsterGraphics = readMonsterGraphics();
+
+    // Lovestruck's ring casts a copy of a vanilla skill, with an icon on the shared sheet.
+    const ringSkill = hasMutation(mutationIds, 'lovestruck') ? await ringSkillIcons() : null;
 
     applyMutations(mutationIds, {
       weekNumber,
@@ -967,6 +977,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       ...(cubemainSrc && itemtypesSrc ? { cubemain: cubemainSrc, itemtypes: itemtypesSrc } : {}),
       ...(itemstatcostSrc && propertiesSrc ? { itemstatcost: itemstatcostSrc, properties: propertiesSrc } : {}),
       ...(monseqSrc ? { monseq: monseqSrc } : {}),
+      ...(ringSkill ? { skilldesc: skillDescTxt, vanillaSkills: txt('skills.txt'), vanillaSkilldesc: txt('skilldesc.txt'), ringIconCel: ringSkill.iconCel } : {}),
       monsterGraphics,
       monsterCopies: mutationCopies,
     });
@@ -993,6 +1004,19 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
 
     if (soulmates) {
       monsterStringsJson = addMonsterStrings(PARTNER_NAMES.map((n, i) => ({ id: 42010 + i, ...n })), monsterStringsJson);
+    }
+
+    if (ringSkill) {
+      globalSkillIcons = ringSkill.files;
+      skillDescTxtContent = serializeTxtFile(skillDescTxt.headers, skillDescTxt.rows);
+      controllerSkillSettingsJson = controllerSettingsWithRingSkill(controllerSkillSettingsJson, skillsTxt.rows.findIndex(r => r[0] === RING_SKILL));
+      itemNamesJson = itemNamesWith(LOVESTRUCK_STRINGS, itemNamesJson);
+      uniqueGraphicsJson = uniqueGraphicsWithRing();
+    }
+    if (heartbreaker) {
+      itemNamesJson = itemNamesWith(HEARTBREAKER_STRINGS, itemNamesJson);
+      itemGraphicsJson = itemGraphicsWithBox();
+      mutationAssets = new Map([...(mutationAssets ?? []), ...boxAssetFiles()]);
     }
 
     // Re-serialize charstats (may have been modified by Hyperdrive/Hollow Shell)
@@ -1064,7 +1088,6 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   }
 
   let inventorySpellsJson: string | undefined;
-  let globalSkillIcons: Map<string, Buffer> | undefined;
   let inventorySpellAssets: Map<string, Buffer> | undefined;
   let cubemainTxt: string | undefined = mutationCubemainTxt;
   // Vanilla's copy names Frost Nova by row (the Hit Power crafts), so the remapped table
@@ -1076,8 +1099,6 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let objectsTxt: string | undefined;
   let itemStatCostTxt: string | undefined = mutationItemStatCostTxt;
   let propertiesTxt: string | undefined = mutationPropertiesTxt;
-  let itemGraphicsJson: string | undefined;
-  let uniqueGraphicsJson: string | undefined;
   if (forgottenArts) {
     if (!ui) throw new Error('Forgotten Arts requires uniqueitems.txt');
     const itemtypes = txt('itemtypes.txt');
@@ -1269,7 +1290,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   const missilesTxt = enemies?.manifest.projectiles.length || missilesRepointed > 0
     ? serializeTxtFile(missilesTable.headers, missilesTable.rows) : undefined;
   const hdAnimations = engineFixes ? buildHdAnimations(vanillaRowNames, animatedRows(
-    skillsTxt, vanillaRowNames, mechanicsOf, new Map(mercCopies.map(c => [c.copy, c.skill])))) : undefined;
+    skillsTxt, vanillaRowNames, mechanicsOf, new Map([...mercCopies.map(c => [c.copy, c.skill] as const), [RING_SKILL, RING_SKILL_SOURCE]]))) : undefined;
   const zipBuffer = buildZip({
     modName,
     seed,

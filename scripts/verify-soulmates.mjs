@@ -1,4 +1,4 @@
-// Soulmates (mutation 24, for February 2027): boss packs are all bosses. Checks it on the
+// Soulmates (mutation 24, February 2027): boss packs are all bosses. Checks it on the
 // real tables, then in a whole mod for challenge 20 with the monster shuffle on.
 // Run: node --test scripts/verify-soulmates.mjs
 import assert from 'node:assert/strict';

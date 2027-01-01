@@ -1,4 +1,6 @@
 import type { MutationContext } from './index';
+import { addGiftPool, GIFT_TYPE } from './gift-pool';
+import { addExtraDrop, insertTreasureClasses } from './treasure-drops';
 import { balanceEnemy } from '../enemy-balance';
 
 /**
@@ -106,7 +108,7 @@ const PRESENT_CODE = 'cm1';
 /** Stats: magic find only (+10%). */
 export const PRESENT_PROPS: readonly [string, string, string][] = [['mag%', '10', '10']];
 const UNIQUE_QUALITY = '7';
-export const GIFT_TYPE = 'gift';
+export { GIFT_TYPE };
 /**
  * The tooltip line telling players to cube it: a text-only stat (descfunc 19, no value,
  * as Forgotten Arts' synergy lines), a property for it, and that property on the present.
@@ -124,7 +126,6 @@ export const PRESENT_ODDS = { krampus: 10, boss: 100, monster: 10000 } as const;
 export const PRESENT_BOSSES = ['andariel', 'duriel', 'mephisto', 'diablo', 'baalcrab', 'nihlathakboss'];
 /** Item level of the unique a Wrapped Present unwraps into (Nightmare). */
 export const GIFT_LEVEL = 50;
-const GIFT_PARENTS = ['weap', 'armo', 'ring', 'amul'];
 const DONOR_FAMILY = 'goatman1';
 
 interface Spawn { superunique: string; act: number; tc: [string, string, string] }
@@ -405,25 +406,7 @@ export function presentSaveItem(t: { uniqueitems: Table; itemstatcost: Table; pr
 function addPresentRecipe(ctx: MutationContext): void {
   const { cubemain, itemtypes } = ctx;
   if (!cubemain?.headers.length || !itemtypes?.headers.length) throw new Error('Krampus: cubemain.txt and itemtypes.txt are required');
-  const tcol = (name: string) => { const i = itemtypes.headers.indexOf(name); if (i === -1) throw new Error(`Krampus: itemtypes.txt has no ${name} column`); return i; };
-  if (itemtypes.rows.some(r => r[tcol('Code')] === GIFT_TYPE)) throw new Error('Krampus: applied twice');
-  const type = itemtypes.headers.map(() => '');
-  type[tcol('ItemType')] = 'Gift Pool';
-  type[tcol('Code')] = GIFT_TYPE;
-  // A grouping type only: no treasure classes of its own (TreasureClass 0), never a base.
-  for (const [col, v] of [['Repair', '0'], ['Body', '0'], ['Throwable', '0'], ['Reload', '0'], ['ReEquip', '0'],
-    ['AutoStack', '0'], ['Rare', '1'], ['Normal', '0'], ['Beltable', '0'], ['TreasureClass', '0'], ['Rarity', '3'], ['VarInvGfx', '0']] as const) {
-    if (itemtypes.headers.includes(col)) type[tcol(col)] = v;
-  }
-  if (itemtypes.headers.includes('*eol')) type[tcol('*eol')] = '0';
-  itemtypes.rows.push(type);
-  for (const code of GIFT_PARENTS) {
-    const row = itemtypes.rows.find(r => r[tcol('Code')] === code);
-    if (!row) throw new Error(`Krampus: item type ${code} not found`);
-    const free = ['Equiv1', 'Equiv2'].find(c => !row[tcol(c)]);
-    if (!free) throw new Error(`Krampus: item type ${code} has no free Equiv slot`);
-    row[tcol(free)] = GIFT_TYPE;
-  }
+  addGiftPool(itemtypes, 'Krampus');
 
   const ccol = (name: string) => { const i = cubemain.headers.indexOf(name); if (i === -1) throw new Error(`Krampus: cubemain.txt has no ${name} column`); return i; };
   const recipe = cubemain.headers.map(() => '');
@@ -441,105 +424,33 @@ function addPresentRecipe(ctx: MutationContext): void {
 }
 
 /**
- * The always-a-present treasure class and its "1 in N" wrappers.
- *
- * They go at the top of the file (after the first row, whose id 0 the game treats as no
- * treasure class). The game resolves an entry's name while reading the file from top to
- * bottom (D2MOO DATATBLS_LoadTreasureClassExTxt), so it silently ignores an entry naming a
- * class defined further down; vanilla never has one. Until v76 these rows were last, and
- * only Krampus's sacks, which come after them, could drop presents.
+ * The always-a-present treasure class and its "1 in N" wrappers. Until v76 these rows were
+ * last in the file, and only Krampus's sacks, which come after them, could drop presents
+ * (insertTreasureClasses says why).
  */
 function addPresentTreasureClasses(ctx: MutationContext): void {
-  const { headers: th, rows: tr } = ctx.treasureclass;
-  const col = (name: string) => { const i = th.indexOf(name); if (i === -1) throw new Error(`Krampus: treasureclassex.txt has no ${name} column`); return i; };
-  if (tr.some(r => r[0] === PRESENT_TC)) throw new Error('Krampus: applied twice');
-  const add = (name: string, cells: Record<string, string>) => {
-    const row = th.map(() => '');
-    row[0] = name;
-    for (const [c, v] of Object.entries(cells)) row[col(c)] = v;
-    if (th.includes('*eol')) row[col('*eol')] = '0';
-    tr.splice(at++, 0, row);
-  };
-  let at = 1;
-  // Unique 1024: always unique, and the Wrapped Present is the only cm1 unique it can be.
-  add(PRESENT_TC, { Picks: '1', Unique: '1024', Item1: PRESENT_CODE, Prob1: '1' });
-  for (const n of new Set(Object.values(PRESENT_ODDS))) {
-    add(presentChanceTc(n), { Picks: '1', NoDrop: String(n - 1), Item1: PRESENT_TC, Prob1: '1' });
-  }
+  insertTreasureClasses(ctx.treasureclass, 'Krampus', [
+    // Unique 1024: always unique, and the Wrapped Present is the only cm1 unique it can be.
+    [PRESENT_TC, { Picks: '1', Unique: '1024', Item1: PRESENT_CODE, Prob1: '1' }],
+    ...[...new Set(Object.values(PRESENT_ODDS))].map(n =>
+      [presentChanceTc(n), { Picks: '1', NoDrop: String(n - 1), Item1: PRESENT_TC, Prob1: '1' }] as const),
+  ]);
 }
 
 /**
- * Present drops in every treasure class a monster or superunique names (and the rest of
- * its upgrade group): 1 in 100 for Nightmare/Hell bosses and superuniques, 1 in 10,000
- * for everything else. Krampus's sacks already carry 1 in 10.
+ * Present drops in every treasure class a monster or superunique names: 1 in 100 for
+ * Nightmare/Hell bosses and superuniques, 1 in 10,000 for everything else. Krampus's
+ * sacks already carry 1 in 10.
  */
 function addPresentDrops(ctx: MutationContext): void {
-  const { headers: th, rows: tr } = ctx.treasureclass;
-  const col = (name: string) => { const i = th.indexOf(name); if (i === -1) throw new Error(`Krampus: treasureclassex.txt has no ${name} column`); return i; };
-  const byName = new Map(tr.map(r => [r[0], r]));
-  const odds = new Map<string, number>(); // treasure class -> 1 in N (smallest N wins)
-  const want = (tc: string, n: number) => {
-    if (!tc || tc.startsWith(SACK_TC(''))) return;
-    if (!byName.has(tc)) throw new Error(`Krampus: treasure class ${tc} not found`);
-    odds.set(tc, Math.min(odds.get(tc) ?? Infinity, n));
-  };
-  const { headers: mh, rows: mr } = ctx.monstats;
-  const tcCols = mh.filter(h => /^TreasureClass/.test(h));
-  for (const row of mr) {
-    const boss = PRESENT_BOSSES.includes(row[0]);
-    for (const c of tcCols) {
-      const nightmareOrHell = /\((N|H)\)$/.test(c);
-      want(row[mh.indexOf(c)], boss && nightmareOrHell ? PRESENT_ODDS.boss : PRESENT_ODDS.monster);
-    }
-  }
-  const { headers: sh, rows: sr } = ctx.superuniques;
-  for (const row of sr) {
-    for (const c of sh.filter(h => /^TC/.test(h))) {
-      want(row[sh.indexOf(c)], /^TC\((N|H)\)/.test(c) ? PRESENT_ODDS.boss : PRESENT_ODDS.monster);
-    }
-  }
-  // A monster above its treasure class's level is upgraded within the group, so the
-  // whole group gets the same odds.
-  const groupOf = (r: string[]) => r[col('group')];
-  for (const [tc, n] of [...odds]) {
-    const g = groupOf(byName.get(tc)!);
-    if (!g) continue;
-    for (const r of tr) if (groupOf(r) === g && !r[0].startsWith(SACK_TC(''))) want(r[0], n);
-  }
-
-  const slots = Array.from({ length: 10 }, (_, i) => i + 1);
-  for (const [tc, n] of odds) {
-    const row = byName.get(tc)!;
-    const used = slots.filter(i => row[col(`Item${i}`)]);
-    if (used.length >= slots.length) throw new Error(`Krampus: treasure class ${tc} has no free item slot`);
-    const picks = Number(row[col('Picks')]) || 0;
-    if (picks < 0) {
-      // Each entry drops Prob times, in order, until |Picks| drops: insert the present
-      // first and count it, so every original entry still drops as before.
-      for (let i = used.length; i >= 1; i--) {
-        row[col(`Item${i + 1}`)] = row[col(`Item${i}`)];
-        row[col(`Prob${i + 1}`)] = row[col(`Prob${i}`)];
-      }
-      row[col('Item1')] = presentChanceTc(n);
-      row[col('Prob1')] = '1';
-      row[col('Picks')] = String(picks - 1);
-    } else {
-      // Weighted picks. With total weight W (items + NoDrop) scaled by k and the present
-      // at weight m, one pick finds it with m / (kW + m), a kill with about Picks times
-      // that. Scale up (m = 1) when Picks / W is above the target, else raise m.
-      const weight = (Number(row[col('NoDrop')]) || 0) + used.reduce((t, i) => t + (Number(row[col(`Prob${i}`)]) || 0), 0);
-      const p = Math.max(1, picks), target = 1 / n;
-      let k = 1, m = 1;
-      if (p / weight >= target) k = Math.max(1, Math.round(p / (target * weight)));
-      else m = Math.max(1, Math.round((target * weight) / p));
-      if (k > 1) {
-        if (row[col('NoDrop')]) row[col('NoDrop')] = String(Number(row[col('NoDrop')]) * k);
-        for (const i of used) row[col(`Prob${i}`)] = String((Number(row[col(`Prob${i}`)]) || 0) * k);
-      }
-      row[col(`Item${used.length + 1}`)] = PRESENT_TC;
-      row[col(`Prob${used.length + 1}`)] = String(m);
-    }
-  }
+  addExtraDrop(ctx, {
+    who: 'Krampus',
+    item: PRESENT_TC,
+    chanceTc: presentChanceTc,
+    monster: (id, c) => PRESENT_BOSSES.includes(id) && /\((N|H)\)$/.test(c) ? PRESENT_ODDS.boss : PRESENT_ODDS.monster,
+    superunique: c => /^TC\((N|H)\)/.test(c) ? PRESENT_ODDS.boss : PRESENT_ODDS.monster,
+    skip: tc => tc.startsWith(SACK_TC('')),
+  });
 }
 
 /** Monster ids whose HD token src/lib/krampus-assets.ts swaps to the Krampus unit. */
