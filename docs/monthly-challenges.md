@@ -33,7 +33,44 @@ It is also played with Open Acts (`challengeOpenActs`) and fully random item sta
 (`challengeItemRando` in `src/lib/challenge/rules.ts`).
 
 Like October's override, December's doesn't replace the rotation slot it would have
-used (slot 17, The Long Rot); January carries on with slot 18.
+used (slot 17, The Long Rot); January carries on with slot 18, Ruin.
+
+February 1–28, 2027 is **Challenge 20: Love Hurts**, seed **26740**
+(`FEBRUARY_2027_CHALLENGE`), in place of rotation slot 19, Slow Fortune. All three
+mutations are new and challenge-only. Its changelog entry is hidden until February 1.
+
+- Soulmates: a boss's followers are bosses (`mutations/soulmates.ts`).
+- Lovestruck: a starting Promise Ring with 10 charges of Attract, a class-less copy of the
+  game's own with no level requirement and a recharge of about 5,000 gold. The engine
+  protects boss pack leaders; their followers, Soulmates partners included, can be
+  attracted (`mutations/lovestruck.ts`).
+- Heartbreaker: Hearts (the game's unused body part) from about 1 in 8 bosses and
+  champions and 1 in 250 other monsters. Three make a Box of Chocolates; the box makes a
+  random unique at 120% of the character's level (`mutations/heartbreaker.ts`).
+
+Art: `scripts/build-love-hurts-art.mjs`. Verification: `npm run test:soulmates`,
+`npm run test:love-hurts`. **None of it has been seen in game.**
+
+March 1–31, 2027 is **Challenge 21: The Stampede**, seed **28077**
+(`MARCH_2027_CHALLENGE`), in place of rotation slot 20, The Warband. Built in September
+for November 2026, never merged, and nearly swapped in for January's Ruin; a finished
+Ruin run settled that. Its changelog entry is hidden until March 1 (`publishAt`).
+
+- Holy Cow (new, challenge-only): the act bosses become cows but keep their own AI,
+  stats and every spell (skill modes moved onto the cow's A1/A2, scripted sequences in
+  `monseq.txt` rewritten onto cow animations; skill slots never reordered). They wear
+  the Cow King model. Superuniques outside the quest scripts become cow clones of their
+  own class: same level, life, loot and enchantments, cow melee AI, bovine creature
+  type, and their packs become herds. The Countess stays herself: the game gives her a
+  special AI state. `src/lib/randomizer/mutations/holy-cow.ts`.
+- Hunting Season (new, challenge-only): bows, crossbows, javelins and throwing weapons
+  +50% damage; beasts (by MonType, the cow clones included) +50% life, double
+  experience and champion-grade normal loot. It can't run with Titan's Grip.
+- The Horde (existing).
+
+Verification: `npm run test:stampede`. All five boss spell kits were played on a cow
+body in September 2026, on early superuniques. **The real act-boss fights, their quests,
+and the cow herds have not been seen in game.**
 
 November becomes Challenge 17; subsequent challenges use successive calendar
 months and the existing mutation rotation. The October override doesn't replace

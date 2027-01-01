@@ -70,8 +70,8 @@ export const ENTRANCES: readonly Entrance[] = [
   entrance(5, 118, 119, "the Ancients' Way", 'the Icy Cellar'),
 ];
 
-/** Hover text of a dungeon that moved. String IDs are global: Krampus has 42000–42003. */
-export const UNKNOWN_DUNGEON = { id: 42010, key: 'D2RR_UnknownDungeon', text: 'To an unknown dungeon' } as const;
+/** Hover text of a dungeon that moved. String IDs are global: see src/lib/monster-strings.ts. */
+export const UNKNOWN_DUNGEON = { id: 42030, key: 'D2RR_UnknownDungeon', text: 'To an unknown dungeon' } as const;
 
 /**
  * Quest-log lines whose vanilla text says where a shuffled dungeon is (quests.json, D2R

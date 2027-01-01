@@ -104,6 +104,31 @@ export const MUTATION_TIPS: Record<string, string[]> = {
     'Every monster’s cold attacks pierce 10 of your cold resistance, even at the 75% cap, so Thawing Potions and spare cold resistance matter more than usual.',
     'Their attacks chill too, which slows you down. Don’t fight a unique pack with nowhere to retreat.',
   ],
+  'holy-cow': [
+    'Don’t be fooled by the cow. Each act boss fights with its own spells, so bring the resistances you would for the original.',
+    'Their casts look like ordinary cow swings. Watch the ground and the missiles, because the wind-up you know is gone.',
+    'Cow superuniques keep their usual enchantments and bring a herd. Fight them at a doorway instead of in the open.',
+  ],
+  'hunting-season': [
+    'Bows, crossbows, javelins and throwing weapons hit 50% harder, so a ranged weapon is worth a look on any class.',
+    'Beasts give double experience and drop better loot. Clear quill rats, spiders and bats instead of running past them.',
+    'They also have 50% more life. Early on, take a pack a few at a time.',
+  ],
+  'soulmates': [
+    'Every monster in a boss pack has a boss’s life. Pull them apart at a doorway and kill one at a time.',
+    'Partners share the leader’s strength, speed and elemental damage, so read its modifiers before you fight.',
+    'Each partner drops a boss’s loot, so a pack you can handle is worth the trouble.',
+  ],
+  'lovestruck': [
+    'Put Attract on your right mouse button or a hotkey and cast it on a monster in the middle of a pack. The rest turn on it.',
+    'The leader of a boss pack can’t be attracted, but its partners can, and they will fight each other.',
+    'Any vendor who repairs gear can recharge the ring. A full recharge costs about 5,000 gold, so save the charges for packs you can’t handle.',
+  ],
+  'heartbreaker': [
+    'You need the Horadric Cube from Act II to use Hearts. Pick them up from the start and keep them in your stash.',
+    'Boss packs are where the Hearts are: about 1 in 8 bosses and champions drops one.',
+    'A box gives an item near your own level, so open boxes as you go. At low levels some of them are rares instead of uniques.',
+  ],
   'forgotten-arts': [
     'Skill trees are disabled. Buy early spell books from Akara and pick up every spell you find while exploring.',
     'Cube three matching copies into a stronger book. You keep your levels when you upgrade, so hold on to duplicates.',
