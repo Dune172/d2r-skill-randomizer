@@ -83,12 +83,19 @@ assert.equal(registry.getActiveMutations(16).map(m => m.name).join(', '), 'Forgo
 assert.equal(registry.getWeekName(18), 'Krampusnacht');
 assert.deepEqual(Array.from(registry.getMutationIds(18)), [13, 20, 21]);
 assert.equal(registry.getActiveMutations(18).map(m => m.name).join(', '), 'Dead Reckoning, Krampus Is Coming, Cold Snap');
-assert.equal(Object.keys(registry.MUTATIONS).length, 21, 'only the December event mutations are new');
+assert.equal(Object.keys(registry.MUTATIONS).length, 26, 'only the December, February and March event mutations are new');
+assert.equal(registry.getWeekName(20), 'Love Hurts');
+assert.deepEqual(Array.from(registry.getMutationIds(20)), [24, 25, 26]);
+assert.equal(registry.getWeekName(21), 'The Stampede');
+assert.deepEqual(Array.from(registry.getMutationIds(21)), [22, 23, 5]);
+assert.equal(registry.getActiveMutations(21).map(m => m.name).join(', '), 'Holy Cow, Hunting Season, The Horde');
+assert.equal(registry.getWeekName(19), 'Ruin', 'January plays the rotation: a run is on its leaderboard');
+assert.deepEqual(Array.from(registry.getMutationIds(19)), [16, 6, 14]);
 for (let id = 1; id <= 63; id++) {
   registry.assertNoConflictingMutations(registry.getMutationIds(id));
-  if (id !== 16 && id !== 18) assert.deepEqual(registry.getMutationIds(id), registry.WEEKLY_MUTATIONS[(id - 1) % 31]);
+  if (![16, 18, 20, 21].includes(id)) assert.deepEqual(registry.getMutationIds(id), registry.WEEKLY_MUTATIONS[(id - 1) % 31]);
 }
-console.log('PASS: monthly calendar, DST, leap year, historical IDs/seeds, October and December lineups');
+console.log('PASS: monthly calendar, DST, leap year, historical IDs/seeds, October, December, February and March lineups');
 
 const announcer = load('src/lib/discord-weekly-announcer.ts');
 assert.equal(announcer.nextFireTime(16, now), Date.parse('2026-11-01T17:00:00Z'));

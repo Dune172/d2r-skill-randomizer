@@ -21,6 +21,10 @@ export const FIRST_MONTHLY_CHALLENGE = 16;
 export const OCTOBER_2026_CHALLENGE = FIRST_MONTHLY_CHALLENGE;
 /** December 2026: the hand-picked Krampusnacht lineup (src/lib/mutations/registry.ts). */
 export const DECEMBER_2026_CHALLENGE = FIRST_MONTHLY_CHALLENGE + 2;
+/** February 2027: the hand-picked Love Hurts lineup (src/lib/mutations/registry.ts). */
+export const FEBRUARY_2027_CHALLENGE = FIRST_MONTHLY_CHALLENGE + 4;
+/** March 2027: the hand-picked Stampede lineup (src/lib/mutations/registry.ts). */
+export const MARCH_2027_CHALLENGE = FIRST_MONTHLY_CHALLENGE + 5;
 
 /** 'Month' for calendar-month challenges, 'Week' for the earlier fortnightly ones ("This Month's Challenge"). */
 export function challengePeriodLabel(challenge: number): 'Month' | 'Week' {

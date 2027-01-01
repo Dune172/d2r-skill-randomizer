@@ -17,8 +17,10 @@ import { GLASS_CANNON_EXCLUDED_SKILLS } from './glass-cannon-skills';
  * Krampus Is Coming (20) and Cold Snap (21) are December 2026's event mutations. They
  * rewrite superuniques (Open Acts edits those too) and Cold Snap's champion change is
  * unplayed, so they stay challenge-only until they have been through a challenge.
+ * Holy Cow (22) and Hunting Season (23) are March 2027's, held back for the same reason.
+ * Soulmates (24), Lovestruck (25) and Heartbreaker (26) are February 2027's.
  */
-const CHALLENGE_ONLY = new Set([19, 20, 21]);
+const CHALLENGE_ONLY = new Set([19, 20, 21, 22, 23, 24, 25, 26]);
 
 /** Every mutation a player can pick, in id order. */
 export const PICKABLE_MUTATION_IDS: readonly number[] = Object.keys(MUTATIONS)

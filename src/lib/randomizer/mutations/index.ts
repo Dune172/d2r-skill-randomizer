@@ -23,7 +23,13 @@ import { applyCourtOfKings } from './court-of-kings';
 import { applyBandOfBrothers } from './band-of-brothers';
 import { applyKrampus } from './krampus';
 import { applyColdSnap } from './cold-snap';
+import { applyHolyCow } from './holy-cow';
+import { applyHuntingSeason } from './hunting-season';
+import { applySoulmates } from './soulmates';
+import { applyLovestruck } from './lovestruck';
+import { applyHeartbreaker } from './heartbreaker';
 import { assertNoFractionalCells } from './util';
+import type { MonsterCopy } from '../monster-pets';
 
 export { getActiveMutations };
 
@@ -54,17 +60,26 @@ export interface MutationContext {
   /** monumod.txt and monprop.txt (every mod ships both: generate-mod moves superunique auras into monprop). */
   monumod:       { headers: string[]; rows: string[][] };
   monprop:       { headers: string[]; rows: string[][] };
-  /** cubemain.txt and itemtypes.txt — loaded only when Krampus Is Coming is active (the Wrapped Present's recipe). */
+  /** cubemain.txt and itemtypes.txt — loaded only when Krampus Is Coming or Heartbreaker is active (their cube recipes). */
   cubemain?:     { headers: string[]; rows: string[][] };
   itemtypes?:    { headers: string[]; rows: string[][] };
   /** itemstatcost.txt and properties.txt — loaded only when Krampus Is Coming is active (the present's tooltip hint). */
   itemstatcost?: { headers: string[]; rows: string[][] };
   properties?:   { headers: string[]; rows: string[][] };
+  /** monseq.txt (monster animation sequences) — loaded only when Holy Cow is active. */
+  monseq?:       { headers: string[]; rows: string[][] };
+  /** skilldesc.txt, the unshuffled skill tables and the ring skill's icon — only when Lovestruck is active. */
+  skilldesc?:        { headers: string[]; rows: string[][] };
+  vanillaSkills?:    { headers: string[]; rows: string[][] };
+  vanillaSkilldesc?: { headers: string[]; rows: string[][] };
+  ringIconCel?: number;
   /**
-   * hd/character/monsters.json (monster id → HD token), mutable. Krampus adds his
-   * rows here; the generator ships it whenever it is present.
+   * hd/character/monsters.json (monster id → HD token), mutable. Krampus, Holy Cow
+   * and Soulmates add their rows here; the generator ships it whenever it is present.
    */
   monsterGraphics?: Record<string, string>;
+  /** Monster rows a mutation copied, so Bind Demon can still take them (monster-pets.ts). */
+  monsterCopies?: MonsterCopy[];
 }
 
 type ApplyFn = (ctx: MutationContext) => void;
@@ -89,6 +104,11 @@ const APPLY_FNS: Record<number, ApplyFn> = {
   18: applyBandOfBrothers,
   20: applyKrampus,
   21: applyColdSnap,
+  22: applyHolyCow,
+  23: applyHuntingSeason,
+  24: applySoulmates,
+  25: applyLovestruck,
+  26: applyHeartbreaker,
   // Forgotten Arts (19) needs final skill IDs and art assets: the route applies it last.
 };
 
@@ -174,9 +194,11 @@ export function applyMutations(ids: readonly number[], ctx: MutationContext): vo
 
   // Every txt column a mutation touches is an integer field, and the game
   // misreads a decimal cell as a much larger number. Vanilla data has no bare
-  // decimal cells, so any match here is a mutation bug.
+  // decimal cells, so any match here is a mutation bug. skilldesc.txt is the exception
+  // (Energy Shield's tooltip has -6.25), and the vanilla skill tables are only read.
+  const unchecked = new Set(['monsterGraphics', 'monsterCopies', 'skilldesc', 'vanillaSkills', 'vanillaSkilldesc']);
   for (const [name, file] of Object.entries(ctx) as [string, MutationContext[keyof MutationContext]][]) {
-    if (!file || typeof file !== 'object' || name === 'monsterGraphics' || !('headers' in file)) continue;
+    if (!file || typeof file !== 'object' || unchecked.has(name) || !('headers' in file)) continue;
     if (typeof file.headers === 'string' || typeof file.rows === 'string') continue;
     assertNoFractionalCells(`${name}.txt`, file.headers, file.rows);
   }

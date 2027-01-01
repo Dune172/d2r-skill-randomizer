@@ -18,6 +18,30 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.385',
+    date: 'March 2027',
+    // Hidden until challenge 21 starts, so merging early reveals nothing.
+    publishAt: '2027-03-01T08:00:00Z',
+    tagline: 'March’s challenge is The Stampede: the act bosses are cows, and they kept their spells',
+    notes: [
+      'New mutation, Holy Cow: the act bosses are cows that still fight with all their own spells. Most named superuniques are cows too, each leading a herd',
+      'New mutation, Hunting Season: bows, crossbows, javelins and throwing weapons deal 50% more damage. Beasts have 50% more life, give double experience and drop champion-grade loot',
+      'The third mutation is The Horde, with its much bigger packs',
+    ],
+  },
+  {
+    version: 'v0.384',
+    date: 'February 2027',
+    // Hidden until challenge 20 starts, so merging early reveals nothing.
+    publishAt: '2027-02-01T08:00:00Z',
+    tagline: 'February’s challenge is Love Hurts: boss packs are all bosses, and your ring can turn them on each other',
+    notes: [
+      'New mutation, Soulmates: bosses no longer lead a crowd. Their followers are bosses too, as tough as the leader and with the same loot',
+      'New mutation, Lovestruck: every new character wears a Promise Ring with charges of Attract, which makes every nearby monster attack the one you pick. Repair it at a vendor to recharge it',
+      'New mutation, Heartbreaker: monsters drop Hearts. Cube three for a Box of Chocolates, then cube the box for a random unique',
+    ],
+  },
+  {
     version: 'v0.382',
     date: 'January 2027',
     tagline: 'The Generate page now opens on Full Shuffle, so your first mod shuffles every class and lets you preview the trees',
