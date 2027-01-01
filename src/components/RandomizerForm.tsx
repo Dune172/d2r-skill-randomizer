@@ -467,36 +467,63 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       : preset === 'season1race'
       ? 'Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!'
       : preset === 'turbo'
-        ? 'Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.'
+        ? 'Turbo: A power-levelling preset. 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.'
         : preset === 'openacts'
           ? 'Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.'
           : null;
 
-  // What differs from Full Shuffle, so a preset or a shared link never hides what it changed.
-  const changes = [
-    raceMode && 'Race Mode',
-    enemyShuffle && 'random monsters',
-    openActs.shuffle && 'shuffled quest items',
-    openActs.acts.length > 0 && `acts open to ${['II', 'III', 'IV', 'V'][Math.max(...openActs.acts) - 2]}`,
-    ...mutations.map(mutationName),
-    shuffleAmount < 100 && `${shuffleAmount}% shuffle`,
-    shuffleAmount === 100 && ownClassSkills > 0 && `${ownClassSkills} own-class skills`,
-    leftOutClasses.length > 0 && `no skills from ${CLASS_DEFS.filter(d => leftOutClasses.includes(d.code)).map(d => d.name).join(', ')}`,
-    playersCount > 1 && `players ${playersCount}`,
-    xpMultiplier > 1 && `${xpMultiplier}× XP`,
-    skillPoints > 1 && `${skillPoints} skill points a level`,
-    statPoints !== FULL_SHUFFLE_PRESET.statPoints && `${statPoints} stat points a level`,
-    teleportStaff && 'Teleport Staff',
-    horadricCube && 'Horadric Cube',
-    itemRando > 0 && `item stats ${ITEM_RANDO_LABELS[itemRando].toLowerCase()}`,
-    anyClassItems && 'any class can use class items',
-    townSkills && 'skills usable in town',
-    leftClick && 'any skill on left click',
-    !enablePrereqs && 'no skill prerequisites',
-    !hirelingAura && 'no mercenary auras',
-    disableChat && 'chat off',
-    !seasonal && 'no seasonal decorations',
-  ].filter((c): c is string => !!c);
+  // What the mod will contain, shown while More options is closed, so a preset or a shared
+  // link never hides what it changed. `changed` marks what differs from Full Shuffle.
+  const list = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+  const actList = (acts: number[]) => `Act${acts.length > 1 ? 's' : ''} ${list([...acts].sort((a, b) => a - b).map(a => ['I', 'II', 'III', 'IV', 'V'][a - 1]))}`;
+  const inActs = (acts: number[]) => acts.length < 5 ? ` in ${actList(acts)}` : '';
+  const onDifficulties = xpDifficulties.length < 3
+    ? ` on ${list([...xpDifficulties].sort((a, b) => a - b).map(d => ['Normal', 'Nightmare', 'Hell'][d - 1]))}` : '';
+  const summaryRow = (label: string, usual: string, parts: (string | false)[]) => {
+    const set = parts.filter((p): p is string => !!p);
+    const value = set.length ? set.join(', ') : usual;
+    return { label, value: value.charAt(0).toUpperCase() + value.slice(1), changed: set.length > 0 };
+  };
+  const everyClass = `All ${baseGame ? 7 : 8} classes get new trees`;
+  const skillsTouched = ownClassSkills > 0 || leftOutClasses.length > 0 || !enablePrereqs;
+  const summary = [
+    summaryRow('Skills', everyClass, [
+      !raceMode && shuffleAmount === 100 && skillsTouched && everyClass,
+      raceMode && 'One class gets new trees, picked by the seed',
+      shuffleAmount < 100 && `${shuffleAmount}% of each tree shuffled`,
+      shuffleAmount === 100 && ownClassSkills > 0 && `${ownClassSkills} of each class’s own skills kept`,
+      leftOutClasses.length > 0 && `none from ${CLASS_DEFS.filter(d => leftOutClasses.includes(d.code)).map(d => d.name).join(', ')}`,
+      !enablePrereqs && 'no prerequisites',
+    ]),
+    summaryRow('Monsters', 'In their usual acts', [
+      enemyShuffle && 'Moved between acts',
+      playersCount > 1 && `as tough as /players ${playersCount}${inActs(playersActs)}`,
+    ]),
+    summaryRow('XP and points', 'Normal', [
+      xpMultiplier > 1 && `${xpMultiplier}× XP${inActs(xpActs)}${onDifficulties}`,
+      skillPoints > 1 && `${skillPoints} skill points a level`,
+      statPoints !== FULL_SHUFFLE_PRESET.statPoints && `${statPoints} stat points a level`,
+    ]),
+    summaryRow('Items', 'Normal', [
+      teleportStaff && 'Teleport Staff',
+      horadricCube && 'Horadric Cube from the start',
+      itemRando > 0 && `${ITEM_RANDO_LABELS[itemRando].toLowerCase()} stats`,
+      anyClassItems && 'class items for any class',
+    ]),
+    summaryRow('Quest items', 'In their usual places', [
+      !baseGame && openActs.shuffle && 'Shuffled',
+      !baseGame && openActs.acts.length > 0 && `${actList(openActs.acts)} open from the start`,
+    ]),
+    summaryRow('Mutations', 'None', baseGame ? [] : mutations.map(mutationName)),
+    summaryRow('Mercenaries', 'Each has a random aura', [!hirelingAura && 'No added auras']),
+    summaryRow('Race Mode', 'Off', [raceMode && 'On: same map for everyone, trees kept secret']),
+    summaryRow('Also', '', [
+      townSkills && 'skills work in town',
+      leftClick && 'any skill on left click',
+      disableChat && 'chat off',
+      !seasonal && 'no seasonal decorations',
+    ]),
+  ].filter(row => row.value);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-1">
@@ -512,7 +539,6 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
         <div className="flex items-center gap-2 ml-auto">
           <label htmlFor="preset" className="font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870] flex items-center">
             Preset
-            {presetDesc && <Tip text={presetDesc} align="right" width="w-72" below />}
           </label>
           <div className="relative">
             <select
@@ -535,22 +561,40 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
         </div>
       </div>
 
-      {/* More options: kept mounted while closed, so nothing picked is lost */}
-      <div className="pt-2">
-        <p className="text-xs text-[#a89060]">
-          {changes.length
-            ? `Changed from Full Shuffle: ${changes.join(', ')}.`
-            : 'Every class gets new skill trees. Normal XP, no race rules.'}
+      {/* What you'll get, then More options (kept mounted while closed, so nothing picked is lost) */}
+      <div className="pt-3 pb-2 space-y-3">
+        <p className="text-sm text-[#c8a870]">
+          {presetDesc ?? 'Your own mix of options.'}
         </p>
+        <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1.5 text-sm">
+          {summary.map(row => (
+            <div key={row.label} className="flex gap-3">
+              <dt className="w-28 flex-shrink-0 text-[#a89060]">{row.label}</dt>
+              <dd className={row.changed ? 'text-[#f0c040]' : 'text-[#e8d5a0]'}>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
         <button
           type="button"
           aria-expanded={showMore}
           aria-controls="more-options"
           onClick={() => setShowMore(v => !v)}
-          className="flex items-center gap-2 min-h-10 font-cinzel text-[11px] tracking-[0.2em] uppercase text-[#c8a870] hover:text-[#f0d090] transition-colors"
+          className="w-full flex items-center justify-between gap-4 rounded border border-[#8a6020] bg-[#1a0d08] px-4 py-3 text-left
+            hover:border-[#c8942a] hover:bg-[#241208] transition-colors"
         >
-          {showMore ? 'Fewer options' : 'More options'}
-          <span aria-hidden="true" className={`transition-transform duration-200 ${showMore ? 'rotate-180' : ''}`}>▾</span>
+          <span>
+            <span className="block font-cinzel font-bold text-sm tracking-[0.18em] uppercase text-[#f0c040]">
+              {showMore ? 'Fewer options' : 'More options'}
+            </span>
+            <span className="block mt-0.5 text-xs text-[#c8a870]">
+              {baseGame
+                ? 'Change skills, monsters, XP, items, mercenaries and Race Mode'
+                : 'Change skills, monsters, XP, items, quest items, mutations, mercenaries and Race Mode'}
+            </span>
+          </span>
+          <svg aria-hidden="true" viewBox="0 0 12 8" fill="none" className={`w-4 flex-shrink-0 text-[#f0c040] transition-transform duration-200 ${showMore ? 'rotate-180' : ''}`}>
+            <path d="M1 1.5l5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
       </div>
 
@@ -942,7 +986,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
             type="text"
             value={seed}
             onChange={e => onSeedChange(e.target.value)}
-            placeholder="Leave blank for random — or enter a seed to race on the same run"
+            placeholder="Leave blank for a random seed"
             className="flex-1 rounded bg-[#090203] border border-[#3a1510] px-3 py-1.5 text-[#e8d5a0] placeholder-[#4a3020]
               focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
               transition-colors text-sm"
