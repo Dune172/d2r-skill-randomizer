@@ -23,6 +23,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     tagline: 'Full Shuffle now shuffles monsters, item stats and quest items too, and the Generate page is shorter',
     notes: [
       'Full Shuffle, the preset the Generate page opens on, now shuffles everything: skill trees, monsters, item stats and quest items. To keep any of them normal, change it under More options',
+      'Fixed in the quest item shuffle: the Malus stand, Lam Esen’s Tome and the Viper and Gidbinn altars could stop being clickable while they still held an item you needed. The items stay where they were',
       'The Generate page now shows the preset, the seed and the Generate button. Every other option is still there, under More options',
       'A short list shows what your mod will contain: skills, monsters, XP, items, quest items, mutations, mercenaries and Race Mode. Anything that differs from the normal game is in gold',
       'After you generate, one line names an odd skill in your mod, such as “Your Barbarian has Blizzard.” Race Mode and Mystery Box don’t show it, and the full trees stay closed until you open them',

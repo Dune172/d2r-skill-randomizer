@@ -99,7 +99,7 @@ for (const opts of actCombos) {
   const locs = new Map(pool.activeLocations(opts).map(l => [l.id, l]));
   const freq = {};
   let maxTries = 0, totalTries = 0, gatedSeeds = 0;
-  const depth = {}, held = { palace: 0, duriel: 0 }, inAct3 = {}, chains = { long: 0, short: 0, none: 0 };
+  const depth = {}, freed = {}, held = { palace: 0, duriel: 0 }, inAct3 = {}, chains = { long: 0, short: 0, none: 0 };
   const rescued = pool.cainRescued(opts), open3 = (opts.openActs ?? [2, 3]).includes(3);
   for (let seed = 1; seed <= seeds; seed++) {
     let r;
@@ -167,9 +167,17 @@ for (const opts of actCombos) {
         apply.applyOpenActsShuffle(r, t);
         const cell = (tb, c) => tb.objects.rows.find(x => x[tb.objects.headers.indexOf('Class')] === 'TowerTome')[tb.objects.headers.indexOf(c)];
         if (cell(t, 'InitFn') !== (r.placements.has('tower-tome') ? '0' : '4')) fail(`seed ${seed}: Moldy Tome InitFn ${cell(t, 'InitFn')}`);
+        // A spot with another quest's item can't be shut by its own quest; any other keeps its InitFn.
+        const initOf = (tb, c) => tb.objects.rows.find(x => x[tb.objects.headers.indexOf('Class')] === c)[tb.objects.headers.indexOf('InitFn')];
+        for (const [id, c] of [['malus', 'Malus'], ['lam-esen', 'LamEsensTome'], ['viper-altar', 'TaintedSunShrine'], ['gidbinn-altar', 'GidBInnDecoy']]) {
+          const item = r.placements.get(id), own = pool.LOCATIONS.find(l => l.id === id).vanilla;
+          const want = item && item !== own ? '0' : initOf(was, c);
+          if (initOf(t, c) !== want) fail(`seed ${seed}: ${c} with ${item ?? 'nothing'} has InitFn ${initOf(t, c)}, expected ${want}`);
+          if (want === '0') freed[id] = (freed[id] ?? 0) + 1;
+        }
         const init = t.objects.headers.indexOf('InitFn'), op = t.objects.headers.indexOf('OperateFn'), cls = t.objects.headers.indexOf('Class');
         t.objects.rows.forEach((row, i) => row.forEach((v, c) => {
-          if (v !== was.objects.rows[i][c] && c !== op && !(c === init && row[cls] === 'TowerTome')) fail(`seed ${seed}: objects.txt ${row[cls]} column ${c} changed`);
+          if (v !== was.objects.rows[i][c] && c !== op && !(c === init && v === '0' && ['TowerTome', 'Malus', 'LamEsensTome', 'TaintedSunShrine', 'GidBInnDecoy'].includes(row[cls]))) fail(`seed ${seed}: objects.txt ${row[cls]} column ${c} changed`);
         }));
       }
     }
@@ -183,6 +191,7 @@ for (const opts of actCombos) {
   }
   console.log(`\n${JSON.stringify(opts)}: ${seeds} seeds, tries avg ${(totalTries / seeds).toFixed(1)} max ${maxTries}, ` +
     `gated key in ${(100 * gatedSeeds / seeds).toFixed(0)}%, deepest key sphere ${JSON.stringify(depth)}`);
+  if (opts.pool === 3 && opts.bossLocations && Object.keys(freed).length < 2) fail(`the seeds checked free only ${Object.keys(freed).join() || 'no spot'}`);
   if (opts.pool === 3) {
     const pct = n => `${(100 * n / seeds).toFixed(0)}%`;
     console.log(`  needed item held: ${Object.entries(held).map(([g, n]) => `${g} ${pct(n)}`).join(', ')}; chains: long ${pct(chains.long)}, short ${pct(chains.short)}, none ${pct(chains.none)}`);

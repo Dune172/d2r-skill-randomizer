@@ -155,4 +155,7 @@
 // attack grunts are blank off-class. Challenges 1-18 and Archipelago rooms keep their trees and tables.
 // Every mod: monster shuffle's private quill projectiles get HD models (missiles.json), and
 // the icon copies under global/ui/spells/, which the game never read, are gone (16 MB).
-export const PIPELINE_VERSION = 89;
+// v90: quest item shuffle, pool 3: the Malus stand, Lam Esen's Tome and the Viper and Gidbinn
+// altars lose their InitFn while they hold another quest's item, which it could shut in.
+// objects.txt only; placements, pools 1 and 2 and every mod without the shuffle are unchanged.
+export const PIPELINE_VERSION = 90;

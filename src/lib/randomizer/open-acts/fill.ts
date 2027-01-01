@@ -27,6 +27,8 @@ export interface OpenActsShuffle {
   placements: Map<LocationId, ItemCode>;
   /** OperateFn for every object host in the pool, including vacant ones. */
   objectHandlers: Map<string, number>;
+  /** Object hosts whose InitFn could leave their item behind a used, unclickable object. */
+  clearedInits: Set<string>;
   /** Boss rows that get a guaranteed drop. */
   bossDrops: { location: PoolLocation; item: ItemCode }[];
   manifest: ManifestEntry[];
@@ -273,16 +275,34 @@ function vacantHandler(loc: ObjectLocation, opts: OpenActsOptions, modes: HostMo
   return filler.handler;
 }
 
+/**
+ * Whether the spot loses its InitFn. Each of these asks its own quest whether the object is
+ * already used, and a used one can't be clicked: the Malus stand and Lam Esen's Tome once
+ * their item has dropped anywhere or the quest is rewarded, the Gidbinn altar once its quest is
+ * rewarded, the Viper altar once the Amulet has dropped, the Moldy Tome once the Countess is
+ * dead (D2MOO). An item of another quest would be shut in. A spot with its own item keeps it.
+ * Without it the quest is as it was before the player came near the object.
+ *
+ * Pools 1 and 2 are frozen. The Tree of Inifuss is left as it was.
+ */
+function clearsInit(loc: ObjectLocation, item: ItemCode | undefined, opts: OpenActsOptions): boolean {
+  return (opts.pool ?? 1) >= 3 && !loc.chest && loc.vanilla !== 'bks' && item !== undefined && item !== loc.vanilla;
+}
+
 /** The handlers, boss drops and playthrough of a finished placement. */
 export function buildShuffle(
   placed: Map<LocationId, ItemCode>, opts: OpenActsOptions, modes: HostModes, tries: number,
 ): OpenActsShuffle {
   const locs = activeLocations(opts);
   const objectHandlers = new Map<string, number>();
+  const clearedInits = new Set<string>();
   const bossDrops: OpenActsShuffle['bossDrops'] = [];
   for (const loc of locs) {
     const item = placed.get(loc.id);
-    if (loc.kind === 'object') objectHandlers.set(loc.objectClass, item ? ITEMS[item].handler! : vacantHandler(loc, opts, modes));
+    if (loc.kind === 'object') {
+      objectHandlers.set(loc.objectClass, item ? ITEMS[item].handler! : vacantHandler(loc, opts, modes));
+      if (clearsInit(loc, item, opts)) clearedInits.add(loc.objectClass);
+    }
     else if (item) bossDrops.push({ location: loc, item });
   }
 
@@ -300,7 +320,7 @@ export function buildShuffle(
       };
     })
     .sort((a, b) => a.sphere - b.sphere || Number(b.key) - Number(a.key) || a.act - b.act);
-  return { placements: placed, objectHandlers, bossDrops, manifest, tries };
+  return { placements: placed, objectHandlers, clearedInits, bossDrops, manifest, tries };
 }
 
 /** Build a placement chosen elsewhere (Archipelago); throws when it is not valid. */

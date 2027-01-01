@@ -128,11 +128,6 @@ export interface ObjectLocation extends LocationBase {
   vanilla?: ItemCode;
   /** OperateFn of the slot when it holds nothing, for a host with no item of its own. */
   vacantHandler?: number;
-  /**
-   * The host's InitFn is cleared while it holds an item. The Moldy Tome's puts it in a mode
-   * no handler accepts once the Forgotten Tower quest is done, which would strand the item.
-   */
-  clearInit?: boolean;
 }
 
 export interface BossLocation extends LocationBase {
@@ -180,7 +175,7 @@ export const LOCATIONS: PoolLocation[] = [
   { id: 'stormtree', kind: 'boss', name: 'Stormtree', act: 3, gate: 'none', superunique: 'Stormtree', since: 2 },
   // Pool version 3
   { id: 'scroll-chest', kind: 'object', name: "Radament's Lair", act: 2, gate: 'none', objectClass: 'HoradricScrollChest', chest: true, vanilla: 'tr1', since: 3 },
-  { id: 'tower-tome', kind: 'object', name: 'the Moldy Tome in the Stony Field', act: 1, gate: 'none', objectClass: 'TowerTome', chest: false, vacantHandler: 6, clearInit: true, since: 3 },
+  { id: 'tower-tome', kind: 'object', name: 'the Moldy Tome in the Stony Field', act: 1, gate: 'none', objectClass: 'TowerTome', chest: false, vacantHandler: 6, since: 3 },
   { id: 'bone-ash', kind: 'boss', name: 'Bone Ash', act: 1, gate: 'none', superunique: 'Boneash', since: 3 },
   { id: 'smith', kind: 'boss', name: 'the Smith', act: 1, gate: 'none', superunique: 'The Smith', since: 3 },
 ];
