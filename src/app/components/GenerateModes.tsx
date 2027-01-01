@@ -31,6 +31,11 @@ export default function GenerateModes({ catalog, archipelago }: { catalog: Build
     const opened: Mode = requested === 'archipelago' ? 'archipelago'
       : requested === 'builder' || params.has('b') ? 'builder' : 'seed';
     savedQuery.current[opened] = window.location.search || savedQuery.current[opened];
+    // A tester's link (src/lib/playtest.ts) covers the Class Builder tab as well.
+    if (params.get('playtest') === '1') {
+      if (opened !== 'builder') savedQuery.current.builder = '?mode=builder&playtest=1';
+      if (opened !== 'seed') savedQuery.current.seed = '?playtest=1';
+    }
     setMode(opened);
   }, []);
 

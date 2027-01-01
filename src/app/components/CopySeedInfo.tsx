@@ -7,13 +7,15 @@ import { SITE_VERSION } from '@/lib/site-version';
  * One click copies what a bug report needs: site version, mod folder, seed and the
  * link that regenerates this exact mod (every page keeps its options in the URL).
  */
-export function CopySeedInfo({ mod, seed, label, link }: {
+export function CopySeedInfo({ mod, seed, label, link, playtest = false }: {
   mod: string;
   seed: number;
   /** e.g. "Challenge 17: Return to Tristram"; omitted for generated seeds. */
   label?: string;
   /** Defaults to the current page URL. */
   link?: string;
+  /** A tester's mod (src/lib/playtest.ts): its link isn't for a public channel. */
+  playtest?: boolean;
 }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   // Shown for copying by hand when the browser refuses clipboard access.
@@ -54,6 +56,7 @@ export function CopySeedInfo({ mod, seed, label, link }: {
         <span aria-live="polite">
           {state === 'failed'
             ? 'Your browser blocked the copy. Select the text below and copy it yourself.'
+            : playtest ? 'Found a problem? Send this to whoever gave you the tester link, along with what happened.'
             : 'Found a bug? Paste this into #bug-report on Discord along with what happened.'}
         </span>
       </div>

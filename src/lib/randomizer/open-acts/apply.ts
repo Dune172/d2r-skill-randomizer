@@ -4,7 +4,7 @@ import { LOCATIONS, type HostModes, type ItemCode } from './pool';
 /**
  * Write an Open Acts shuffle into the game tables (all difficulties):
  *   - objects.txt: each pool host gets the OperateFn of the item it now gives (and loses its
- *     InitFn where that would lock the host: pool.ts clearInit)
+ *     InitFn where that would lock the host: fill.ts clearsInit)
  *   - bosses: every treasure-class column of the monster/superunique is wrapped in a TC
  *     that drops the key item and then the original loot, on every kill (so a lost item
  *     can be farmed again). The wrapper is the arena mod's, proven in game on 2026-10-26.
@@ -48,7 +48,7 @@ export function applyOpenActsShuffle(shuffle: OpenActsShuffle, t: OpenActsTables
     for (const row of rows) row[operateFn] = String(handler);
   }
   for (const loc of LOCATIONS) {
-    if (loc.kind !== 'object' || !loc.clearInit || !shuffle.placements.has(loc.id)) continue;
+    if (loc.kind !== 'object' || !shuffle.clearedInits.has(loc.objectClass)) continue;
     const initFn = col(t.objects, 'InitFn');
     for (const row of t.objects.rows) if (row[cls] === loc.objectClass) row[initFn] = '0';
   }

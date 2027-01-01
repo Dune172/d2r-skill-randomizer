@@ -79,7 +79,7 @@ const sections: { heading: string; items: QA[] }[] = [
       },
       {
         q: 'What is Race Mode?',
-        text: 'Race Mode is for competitive runs. It randomizes a single class chosen from the seed, so everyone racing that seed plays the same class, and it adds a -seed launch option that locks the map layout. It also hides the skill tree spoiler so the trees stay secret until you play. Race Mode characters are saved in their own folder, apart from your casual randomizer saves.',
+        text: 'Race Mode is for competitive runs. It randomizes a single class chosen from the seed, so everyone racing that seed plays the same class, and it adds a -seed launch option that locks the map layout. It also hides the skill tree spoiler so the trees stay secret until you play, and leaves the list of shuffled monsters out of the download. To turn it on, pick the Season Beta Race preset on the Generate page, or tick Race Mode under More options. Race Mode characters are saved in their own folder, apart from your casual randomizer saves.',
       },
       {
         q: 'What is the Class Builder?',

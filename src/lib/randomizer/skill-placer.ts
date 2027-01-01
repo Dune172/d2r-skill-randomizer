@@ -255,6 +255,13 @@ export function placeSkills(
     leftOutClasses?: readonly ClassCode[];
     /** Shuffle UNLOCKED_CLASS_SKILLS like any other skill (engineRefFixes). */
     unlockClassSkills?: boolean;
+    /** No class shows the same skill twice (newRules in src/lib/playtest.ts). Uses no RNG. */
+    noDoubles?: boolean;
+    /**
+     * No class gets a skill it can't use (newRules): partner skills follow
+     * PARTNER_REQUIRES, and stand-ins only copy skills that work on every class.
+     */
+    usableOnly?: boolean;
   },
 ): { placements: SkillPlacement[]; droppedSkillNames: Set<string>; substitutes: SkillSubstitute[] } {
   // Drop categorization: a skill is dropped if (a) the user explicitly excluded it
@@ -268,6 +275,8 @@ export function placeSkills(
   // normal seed consumes exactly the same RNG draws as before.
   const excludeSkills = opts?.excludeSkills;
   const lockedSkills = lockedClassSkills(opts?.unlockClassSkills === true);
+  const usableOnly = opts?.usableOnly === true;
+  const requires = usableOnly ? PARTNER_REQUIRES : COPACEMENT_REQUIRES;
   // The classes being shuffled (all eight, or the original seven for a base-game mod).
   const classDefs = opts?.classes ?? CLASS_DEFS;
   // One or more hand-built classes (a multi-class build fixes several).
@@ -285,7 +294,7 @@ export function placeSkills(
     for (const [name, cls] of Object.entries(lockedSkills)) {
       if (isFixed(cls) && !fixedNames.has(name)) forcedDrops.add(name);
     }
-    for (const [name, peers] of Object.entries(COPACEMENT_REQUIRES)) {
+    for (const [name, peers] of Object.entries(requires)) {
       if (!fixedNames.has(name) && peers.every(peer => fixedNames.has(peer))) forcedDrops.add(name);
     }
   }
@@ -397,11 +406,11 @@ export function placeSkills(
       const chosen: SkillEntry[] = [];
       const chosenNames = new Set<string>();
       const take = (s: SkillEntry) => { chosen.push(s); chosenNames.add(s.skill); };
-      const hasPeer = (s: SkillEntry) => COPACEMENT_REQUIRES[s.skill].some(peer => chosenNames.has(peer));
+      const hasPeer = (s: SkillEntry) => requires[s.skill].some(peer => chosenNames.has(peer));
       const deferred: SkillEntry[] = [];
       for (const s of mine) {
         if (chosen.length >= want) break;
-        if (s.skill in COPACEMENT_REQUIRES && !hasPeer(s)) deferred.push(s);
+        if (s.skill in requires && !hasPeer(s)) deferred.push(s);
         else take(s);
       }
       for (const s of deferred) {
@@ -644,7 +653,16 @@ export function placeSkills(
         console.warn(`No substitute source available for dropped ${droppedSkill.skill} on ${targetClass}`);
         continue;
       }
-      const source = candidates[rng.randInt(0, candidates.length - 1)];
+      const pick = rng.randInt(0, candidates.length - 1);
+      let source = candidates[pick];
+      // Some skills only work on their own class or beside a partner, so a copy of one is
+      // dead elsewhere (Dragon Claw on the Barbarian). Take a skill that works anywhere,
+      // from the same draw, so a seed whose copies were all fine keeps them.
+      if (usableOnly && !worksOnAnyClass(source.skill.skill, lockedSkills)) {
+        const usable = candidates.filter(p => worksOnAnyClass(p.skill.skill, lockedSkills));
+        if (usable.length === 0) throw new Error(`No usable substitute for ${droppedSkill.skill} on ${targetClass}`);
+        source = usable[pick % usable.length];
+      }
 
       // Build substitute: source's mechanics/synergies/etype/charclass (for icon folder),
       // but dropped's row identity so writers find the original row by name / *Id / skilldesc.
@@ -676,17 +694,19 @@ export function placeSkills(
 
   const levelBalance = opts?.levelBalance === true;
   resolveExclusions(placements, lockedSkills, isFixed, levelBalance, stayHome);
-  resolveCoplacements(placements, lockedSkills, droppedSkillNames, isFixed, levelBalance, stayHome);
+  resolveCoplacements(placements, lockedSkills, droppedSkillNames, isFixed, levelBalance, stayHome, requires);
   if (levelBalance) {
     const locked = (p: SkillPlacement) => isFixed(p.targetClass) || partialLocked.has(p.skill.skill);
-    balanceLevels(placements, lockedSkills, substitutes, p => locked(p) || droppedSkillNames.has(p.skill.skill), stayHome);
+    balanceLevels(placements, lockedSkills, substitutes, p => locked(p) || droppedSkillNames.has(p.skill.skill), stayHome, requires);
     // Again with the substitutes, which were dealt each class's last slots whatever their
     // level (a Teleport copy at level 30): sort them in with the rest of their class. Skills
     // are traded with other classes only where that leaves something out of range, so most
     // classes keep the skills the first pass gave them. Challenge 18 was live when this was
     // added and all of its classes do, so characters already started keep their skills.
-    balanceLevels(placements, lockedSkills, substitutes, locked, stayHome);
+    balanceLevels(placements, lockedSkills, substitutes, locked, stayHome, requires);
   }
+
+  if (opts?.noDoubles) replaceDoubles(placements, substitutes, lockedSkills);
 
   // reorderSkillsRows (skills-writer.ts) lays skills.txt out in contiguous
   // 30-row class blocks; a class with any other count corrupts every block
@@ -780,6 +800,35 @@ export const COPACEMENT_REQUIRES: Record<string, string[]> = {
   'Shape Shifting': ['Wearwolf', 'Wearbear'],
 };
 
+const GOLEMS = ['Clay Golem', 'BloodGolem', 'IronGolem', 'FireGolem'];
+const DEMON_SUMMONS = ['Summon Goatman', 'Summon Tainted', 'Summon Defiler'];
+/**
+ * COPACEMENT_REQUIRES plus the other skills that do nothing without a partner, for mods
+ * with newRules (src/lib/playtest.ts). Read from skills.txt: only the golems' formulas use Golem
+ * Mastery; five Warlock skills act on a `demon` pet; only the demon skills use Demonic
+ * Mastery (Bind Demon included, though its pet has a type of its own); and Enhanced
+ * Entropy only improves Miasma and Abyss. Summon Resist helps other summons too, but its
+ * partners are kept to skills that already are partners, which level balancing can't move.
+ */
+export const PARTNER_REQUIRES: Record<string, string[]> = {
+  ...COPACEMENT_REQUIRES,
+  'Golem Mastery': GOLEMS,
+  'Summon Resist': ['Raise Skeleton', 'Raise Skeletal Mage', ...GOLEMS],
+  'Demonic Mastery': [...DEMON_SUMMONS, 'Bind Demon'],
+  'Death Mark': DEMON_SUMMONS,
+  'Blood Oath': DEMON_SUMMONS,
+  'Engorge': DEMON_SUMMONS,
+  'Blood Boil': DEMON_SUMMONS,
+  'Consume': DEMON_SUMMONS,
+  'Enhanced Entropy': ['Miasma Bolt', 'Miasma Chains', 'Abyss'],
+};
+
+/** Whether a copy of this skill works wherever it lands: no class lock, no partner needed. */
+function worksOnAnyClass(name: string, lockedSkills: Readonly<Record<string, ClassCode>>): boolean {
+  return !(name in lockedSkills) && !(name in PARTNER_REQUIRES)
+    && !Object.values(SKILL_CLASS_EXCLUSIONS).some(set => set.has(name));
+}
+
 /**
  * Ensure co-placement constraints are satisfied after initial placement.
  * For each constrained skill, if none of its required peers landed on the same
@@ -793,6 +842,7 @@ function resolveCoplacements(
   isFixed: (cls: ClassCode) => boolean,
   levelAware = false,
   stayHome: ReadonlySet<string> = new Set(),
+  requires: Readonly<Record<string, string[]>> = COPACEMENT_REQUIRES,
 ): void {
   // Build skill name → placement index for quick lookup
   const bySkill = new Map<string, number>();
@@ -803,13 +853,13 @@ function resolveCoplacements(
   // Other coplacement-key skills can't serve as swap partners: otherwise
   // processing Hunger after Rabies could pick Rabies as its partner and
   // undo Rabies's swap (and vice versa).
-  const COPACEMENT_KEYS = new Set(Object.keys(COPACEMENT_REQUIRES));
+  const COPACEMENT_KEYS = new Set(Object.keys(requires));
   // Peer anchors (Wearwolf, Wearbear, Raise Skeleton, etc.) can't serve as
   // swap partners either: moving Wearwolf to satisfy Maul's ['Wearbear']
   // constraint would orphan all the wolf-only skills that anchored on it.
-  const COPACEMENT_PEERS = new Set(Object.values(COPACEMENT_REQUIRES).flat());
+  const COPACEMENT_PEERS = new Set(Object.values(requires).flat());
 
-  for (const [skillName, peers] of Object.entries(COPACEMENT_REQUIRES)) {
+  for (const [skillName, peers] of Object.entries(requires)) {
     // Substitutes inherit the dropped skill's name but have borrowed mechanics
     // from a random source. They're cosmetic placeholders — relocating them
     // would put a fake-mechanics tile on the form-host class while the
@@ -833,39 +883,56 @@ function resolveCoplacements(
     // Find the first peer that exists and pick its class as the destination.
     // The hand-built class can't receive anything, so peers there don't count
     // (a key whose peers are ALL there was dropped before placement).
-    let destClass: ClassCode | undefined;
-    for (const peer of peers) {
+    const peerClasses = peers.flatMap(peer => {
       const idx = bySkill.get(peer);
-      if (idx !== undefined && !isFixed(placements[idx].targetClass)) {
-        destClass = placements[idx].targetClass;
-        break;
-      }
+      return idx !== undefined && !isFixed(placements[idx].targetClass) ? [placements[idx].targetClass] : [];
+    });
+    let destClass: ClassCode | undefined = peerClasses[0];
+    if (!(skillName in COPACEMENT_REQUIRES)) {
+      // The PARTNER_REQUIRES additions share a few partners, so go where the fewest
+      // partner skills are, or every demon skill would pile up beside Summon Goatman.
+      const load = (cls: ClassCode) => placements.filter(p => p.targetClass === cls && p.skill.skill in requires).length;
+      for (const cls of peerClasses) if (load(cls) < load(destClass!)) destClass = cls;
     }
     if (!destClass) continue; // no peer exists at all — nothing to do
 
     // Swap skillName with any skill on destClass that isn't a required peer
     const peerSet = new Set(peers);
-    const candidates: number[] = [];
-    for (let j = 0; j < placements.length; j++) {
-      if (j === skillIdx) continue;
-      const partner = placements[j];
-      if (partner.targetClass !== destClass) continue;
-      if (peerSet.has(partner.skill.skill)) continue; // don't displace the peer itself
-      // Can't pull a pinned skill off its native class.
-      if (partner.skill.skill in lockedSkills) continue;
-      // Nor an own-class skill kept at home (src/lib/skill-mix.ts).
-      if (stayHome.has(partner.skill.skill)) continue;
-      // Can't use another coplacement-key skill as a partner (would undo its swap).
-      if (COPACEMENT_KEYS.has(partner.skill.skill)) continue;
-      // Can't move a peer anchor (would orphan other constraints that depend on it).
-      if (COPACEMENT_PEERS.has(partner.skill.skill)) continue;
+    // A partner may be a stay-home skill only when it is traded for another skill of the
+    // class they both come from, so the class keeps its number of own skills.
+    const partnersOn = (dest: ClassCode, tradeOwn: boolean): number[] => {
+      const candidates: number[] = [];
+      for (let j = 0; j < placements.length; j++) {
+        if (j === skillIdx) continue;
+        const partner = placements[j];
+        if (partner.targetClass !== dest) continue;
+        if (peerSet.has(partner.skill.skill)) continue; // don't displace the peer itself
+        // Can't pull a pinned skill off its native class.
+        if (partner.skill.skill in lockedSkills) continue;
+        // Nor an own-class skill kept at home (src/lib/skill-mix.ts).
+        if (stayHome.has(partner.skill.skill)
+          && !(tradeOwn && partner.skill.charclass === dest && placements[skillIdx].skill.charclass === dest)) continue;
+        // Can't use another coplacement-key skill as a partner (would undo its swap).
+        if (COPACEMENT_KEYS.has(partner.skill.skill)) continue;
+        // Can't move a peer anchor (would orphan other constraints that depend on it).
+        if (COPACEMENT_PEERS.has(partner.skill.skill)) continue;
 
-      // Respect static exclusions in both directions
-      if (SKILL_CLASS_EXCLUSIONS[destClass]?.has(skillName)) continue;
-      if (SKILL_CLASS_EXCLUSIONS[currentClass]?.has(partner.skill.skill)) continue;
+        // Respect static exclusions in both directions
+        if (SKILL_CLASS_EXCLUSIONS[dest]?.has(skillName)) continue;
+        if (SKILL_CLASS_EXCLUSIONS[currentClass]?.has(partner.skill.skill)) continue;
 
-      candidates.push(j);
-      if (!levelAware) break;
+        candidates.push(j);
+        if (!levelAware) break;
+      }
+      return candidates;
+    };
+    let candidates = partnersOn(destClass, false);
+    // With many own-class skills the chosen class may have nothing to give up: try the
+    // other partners' classes, then trade one of the class's own skills.
+    if (candidates.length === 0 && requires !== COPACEMENT_REQUIRES) {
+      for (const tradeOwn of [false, true]) for (const dest of peerClasses) {
+        if (candidates.length === 0) candidates = partnersOn(dest, tradeOwn);
+      }
     }
 
     const j = pickSwapPartner(placements, skillIdx, candidates, levelAware);
@@ -925,8 +992,9 @@ function balanceLevels(
   substitutes: readonly SkillSubstitute[],
   locked: (p: SkillPlacement) => boolean,
   stayHome: ReadonlySet<string> = new Set(),
+  requires: Readonly<Record<string, string[]>> = COPACEMENT_REQUIRES,
 ): void {
-  const coplacement = new Set([...Object.keys(COPACEMENT_REQUIRES), ...Object.values(COPACEMENT_REQUIRES).flat()]);
+  const coplacement = new Set([...Object.keys(requires), ...Object.values(requires).flat()]);
   const shownAsSubstitute = new Set(substitutes.map(s => `${s.targetClass}:${s.sourceSkill.skill}`));
   const substituteNames = new Set(substitutes.map(s => s.droppedSkill.skill));
   const mobile = (skill: SkillEntry) =>
@@ -1037,6 +1105,66 @@ function balanceLevels(
       break;
     }
     if (!improved) break;
+  }
+}
+
+/**
+ * No class shows the same skill twice. A stand-in copies another skill, so a class could get
+ * a skill beside its own copy (a later swap brought it) or two copies of one skill. Runs last
+ * and gives each doubled stand-in another source; nothing else in any tree moves. The new
+ * source works on every class, suits the row, and has the fewest copies so far.
+ */
+function replaceDoubles(
+  placements: SkillPlacement[],
+  substitutes: SkillSubstitute[],
+  lockedSkills: Readonly<Record<string, ClassCode>>,
+): void {
+  // What a stand-in really runs: its source may be an earlier stand-in.
+  const subOf = new Map(substitutes.map(s => [s.droppedSkill.skill, s]));
+  const real = (name: string): string => {
+    const sub = subOf.get(name);
+    return sub ? real(sub.sourceSkill.skill) : name;
+  };
+  const originals = placements.filter(p => !subOf.has(p.skill.skill)).map(p => p.skill);
+  const byName = new Map(originals.map(s => [s.skill, s]));
+  const excluded = new Set(Object.values(SKILL_CLASS_EXCLUSIONS).flatMap(set => [...set]));
+  const sources = originals.filter(s =>
+    !(s.skill in lockedSkills) && !(s.skill in PARTNER_REQUIRES) && !excluded.has(s.skill));
+  const copies = new Map<string, number>();
+  for (const s of substitutes) {
+    const name = real(s.droppedSkill.skill);
+    copies.set(name, (copies.get(name) ?? 0) + 1);
+  }
+
+  for (const [cls, own] of groupByClass(placements)) {
+    const shown = new Set(own.filter(p => !subOf.has(p.skill.skill)).map(p => p.skill.skill));
+    for (const p of own) {
+      const sub = subOf.get(p.skill.skill);
+      if (!sub) continue;
+      const old = real(p.skill.skill);
+      if (!shown.has(old)) {
+        shown.add(old);
+        continue;
+      }
+      const free = sources.filter(s => !shown.has(s.skill));
+      if (free.length === 0) throw new Error(`No other skill can stand in for ${p.skill.skill} on ${cls}`);
+      // Copies matter only among skills that are in range for the row (balanceLevels).
+      const score = (s: SkillEntry) => [levelExcess(s, p.row), copies.get(s.skill) ?? 0, levelDrift(s, p.row)];
+      const source = free.reduce((best, s) => {
+        const a = score(s), b = score(best);
+        const k = a.findIndex((v, i) => v !== b[i]);
+        return k >= 0 && a[k] < b[k] ? s : best;
+      });
+      // Stand-ins that copied this one keep the skill they show.
+      for (const s of substitutes) if (s.sourceSkill.skill === p.skill.skill) s.sourceSkill = byName.get(old)!;
+      sub.sourceSkill = source;
+      p.skill = {
+        ...source, skill: p.skill.skill, skilldesc: p.skill.skilldesc, id: p.skill.id, lineNumber: p.skill.lineNumber,
+      };
+      copies.set(old, copies.get(old)! - 1);
+      copies.set(source.skill, (copies.get(source.skill) ?? 0) + 1);
+      shown.add(source.skill);
+    }
   }
 }
 

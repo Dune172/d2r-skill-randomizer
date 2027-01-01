@@ -97,7 +97,7 @@ for (const v of variants) {
     const init = vObj.h.indexOf('InitFn');
     const hosts = spots().filter(l => l.kind === 'object');
     const pool = new Set(hosts.map(l => l.objectClass));
-    const cleared = new Set(hosts.filter(l => l.clearInit).map(l => l.objectClass));
+    const cleared = new Set(hosts.filter(l => !l.chest && l.vanilla !== 'bks').map(l => l.objectClass)); // pool 3 only
     zObj.rows.forEach((r, i) => {
       const before = vObj.rows[i] ?? [];
       if (r.join('\t') === before.join('\t')) return;

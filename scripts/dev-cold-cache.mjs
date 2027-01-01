@@ -9,6 +9,7 @@
  *
  *   node scripts/dev-cold-cache.mjs            # http://localhost:3210
  *   PORT=3300 node scripts/dev-cold-cache.mjs
+ *   node scripts/dev-cold-cache.mjs --webpack  # in a git worktree, where Turbopack can't find next
  */
 import { spawn } from 'child_process';
 import fs from 'fs';
@@ -22,7 +23,7 @@ const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'd2rr-cold-'));
 
 console.log(`cold state dir: ${stateDir}`);
 
-const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '-p', port], {
+const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '-p', port, ...process.argv.slice(2)], {
   cwd: path.resolve(import.meta.dirname, '..'),
   stdio: 'inherit',
   env: {

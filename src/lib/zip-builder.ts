@@ -21,6 +21,7 @@ export interface ZipContents {
   monstatsTxt?: string;             // monstats with HP/Exp scaled for players simulation
   monsterGraphicsJson?: string;     // HD asset aliases for generated enemy IDs
   enemyManifestJson?: string;       // inspectable roster and balance report (outside game data)
+  explorationJson?: string;         // exploration.json: moved named monsters and dungeon doors (spoiler)
   inventorySpellsJson?: string;     // experimental inventory spell catalogue and playtest notes
   globalSkillIcons?: Map<string, Buffer>; // paths under data/, shared oskill sheets in HD/lowend/legacy
   inventorySpellAssets?: Map<string, Buffer>; // spell-only art aliases and native inventory tint rules
@@ -54,10 +55,12 @@ export interface ZipContents {
   experienceTxt?: string;           // experience.txt modified by weekly mutations
   miscTxt?: string;                 // misc.txt modified by weekly mutations (e.g. antidote potion cost)
   levelsTxt?: string;               // levels.txt modified by weekly mutations (monster density / special pack counts)
+  lvlmazeTxt?: string;              // lvlmaze.txt: maze sizes, with dungeons from other acts
+  lvlprestTxt?: string;             // lvlprest.txt: which level a fixed room is for, with dungeons from other acts
   monumodTxt?: string;              // monumod.txt — Aura Enchanted off; Cold Snap's Cold Enchanted weights
   monpropTxt?: string;              // monprop.txt — superunique auras; Cold Snap, Krampus
   monpetTxt?: string;               // monpet.txt — Bind Demon rows for the shuffle's and the aura copies
-  monsterStringsJson?: string;      // monsters string table with Krampus's name or Soulmates' partner names
+  monsterStringsJson?: string;      // monsters string table with Krampus's name, Soulmates' partner names or the hidden door text
   mutationAssets?: Map<string, Buffer>; // mutation HD files (Krampus unit), paths under data/
   gambleTxt?: string;               // gamble.txt — comprehensive gamble pool (House Always Wins only)
   animDataD2?: Buffer;              // animdata.d2 with Warlock A1/A2 records synced to their COFs
@@ -129,6 +132,9 @@ export function buildZip(contents: ZipContents): Buffer {
   }
   if (contents.enemyManifestJson) {
     zip.addFile(`${root}enemy-shuffle.json`, str(contents.enemyManifestJson));
+  }
+  if (contents.explorationJson) {
+    zip.addFile(`${root}exploration.json`, str(contents.explorationJson));
   }
   if (contents.inventorySpellsJson) {
     zip.addFile(`${root}forgotten-arts.json`, str(contents.inventorySpellsJson));
@@ -337,6 +343,8 @@ export function buildZip(contents: ZipContents): Buffer {
   if (contents.levelsTxt) {
     zip.addFile(`${d}/data/${xl}/levels.txt`, str(contents.levelsTxt));
   }
+  if (contents.lvlmazeTxt) zip.addFile(`${d}/data/${xl}/lvlmaze.txt`, str(contents.lvlmazeTxt));
+  if (contents.lvlprestTxt) zip.addFile(`${d}/data/${xl}/lvlprest.txt`, str(contents.lvlprestTxt));
   if (contents.gambleTxt) {
     zip.addFile(`${d}/data/${xl}/gamble.txt`, str(contents.gambleTxt));
   }

@@ -29,11 +29,11 @@ function load(name) {
 const { loadSkills, loadTreeGrid } = load('src/lib/data-loader.ts');
 const { createRNG } = load('src/lib/randomizer/seed.ts');
 const { CLASS_DEFS } = load('src/lib/randomizer/config.ts');
-const { lockedClassSkills, SKILL_CLASS_EXCLUSIONS, COPACEMENT_REQUIRES, orderedFilledSlots } =
+const { lockedClassSkills, SKILL_CLASS_EXCLUSIONS, PARTNER_REQUIRES, orderedFilledSlots } =
   load('src/lib/randomizer/skill-placer.ts');
 const placement = load('src/lib/randomizer/placement-step.ts');
 // Builds and partial shuffles are Generate page mods, which shuffle the unlocked class skills.
-const runPlacement = (rng, input) => placement.runPlacement(rng, { ...input, unlockClassSkills: true });
+const runPlacement = (rng, input) => placement.runPlacement(rng, { ...input, unlockClassSkills: true, usableOnly: true });
 const LOCKED = lockedClassSkills(true);
 const cb = load('src/lib/builder/class-build.ts');
 const { encodeClassBuild, decodeClassBuild, encodeClassBuildSet, decodeClassBuildSet } = load('src/lib/builder/class-build-codec.ts');
@@ -139,7 +139,7 @@ test('placement keeps the fixed class verbatim and leaves a perfect bijection', 
       }
       // Co-placement keys off the fixed class sit with a peer (or are substitutes).
       const classOf = new Map(placed.placements.map(p => [p.skill.skill, p.targetClass]));
-      for (const [name, peers] of Object.entries(COPACEMENT_REQUIRES)) {
+      for (const [name, peers] of Object.entries(PARTNER_REQUIRES)) {
         const cls = classOf.get(name);
         if (cls === def.code || subs.has(name)) continue;
         assert.ok(peers.some(peer => classOf.get(peer) === cls), `${tag} ${name} on ${cls} without ${peers}`);

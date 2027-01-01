@@ -155,4 +155,38 @@
 // attack grunts are blank off-class. Challenges 1-18 and Archipelago rooms keep their trees and tables.
 // Every mod: monster shuffle's private quill projectiles get HD models (missiles.json), and
 // the icon copies under global/ui/spells/, which the game never read, are gone (16 MB).
-export const PIPELINE_VERSION = 89;
+// v90: Race Mode mods no longer ship enemy-shuffle.json, which listed where the shuffled
+// monsters went. No game file changes, and every other mod is unchanged.
+// v91: Open Acts seeds that hide a quest item in the Tree of Inifuss clear its InitFn. The
+// starters have Cain rescued, and the game then shows the tree used up and unclickable, so
+// the item was out of reach. Challenge 18's tree is empty and unchanged. With shuffled
+// entrances, enemies take the level of their dungeon's new door and the Underground Passage
+// moves too, which re-rolls the doors.
+// v92: from pool version 3 on, an empty Tree of Inifuss drops one ordinary item for a starter
+// (OperateFn 19). The Scroll's handler ignored the click once Cain was rescued.
+// v93: the clues option also rewrites the gossip of 18 townspeople, and Cain's lines end with
+// where to begin and what to leave for last. Mods without the option are unchanged.
+// v94: Generate page and Class Builder mods and challenges from 19 on (engineRefFixes):
+// chance-to-cast and charge lines that name a buff (Treachery's Fade, Grief's Venom,
+// Demonlimb's Enchant) keep it. They were re-rolled as if they were auras (since v62, set
+// items and runewords since v0.346). Trees and skills.txt are unchanged.
+// v95: with the clues option, named monsters shuffled and dungeon entrances not, Cain's spare
+// lines say where named monsters went instead of repeating the item count. Only vo.json.
+// From pool version 3 on, every quest spot without an item drops one piece of armor, and a spot
+// no longer locks once its own quest is done. No class shows the same skill twice
+// (noDoubleSkills): only the doubled stand-ins change; challenges 1-19 and Archipelago keep theirs.
+// PR #76's own v90 (quest spots that lock) is part of v95.
+// v96: Generate page and Class Builder
+// mods and challenges from 20 on (usableSkillsOnly): no class gets a skill it can't use.
+// Stand-ins no longer copy class-locked or partner skills (Dragon Claw on the Barbarian),
+// and Golem Mastery, Summon Resist, Enhanced Entropy and the Warlock's demon skills always
+// share a class with a skill they work on. Re-rolls most trees; challenges 1-19 and
+// Archipelago rooms keep theirs.
+// v97: from pool version 3 on, with bosses holding items, another named monster carries
+// Radament's quest and the Book of Skill (open-acts/book.ts). Archipelago is unchanged.
+// v98: of v90 to v97, Generate page and Class Builder mods get these only with playtest=1
+// (newRules in src/lib/playtest.ts): kept buff procs, no doubled or unusable skills, quest
+// spots that always drop something and never lock, and the moved Book of Skill. Challenges get
+// them from 20 on, so challenge 19 keeps its items. Every other mod is as it was in v0.383 but
+// for the snow overlay and the list of monsters in race downloads. Archipelago is as in v0.383.
+export const PIPELINE_VERSION = 98;

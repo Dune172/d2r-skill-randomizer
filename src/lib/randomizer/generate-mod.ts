@@ -36,7 +36,14 @@ import { challengeItemRando, challengeMonsterSelection } from '@/lib/challenge/r
 import { buildZip } from '@/lib/zip-builder';
 import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
-import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
+import { SPOTS_CLOSED_BY_GUESTS, applyGuests, contentsLevel, planGuests, withGuests } from '@/lib/randomizer/dungeon-guests';
+import { dungeonFloorLevels, matchDungeonLevels } from '@/lib/randomizer/dungeon-levels';
+import { ENTRANCE_QUEST_LINES, UNKNOWN_DUNGEON, shuffleEntrances } from '@/lib/randomizer/entrance-shuffle';
+import { cainClues, townGossip } from '@/lib/randomizer/clues';
+import { dangerMap } from '@/lib/randomizer/danger';
+import { BOUNTY_KILLS, bountyTargets } from '@/lib/bounties';
+import { shuffleNamedMonsters } from '@/lib/randomizer/named-monsters';
+import { randomizeEnemies, finalizeEnemyManifest, refreshEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
 import { addMonsterStrings } from '@/lib/monster-strings';
 import { PARTNER_NAMES } from '@/lib/randomizer/mutations/soulmates';
 import { addMonsterCopyPetRows, type MonsterCopy } from '@/lib/randomizer/monster-pets';
@@ -55,11 +62,13 @@ import { activeClassDefs } from '@/lib/randomizer/config';
 import { baseGameModName, baseGameSavepath, BASE_GAME_README } from '@/lib/base-game';
 import { applySkillPoints } from '@/lib/skill-points';
 import { DEFAULT_QOL, applyStatPoints, applyTownSkills, type QolOptions } from '@/lib/qol';
+import { newRules } from '@/lib/playtest';
+import { DEFAULT_EXPLORATION, explorationActive, type ExplorationOptions } from '@/lib/exploration';
 import { shuffleShareOf } from '@/lib/shuffle-amount';
 import { DEFAULT_MOD_EXTRAS, openClassItems, type ModExtras } from '@/lib/mod-extras';
 import { scaleExperienceRows } from '@/lib/randomizer/experience-scaler';
 import { applyMutations, preApplyMagicAffixMutationsFor, getMutationExcludedSkillsFor, hasMutation } from '@/lib/randomizer/mutations';
-import { KRAMPUS_NAME_KEY, KRAMPUS_HELPER_KEY, presentSaveItem } from '@/lib/randomizer/mutations/krampus';
+import { KRAMPUS_NAME_KEY, KRAMPUS_HELPER_KEY, KRAMPUS_SPAWNS, presentSaveItem } from '@/lib/randomizer/mutations/krampus';
 import { krampusAssetFiles, useKrampusUnit, monsterStringsWithKrampus, presentAssetFiles, itemNamesWithPresent, uniqueGraphicsWithPresent } from '@/lib/krampus-assets';
 import { RING_SKILL, RING_SKILL_SOURCE, controllerSettingsWithRingSkill } from '@/lib/randomizer/mutations/lovestruck';
 import { LOVESTRUCK_STRINGS, HEARTBREAKER_STRINGS, itemNamesWith, ringSkillIcons, uniqueGraphicsWithRing, itemGraphicsWithBox, boxAssetFiles } from '@/lib/love-hurts-assets';
@@ -75,8 +84,9 @@ import { buildGlobalSkillIcons } from '@/lib/sprites/global-skill-icons';
 import { buildForgottenArtsItemAssets } from '@/lib/sprites/forgotten-arts-items';
 import { seasonDateFor, seasonFilesForNow } from '@/lib/seasons/overlay';
 import { openActsSavepath, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
-import { buildOpenActsFiles, runOpenActsShuffle, type StarterItem } from '@/lib/randomizer/open-acts/generate';
+import { buildOpenActsFiles, runOpenActsShuffle, shuffleOptions, type StarterItem } from '@/lib/randomizer/open-acts/generate';
 import type { OpenActsShuffle } from '@/lib/randomizer/open-acts/fill';
+import { moveBook, type BookSpot } from '@/lib/randomizer/open-acts/book';
 import { ApModeOptions, ApManifest, ApTables, applyApCharstats, applyApTables, buildApLayoutFiles, buildApManifest } from '@/lib/randomizer/ap-mode';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -121,6 +131,8 @@ export interface GenerateModOptions {
   qol?: QolOptions;
   raceMode: boolean;
   enemyShuffle: boolean;
+  /** Named monster and entrance shuffles, Cain's clues and the goal (src/lib/exploration.ts); absent is off. Challenges and AP never set it. */
+  exploration?: ExplorationOptions;
   /**
    * A mod for players without Reign of the Warlock (src/lib/base-game.ts): built from the
    * base-game tables (data/txt/base/), written to data/global/excel/base/, with the Warlock
@@ -164,6 +176,22 @@ function readMonsterGraphics(): Record<string, string> {
     .replace(/^﻿/, '')) as Record<string, string>;
 }
 
+/** The monster string table (or `existing`) with the text of a hidden dungeon door added. */
+function withUnknownDungeon(existing?: string): string {
+  const entries = JSON.parse((existing ?? fs.readFileSync(path.join(DATA_DIR, 'local', 'strings', 'monsters.json'), 'utf8'))
+    .replace(/^\uFEFF/, '')) as Record<string, unknown>[];
+  const locales = Object.keys(entries[0]).filter(k => k !== 'id' && k !== 'Key');
+  entries.push({ id: UNKNOWN_DUNGEON.id, Key: UNKNOWN_DUNGEON.key, ...Object.fromEntries(locales.map(l => [l, UNKNOWN_DUNGEON.text])) });
+  return '\uFEFF' + JSON.stringify(entries, null, 2).replace(/\n/g, '\r\n');
+}
+
+/** English names of the game's monster string keys (Boneash → Bone Ash). */
+function readMonsterNames(): Map<string, string> {
+  const entries = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'local', 'strings', 'monsters.json'), 'utf8')
+    .replace(/^\uFEFF/, '')) as { Key: string; enUS: string }[];
+  return new Map(entries.map(e => [e.Key, e.enUS]));
+}
+
 export async function generateMod(seed: number, opts: GenerateModOptions): Promise<GenerateModResult> {
   const {
     classBuild,
@@ -192,6 +220,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     qol: qolOpt = DEFAULT_QOL,
     raceMode,
     enemyShuffle,
+    exploration = DEFAULT_EXPLORATION,
     baseGame = false,
     itemRando = 0,
     openActs,
@@ -214,6 +243,11 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     || openActs.acts.length || openActs.shuffle)) {
     throw new Error('A base-game mod cannot be combined with challenges, mutations, Open Acts or Archipelago');
   }
+  if (explorationActive(exploration) && (ap || weeklyEnabled || forgottenArts)) {
+    throw new Error('The exploration options cannot be combined with challenges or Archipelago');
+  }
+  // What only playtesters and challenges from 20 on get for now.
+  const rules = newRules(weekNumber, ap !== undefined, exploration.playtest);
   const gameData: GameData = baseGame ? 'base' : 'rotw';
   const txt = (filename: string) => loadTxtFile(filename, gameData);
   const classDefs = activeClassDefs(baseGame);
@@ -260,6 +294,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     ownClassCount,
     leftOutClasses,
     unlockClassSkills: engineRefFixes(weekNumber, ap !== undefined),
+    noDoubles: rules,
+    usableOnly: rules,
   });
   const treeAssignments = placed.treeAssignments;
   const droppedSkillNames = placed.droppedSkillNames;
@@ -442,6 +478,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     skills: skillsTxt, placements, mechanicsOf, formula: formulaSubstitutions, displayPicks,
   };
   if (engineFixes) shareSubstituteSynergies(missileSynergies);
+  // Item procs of a skill that kept its own row are left alone (item-skills-writer.ts).
+  const procSubstitutes = engineFixes && rules ? new Set(substitutes.map(s => s.droppedSkill.skill)) : undefined;
 
   // Assign prerequisites based on grid position (or empty map if disabled)
   const prereqAssignments = enablePrereqs
@@ -513,7 +551,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   /** cubemain.txt with its skill refs moved to this seed's rows (every copy that ships). */
   const loadCubemain = () => {
     const cubemain = txt('cubemain.txt');
-    if (engineFixes) remapCubeSkills(cubemain, placements, idMapping, createRNG(seed ^ 0x43554245)); // 'CUBE'
+    if (engineFixes) remapCubeSkills(cubemain, placements, idMapping, createRNG(seed ^ 0x43554245), procSubstitutes); // 'CUBE'
     return cubemain;
   };
 
@@ -529,8 +567,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   // Separate stream for re-rolling vanilla procs whose row became an aura/passive,
   // so those re-rolls never shift the injected-proc picks above.
   const procRerollRng = createRNG(seed ^ 0x5245524f); // 'RERO'
-  magicPrefixTxt.rows = remapClassItemSkills(magicPrefixTxt.headers, magicPrefixTxt.rows, placements, idMapping, procRng, procRerollRng);
-  magicSuffixTxt.rows = remapClassItemSkills(magicSuffixTxt.headers, magicSuffixTxt.rows, placements, idMapping, procRng, procRerollRng);
+  magicPrefixTxt.rows = remapClassItemSkills(magicPrefixTxt.headers, magicPrefixTxt.rows, placements, idMapping, procRng, procRerollRng, procSubstitutes);
+  magicSuffixTxt.rows = remapClassItemSkills(magicSuffixTxt.headers, magicSuffixTxt.rows, placements, idMapping, procRng, procRerollRng, procSubstitutes);
   let magicPrefixContent = serializeTxtFile(magicPrefixTxt.headers, magicPrefixTxt.rows);
   let magicSuffixContent = serializeTxtFile(magicSuffixTxt.headers, magicSuffixTxt.rows);
 
@@ -719,7 +757,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
         }, itemRando, createRNG(seed ^ 0x4954454d), { vanilla: skills, placements }, // 'ITEM'
           matchesItemStrength(weekNumber, ap !== undefined));
       }
-      ui.rows = remapUniqueItemSkills(ui.headers, ui.rows, placements, idMapping, procRerollRng);
+      ui.rows = remapUniqueItemSkills(ui.headers, ui.rows, placements, idMapping, procRerollRng, procSubstitutes);
       if (startingTeleportStaff) {
         ui.rows = applyTeleportStaffUnique(ui.headers, ui.rows, teleportStaffLevel, idMapping, teleportStaffSpeed);
       }
@@ -732,7 +770,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
         setitems: pairs([...SETITEM_PROP_NAMES, ...SETITEM_APROP_NAMES]),
         sets: pairs([...SET_PARTIAL_NAMES, ...SET_FULL_NAMES]),
         runes: pairs(RUNEWORD_PROP_NAMES),
-      }, placements, idMapping, createRNG(seed ^ 0x53455452)); // 'SETR'
+      }, placements, idMapping, createRNG(seed ^ 0x53455452), procSubstitutes); // 'SETR'
     }
 
     // Class items' skills were picked from this seed's trees, so the remaps above must not
@@ -850,14 +888,48 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let monstatsTxt: string | undefined;
   const monstatsSrc = txt('monstats.txt');
   const summonIds = new Set(skills.flatMap(s => s.summon ? [s.summon] : []));
-  // One shared levels table, so density mutations compose with spawn rewrites.
-  const levelsSrc = enemyShuffle || hasMutation(mutationIds, 'court-of-kings') || hasMutation(mutationIds, 'soulmates')
+  // One shared levels table, so density mutations compose with spawn rewrites and doors.
+  const levelsSrc = enemyShuffle || exploration.entrances || hasMutation(mutationIds, 'court-of-kings') || hasMutation(mutationIds, 'soulmates')
     ? txt('levels.txt') : null;
   const enemies = enemyShuffle && levelsSrc ? randomizeEnemies(
     seed, monstatsSrc, levelsSrc, txt('monstats2.txt'), txt('missiles.txt'),
     JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'hd', 'character', 'monsters.json'), 'utf8')),
     summonIds, weeklyEnabled ? challengeMonsterSelection(weekNumber) : undefined,
   ) : null;
+  // Dungeon doors: touches only the links between levels and the moved dungeons' door text.
+  let entranceLinks = exploration.entrances && levelsSrc ? shuffleEntrances(seed, levelsSrc, UNKNOWN_DUNGEON.key) : null;
+  // Dungeons from other acts: the contents of the dungeon levels trade places.
+  const guestTables = entranceLinks && exploration.crossActs ? { lvlmaze: txt('lvlmaze.txt'), lvlprest: txt('lvlprest.txt') } : null;
+  const levelsBeforeGuests = guestTables && levelsSrc ? dungeonFloorLevels(levelsSrc, monstatsSrc) : null;
+  let guestContents: Map<number, number> | null = null;
+  if (entranceLinks && guestTables && levelsSrc) {
+    const plan = planGuests(seed);
+    guestContents = applyGuests(plan, { levels: levelsSrc, ...guestTables }, UNKNOWN_DUNGEON.key);
+    entranceLinks = withGuests(entranceLinks, plan);
+  }
+  const suSrc = txt('superuniques.txt');
+  // monster id → HD token: shared by every step that adds monster rows.
+  let monsterGraphics: Record<string, string> | undefined = enemies?.graphics;
+  if ((exploration.namedMonsters || entranceLinks) && !monsterGraphics) monsterGraphics = readMonsterGraphics();
+  // Enemies fit the door their dungeon is behind now.
+  const dungeonLevels = entranceLinks && levelsSrc && monsterGraphics
+    ? matchDungeonLevels({ links: entranceLinks, levels: levelsSrc, monstats: monstatsSrc, superuniques: suSrc, graphics: monsterGraphics,
+      guests: levelsBeforeGuests ? { before: levelsBeforeGuests, missiles: txt('missiles.txt') } : undefined }) : null;
+  if (dungeonLevels && enemies && levelsSrc) {
+    const contents = guestContents;
+    refreshEnemyManifest(enemies.manifest, monstatsSrc, levelsSrc, contents ? id => contentsLevel(contents, id) : undefined);
+  }
+  // Named monsters trade places. Before the passes below, so their copies get the same
+  // skill remap, substitute strip, players and XP scaling as every other monster.
+  const namedMonsters = exploration.namedMonsters && monsterGraphics ? shuffleNamedMonsters({
+    seed, monstats: monstatsSrc, monstats2: txt('monstats2.txt'), missiles: txt('missiles.txt'),
+    superuniques: suSrc, graphics: monsterGraphics, spellLevels: dungeonLevels?.spellLevels,
+    reserved: new Set([...(hasMutation(mutationIds, 'krampus') ? KRAMPUS_SPAWNS.map(s => s.superunique) : []), ...(guestTables ? SPOTS_CLOSED_BY_GUESTS : [])]),
+  }) : null;
+  // The act each copied monster now lives in, which its scaling goes by.
+  let destinationActs = namedMonsters || dungeonLevels
+    ? new Map([...(enemies?.destinationActs ?? []), ...(dungeonLevels?.destinationActs ?? []), ...(namedMonsters?.destinationActs ?? [])])
+    : enemies?.destinationActs;
   // Remap Skill1–8 numeric IDs to match the new row positions in skills.txt
   let scaledMonRows = remapMonstatsSkillIds(monstatsSrc.headers, monstatsSrc.rows, idMapping);
   // Strip from every monster any Skill1-8 slot whose skill was substituted this
@@ -872,13 +944,12 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   pointMonstersAtCopies({ headers: monstatsSrc.headers, rows: scaledMonRows }, changedRows, mercCopies);
   scaledMonRows = stripSubstitutedMonsterSkills(monstatsSrc.headers, scaledMonRows, substitutedSkillNames);
   if (playersEnabled && playersCount > 1)
-    scaledMonRows = scaleMonstats(monstatsSrc.headers, scaledMonRows, playersCount, playersActs, summonIds, enemies?.destinationActs);
+    scaledMonRows = scaleMonstats(monstatsSrc.headers, scaledMonRows, playersCount, playersActs, summonIds, destinationActs);
   if (xpMultiplier > 1)
-    scaledMonRows = scaleExperienceRows(monstatsSrc.headers, scaledMonRows, xpMultiplier, xpActs, xpDifficulties, summonIds, enemies?.destinationActs);
+    scaledMonRows = scaleExperienceRows(monstatsSrc.headers, scaledMonRows, xpMultiplier, xpActs, xpDifficulties, summonIds, destinationActs);
   monstatsSrc.rows = scaledMonRows;
 
   // Step 11c: superuniques — Corpsefire TC drop (always included in zip)
-  const suSrc = txt('superuniques.txt');
   const tcSrc = txt('treasureclassex.txt');
   if (startingTeleportStaff) {
     applyBloodRavenQuestDrop(suSrc.headers, suSrc.rows, tcSrc.headers, tcSrc.rows, teleportStaffDropSource);
@@ -892,7 +963,17 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     openActsObjects = txt('objects.txt');
     openActsShuffle = runOpenActsShuffle(seed, openActs, startingHoradricCube, {
       objects: openActsObjects, monstats: monstatsSrc, superuniques: suSrc, treasureclass: tcSrc,
-    }, ap?.questShuffle);
+    }, ap?.questShuffle, rules);
+  }
+  // The Book of Skill: another named monster carries Radament's quest.
+  let book: BookSpot | null = null;
+  if (openActsShuffle && rules) {
+    const graphics = monsterGraphics ?? readMonsterGraphics();
+    book = moveBook(seed, openActsShuffle, shuffleOptions(openActs, startingHoradricCube), { monstats: monstatsSrc, superuniques: suSrc, graphics });
+    if (book) {
+      monsterGraphics = graphics;
+      destinationActs = new Map([...(destinationActs ?? []), [book.id, book.location.act]]);
+    }
   }
 
   // Step 11d: mutations (the challenge's set, or the player's picks)
@@ -920,8 +1001,6 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let globalSkillIcons: Map<string, Buffer> | undefined;
   let itemGraphicsJson: string | undefined;
   let uniqueGraphicsJson: string | undefined;
-  // monster id → HD token. The enemy shuffle's map when it ran; Krampus, Holy Cow and Soulmates need one either way.
-  let monsterGraphics: Record<string, string> | undefined = enemies?.graphics;
   const mutationCopies: MonsterCopy[] = [];
 
   if (mutationIds.length) {
@@ -956,7 +1035,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
 
     applyMutations(mutationIds, {
       weekNumber,
-      monsterDestinationActs: enemies?.destinationActs,
+      monsterDestinationActs: destinationActs,
       monstats:      monstatsSrc,
       charstats:     charstats,
       skills:        skillsTxt,
@@ -1062,6 +1141,9 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     // bound (monster-pets.ts). Base-game tables have no bind rows, so nothing to add there.
     const copies: MonsterCopy[] = [
       ...(enemies?.manifest.profiles.map(p => ({ id: p.id, source: p.source })) ?? []),
+      ...(dungeonLevels?.copies ?? []),
+      ...(namedMonsters?.copies ?? []),
+      ...(book ? [{ id: book.id, source: book.source }] : []),
       ...mutationCopies,
       ...auras.flatMap(a => a.copyOf ? [{ id: a.monster, source: a.copyOf }] : []),
     ];
@@ -1080,6 +1162,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
 
   monstatsTxt     = serializeTxtFile(monstatsSrc.headers, monstatsSrc.rows);
   if (levelsSrc) levelsTxt = serializeTxtFile(levelsSrc.headers, levelsSrc.rows);
+  const lvlmazeTxt = guestTables ? serializeTxtFile(guestTables.lvlmaze.headers, guestTables.lvlmaze.rows) : undefined;
+  const lvlprestTxt = guestTables ? serializeTxtFile(guestTables.lvlprest.headers, guestTables.lvlprest.rows) : undefined;
   if (enemies) finalizeEnemyManifest(enemies.manifest, monstatsSrc);
   superuniquesTxt = serializeTxtFile(suSrc.headers, suSrc.rows);
   // Serialize tcTxt if any feature modified tcSrc (teleport staff, weekly mutations, Open Acts)
@@ -1243,8 +1327,39 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     : (openActs.acts.length ? openActsSavepath(modName, raceMode ? pickRaceClassCode(seed) : null)
       : raceMode ? `${modName}${pickRaceClassCode(seed, baseGame)}`
       : baseGameSavepath('D2RRandomizer', baseGame)) + mutationSavepathSuffix(customMutations);
+  if (entranceLinks) monsterStringsJson = withUnknownDungeon(monsterStringsJson);
+  // What moved where, for the spoiler files. The quest shuffle's spoiler setting covers
+  // this file too. A race mod only has it when that setting was turned on by hand.
+  const explorationSpoiler = openActs.shuffle ? openActs.spoiler : !raceMode;
+  const monsterNames = namedMonsters ? readMonsterNames() : null;
+  const namedSpots = namedMonsters?.moves.map(m => ({
+    superunique: m.slot.superunique, monster: monsterNames?.get(m.nameKey) ?? m.monster, act: m.slot.act, place: m.slot.place,
+  }));
+  // Bounty hunt: the names come from the seed alone, so the tracker page lists the same ones.
+  // Only a challenge can have Krampus, who takes some of their places.
+  if (exploration.goal === 'bounty' && hasMutation(mutationIds, 'krampus')) throw new Error('The bounty hunt cannot be combined with Krampus');
+  const bounty = exploration.goal === 'bounty' ? bountyTargets(seed, !!guestTables).map(target => {
+    const move = namedMonsters?.moves.find(m => m.monster === target.superunique);
+    return { name: target.name, act: move?.slot.act ?? target.act, place: move?.slot.place ?? target.place, moved: !!move };
+  }) : [];
+  const quest = openActsShuffle && openActs.hints
+    ? { placements: openActsShuffle.placements, opts: shuffleOptions(openActs, startingHoradricCube), bookMoved: !!book } : null;
+  // Read from the finished tables, so the hints about danger count every shuffle above.
+  const cain = cainClues({
+    seed, clues: exploration.clues, bounty, doors: entranceLinks, quest,
+    moved: namedSpots?.map(({ monster, act, place }) => ({ name: monster, act, place })) ?? [],
+  });
+  const gossip = exploration.clues ? townGossip({
+    seed, quest, doors: entranceLinks, cain, bounty,
+    danger: dangerMap({ levels: levelsSrc ?? txt('levels.txt'), monstats: monstatsSrc, superuniques: suSrc }, entranceLinks),
+    vanilla: dangerMap({ levels: txt('levels.txt'), monstats: txt('monstats.txt'), superuniques: txt('superuniques.txt') }, null),
+  }) : null;
   const openActsFiles = buildOpenActsFiles({
-    dataDir: DATA_DIR, seed, modName, savepath, settings: openActs, shuffle: openActsShuffle,
+    dialogue: { ...gossip?.lines, ...cain },
+    cainRoad: gossip?.cainRoad,
+    dataDir: DATA_DIR, seed, modName, savepath, settings: openActs, shuffle: openActsShuffle, book,
+    questLines: entranceLinks ? ENTRANCE_QUEST_LINES : undefined,
+    bossNames: namedSpots && new Map(namedSpots.map(s => [s.superunique, `${s.monster}, in ${s.place}`])),
     // An Archipelago slot plays one class: only its character is made.
     startWithCube: startingHoradricCube,
     raceClassCode: raceMode ? pickRaceClassCode(seed) : ap ? ap.characterClass : null,
@@ -1316,13 +1431,24 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     itemNamesJson,
     hirelingTxt: hirelingTxtContent,
     levelsTxt,
+    lvlmazeTxt,
+    lvlprestTxt,
     monsterGraphicsJson: monsterGraphics ? JSON.stringify(monsterGraphics, null, 2) : undefined,
     monumodTxt,
     monpropTxt,
     monpetTxt,
     monsterStringsJson,
     mutationAssets,
-    enemyManifestJson: enemies ? JSON.stringify(enemies.manifest, null, 2) : undefined,
+    // It says where every shuffled monster went, so racers don't get it.
+    enemyManifestJson: enemies && !raceMode ? JSON.stringify(enemies.manifest, null, 2) : undefined,
+    explorationJson: (namedSpots || entranceLinks || bounty.length) && explorationSpoiler ? JSON.stringify({
+      seed,
+      namedMonsters: namedSpots?.map(({ monster, act, place }) => ({ monster, act, place })),
+      // Two doors in one field are told apart by where they normally lead.
+      entrances: entranceLinks?.map(({ entrance: e, inside }) => (
+        { act: e.act, field: e.fieldName, normally: e.dungeonName, leadsTo: inside.dungeonName })),
+      bounty: bounty.length ? { kill: BOUNTY_KILLS, targets: bounty.map(({ name, act, place }) => ({ monster: name, act, place })) } : undefined,
+    }, null, 2) : undefined,
     inventorySpellsJson,
     globalSkillIcons,
     inventorySpellAssets,

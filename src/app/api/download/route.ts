@@ -13,6 +13,7 @@ import { parseShuffleAmount, shuffleAmountCacheSegment } from '@/lib/shuffle-amo
 import { leftOutCacheSegment, ownClassSkillsCacheSegment, parseLeftOutClasses, parseOwnClassSkills } from '@/lib/skill-mix';
 import { DEFAULT_MOD_EXTRAS, modExtrasCacheSegment, modExtrasFromParams } from '@/lib/mod-extras';
 import { DEFAULT_QOL, qolCacheSegment, qolFromParams } from '@/lib/qol';
+import { DEFAULT_EXPLORATION, explorationCacheSegment, explorationFromParams } from '@/lib/exploration';
 import { baseGameCacheSegment, baseGameFromParams, baseGameModName } from '@/lib/base-game';
 import { itemRandoCacheSegment, parseItemRando } from '@/lib/item-rando';
 import { resolveStartingPresents, startingPresentsCacheSegment } from '@/lib/challenge/early-presents';
@@ -88,6 +89,8 @@ export async function GET(request: NextRequest) {
     // guard in /api/randomize) so the cache key resolves even if the link omits
     // raceMode=0. Outside weekly, raceMode defaults true.
     const raceMode = classBuild || weeklyParam || forgottenArts ? false : (searchParams.get('raceMode') !== '0');
+    // Same guard as /api/randomize: no exploration options for challenges.
+    const exploration = weeklyParam || forgottenArts ? DEFAULT_EXPLORATION : explorationFromParams(name => searchParams.get(name));
     const enemyShuffle = weeklyParam ? challengeRandomizesMonsters(weeklyKey) : searchParams.get('enemyShuffle') === '1';
     // Same guard as /api/randomize: no Open Acts for challenges.
     // Same guard as /api/randomize: a challenge plays its own Open Acts settings.
@@ -115,7 +118,8 @@ export async function GET(request: NextRequest) {
         + openActsCacheSegment(openActs) + mutationCacheSegment(customMutations) + skillPointsCacheSegment(skillPoints)
         + shuffleAmountCacheSegment(shuffleAmount) + modExtrasCacheSegment(extras) + baseGameCacheSegment(baseGame)
         + itemRandoCacheSegment(itemRando) + startingPresentsCacheSegment(startingPresents)
-        + ownClassSkillsCacheSegment(ownClassSkills) + leftOutCacheSegment(leftOutClasses) + qolCacheSegment(qol),
+        + ownClassSkillsCacheSegment(ownClassSkills) + leftOutCacheSegment(leftOutClasses) + qolCacheSegment(qol)
+        + explorationCacheSegment(exploration),
       classBuild?.code,
     );
     const zipBuffer = getCached(cacheKey);

@@ -7,6 +7,7 @@ import PagePicker, { MiniLayout } from '@/components/builder/PagePicker';
 import SkillPalette from '@/components/builder/SkillPalette';
 import ClassTreeCard from '@/components/ClassTreeCard';
 import { InstallInstructions } from './InstallInstructions';
+import TrackerLink from './TrackerLink';
 import type { BuilderCatalog } from '@/lib/builder/catalog';
 import {
   type BuildIssue,
@@ -161,7 +162,10 @@ export default function BuilderApp({ catalog }: { catalog: BuilderCatalog }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const shared = params.get('b');
-    if (!shared) return;
+    if (!shared) {
+      if (params.get('playtest') === '1') setOptions(o => ({ ...o, playtest: true }));
+      return;
+    }
     try {
       const [first, ...rest] = decodeClassBuildSet(shared, catalog.skills, treePages);
       setSpec(first);
@@ -308,7 +312,7 @@ export default function BuilderApp({ catalog }: { catalog: BuilderCatalog }) {
       const res = await fetch('/api/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classBuild: code, mutations: options.mutations, baseGame: options.baseGame }),
+        body: JSON.stringify({ classBuild: code, mutations: options.mutations, baseGame: options.baseGame, playtest: options.playtest }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Preview failed.');
@@ -717,10 +721,12 @@ export default function BuilderApp({ catalog }: { catalog: BuilderCatalog }) {
             </button>
           </div>
 
+          {isBuilt && built && <TrackerLink seed={built.seed} options={options} />}
+
           {isBuilt && built && (
             <div className="rounded-lg border border-[#3a1510] bg-[#0c0304] p-4">
               <h3 className="font-cinzel font-bold text-[11px] tracking-[0.18em] uppercase text-[#c8942a] mb-3">Install</h3>
-              <InstallInstructions seed={built.seed} raceMode={false} baseGame={options.baseGame} modName={built.modName || undefined} openActs={options.openActs} mutations={options.mutations} />
+              <InstallInstructions seed={built.seed} raceMode={false} baseGame={options.baseGame} modName={built.modName || undefined} openActs={options.openActs} mutations={options.mutations} playtest={options.playtest} />
             </div>
           )}
         </section>

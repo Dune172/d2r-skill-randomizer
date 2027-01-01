@@ -21,11 +21,14 @@ export default function OpenActsFields({
   value,
   onChange,
   raceMode = false,
+  idPrefix = '',
 }: {
   value: OpenActsSettings;
   onChange: (next: OpenActsSettings) => void;
   /** Race Mode ships one starter, which takes the typed name as is. */
   raceMode?: boolean;
+  /** The seed form and the Class Builder are both mounted: ids must differ or a label click lands on the other one. */
+  idPrefix?: string;
 }) {
   const update = (patch: Partial<OpenActsSettings>) => onChange(normalizeOpenActs({ ...value, ...patch }, raceMode));
 
@@ -46,7 +49,7 @@ export default function OpenActsFields({
       {/* Left: quest-item shuffle */}
       <div className="flex flex-col justify-start gap-3">
         <Checkbox
-          id="shuffleQuests"
+          id={`${idPrefix}shuffleQuests`}
           checked={value.shuffle}
           onChange={v => update({ shuffle: v })}
           label="Shuffle quest items (experimental)"
@@ -55,21 +58,21 @@ export default function OpenActsFields({
         {value.shuffle && (
           <div className="ml-1 pl-3 border-l-2 border-[#7a1010]/60 flex flex-col gap-2">
             <Checkbox
-              id="questBosses"
+              id={`${idPrefix}questBosses`}
               checked={value.bosses}
               onChange={v => update({ bosses: v })}
               label="Bosses can hold quest items"
               tooltip="Act bosses and named monsters in Acts I–III, such as Blood Raven, Radament and Duriel, can carry a quest item. It drops on every kill, so a lost item can be farmed again."
             />
             <Checkbox
-              id="questHints"
+              id={`${idPrefix}questHints`}
               checked={value.hints}
               onChange={v => update({ hints: v })}
               label="Hints"
               tooltip="The quest log and NPC dialogue say which act an item is in, e.g. “Khalim's Eye is somewhere in Act I.” Deckard Cain's gossip tells you how many of the items you need are in each act. Turn off to search with no hints."
             />
             <Checkbox
-              id="questSpoiler"
+              id={`${idPrefix}questSpoiler`}
               checked={value.spoiler}
               onChange={v => update({ spoiler: v })}
               label="Spoiler file"
@@ -93,13 +96,13 @@ export default function OpenActsFields({
         {value.acts.length > 0 && (
           <div className="ml-1 pl-3 border-l-2 border-[#7a1010]/60 mt-2 flex flex-col gap-2">
             <Checkbox
-              id="starterHardcore"
+              id={`${idPrefix}starterHardcore`}
               checked={value.hardcore}
               onChange={v => update({ hardcore: v })}
               label="Hardcore starters"
               tooltip="The starter characters are hardcore: one death and they're gone. Keep a copy of the .d2s files to start over."
             />
-            <label htmlFor="starterName" className="text-sm text-[#c8a870] flex flex-wrap items-center gap-2">
+            <label htmlFor={`${idPrefix}starterName`} className="text-sm text-[#c8a870] flex flex-wrap items-center gap-2">
               <span className="flex items-center">
                 Starter name
                 <Tip text={raceMode
@@ -107,7 +110,7 @@ export default function OpenActsFields({
                   : 'Your starter characters get this name plus a class tag, e.g. Swanny-Sorc, so the eight saves don’t collide. 2–15 letters, at most one - or _. Leave empty to use the class names. With friends, each player can generate the seed with their own name.'} />
               </span>
               <input
-                id="starterName"
+                id={`${idPrefix}starterName`}
                 type="text"
                 value={draft}
                 maxLength={15}

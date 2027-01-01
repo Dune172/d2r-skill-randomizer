@@ -18,7 +18,7 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: 'v0.385',
+    version: 'v0.386',
     date: 'March 2027',
     // Hidden until challenge 21 starts, so merging early reveals nothing.
     publishAt: '2027-03-01T08:00:00Z',
@@ -30,7 +30,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: 'v0.384',
+    version: 'v0.385',
     date: 'February 2027',
     // Hidden until challenge 20 starts, so merging early reveals nothing.
     publishAt: '2027-02-01T08:00:00Z',
@@ -39,6 +39,31 @@ export const CHANGELOG: ChangelogEntry[] = [
       'New mutation, Soulmates: bosses no longer lead a crowd. Their followers are bosses too, as tough as the leader and with the same loot',
       'New mutation, Lovestruck: every new character wears a Promise Ring with charges of Attract, which makes every nearby monster attack the one you pick. Repair it at a vendor to recharge it',
       'New mutation, Heartbreaker: monsters drop Hearts. Cube three for a Box of Chocolates, then cube the box for a random unique',
+    ],
+  },
+  {
+    version: 'v0.384',
+    date: 'January 2027',
+    tagline: 'Softer light on the winter snow, and race downloads keep the monsters secret',
+    notes: [
+      'The winter snow in Act I no longer glares around your character. The light you carry is dimmer and less shiny on it, and reaches just as far. Download your mod again to get it. Your character and skills stay the same',
+      'Race downloads no longer include enemy-shuffle.json, which listed where the shuffled monsters went. This covers every race, including Season Beta Race. The game itself plays the same',
+      'Fixed: the Open Acts checkboxes in the Class Builder did nothing when clicked. They changed the Random Seed form instead',
+      'The Class Builder now also warns you when Golem Mastery, Summon Resist, Enhanced Entropy or one of the Warlock’s demon skills has nothing to work with',
+      'Links you already shared make the same mod as before',
+    ],
+  },
+  {
+    version: 'v0.383',
+    date: 'January 2027',
+    tagline: 'Full Shuffle now shuffles monsters, item stats and quest items too, and the Generate page is shorter',
+    notes: [
+      'Full Shuffle, the preset the Generate page opens on, now shuffles everything: skill trees, monsters, item stats and quest items. To keep any of them normal, change it under More options',
+      'Fixed in the quest item shuffle: the Malus stand, Lam Esen’s Tome and the Viper and Gidbinn altars could stop being clickable while they still held an item you needed. The items stay where they were',
+      'The Generate page now shows the preset, the seed and the Generate button. Every other option is still there, under More options',
+      'A short list shows what your mod will contain: skills, monsters, XP, items, quest items, mutations, mercenaries and Race Mode. Anything that differs from the normal game is in gold',
+      'After you generate, one line names an odd skill in your mod, such as “Your Barbarian has Blizzard.” Race Mode and Mystery Box don’t show it, and the full trees stay closed until you open them',
+      'Links you already shared make the same mod as before',
     ],
   },
   {
