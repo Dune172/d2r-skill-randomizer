@@ -7,7 +7,8 @@ import { BOUNTY_KILLS } from '@/lib/bounties';
 import { spotPlace } from '@/lib/randomizer/clues';
 import { ENTRANCES } from '@/lib/randomizer/entrance-shuffle';
 import { NAMED_MONSTER_SLOTS } from '@/lib/randomizer/named-slots';
-import { ITEMS, LOCATIONS, type ItemCode } from '@/lib/randomizer/open-acts/pool';
+import { spotItemName } from '@/lib/randomizer/open-acts/book';
+import { ITEMS, LOCATIONS } from '@/lib/randomizer/open-acts/pool';
 import {
   EMPTY, LINK_URL, NO_NOTES, applyFacts, bountyTracked, doorChoices, doorOf, monstersInPlay, notesKey, parseTracker, questTracked, readNotes,
   relevantFacts, trackable, trackerParams, wantsLink,
@@ -120,7 +121,7 @@ function factText({ kind, key, value }: GameFact, { namedMonsters }: TrackerConf
     : namedMonsters && NAMED_MONSTER_SLOTS.some(s => s.superunique === spot.superunique) ? `the named monster in ${spotPlace(spot)}` : spot.name;
   return `${value === EMPTY ? 'No quest item' : cap(itemName(value))} from ${source}`;
 }
-const itemName = (code: string) => (ITEMS[code as ItemCode]?.name ?? 'quest item').replace(/^The /, '');
+const itemName = (code: string) => (spotItemName(code) ?? 'quest item').replace(/^The /, '');
 
 /** Polls the game link and hands over what it reports. Only drawn when the address asks for it. */
 function GameLink({ config, onFacts }: { config: TrackerConfig; onFacts: (facts: GameFact[]) => void }) {
@@ -295,7 +296,7 @@ export default function TrackerApp() {
                   choices={[
                     { value: EMPTY, label: 'Nothing' },
                     ...quest.needed.map(c => ({ value: c, label: ITEMS[c].name, group: 'Items you need' })),
-                    ...quest.others.map(c => ({ value: c, label: ITEMS[c].name, group: 'Other quest items' })),
+                    ...quest.others.map(c => ({ value: c, label: spotItemName(c) ?? c, group: 'Other quest items' })),
                   ]} />
               );
             }}

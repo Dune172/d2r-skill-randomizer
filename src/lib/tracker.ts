@@ -11,6 +11,7 @@ import { explorationFromParams, explorationParams, pickExploration, type Explora
 import { ACT5_GUESTS, ACT5_HOSTS, GUESTS, SPOTS_CLOSED_BY_GUESTS } from './randomizer/dungeon-guests';
 import { ENTRANCES, type Entrance } from './randomizer/entrance-shuffle';
 import { NAMED_MONSTER_SLOTS, type NamedMonsterSlot } from './randomizer/named-slots';
+import { BOOK, bookMoves, type SpotItem } from './randomizer/open-acts/book';
 import { scrollPinned } from './randomizer/open-acts/fill';
 import { DEFAULT_OPEN_ACTS, launchedPool, openActsFromParams, openActsToParams, withLaunchedPool, type OpenActsSettings } from './randomizer/open-acts/options';
 import { POOL_VERSIONS, activeLocations, cainRescued, fillerItems, keyItems, type ItemCode, type OpenActsOptions, type PoolLocation } from './randomizer/open-acts/pool';
@@ -58,14 +59,14 @@ export const questOptions = (c: TrackerConfig): OpenActsOptions => ({
 });
 
 /** The quest spots of these options, the items worth ticking off, and what else a spot can hold. Null without the shuffle. */
-export function questTracked(c: TrackerConfig): { spots: PoolLocation[]; needed: ItemCode[]; others: ItemCode[] } | null {
+export function questTracked(c: TrackerConfig): { spots: PoolLocation[]; needed: ItemCode[]; others: SpotItem[] } | null {
   if (!c.openActs.shuffle) return null;
   const opts = questOptions(c), keys = keyItems(opts);
   return {
     spots: activeLocations(opts),
     // With Cain rescued the Scroll of Inifuss never drops, so it isn't worth looking for.
     needed: keys.filter(k => !(k === 'bks' && cainRescued(opts))),
-    others: [...fillerItems(opts), ...(scrollPinned(opts) ? ['bks' as const] : [])].filter(i => !keys.includes(i)),
+    others: [...[...fillerItems(opts), ...(scrollPinned(opts) ? ['bks' as const] : [])].filter(i => !keys.includes(i)), ...(bookMoves(opts) ? [BOOK.code] : [])],
   };
 }
 

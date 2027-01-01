@@ -16,6 +16,7 @@ import { load, root } from './load-ts.mjs';
 const { ENTRANCES } = load('src/lib/randomizer/entrance-shuffle.ts');
 const { NAMED_MONSTER_SLOTS } = load('src/lib/randomizer/named-slots.ts');
 const { ITEMS, LOCATIONS } = load('src/lib/randomizer/open-acts/pool.ts');
+const { BOOK } = load('src/lib/randomizer/open-acts/book.ts');
 const { EMPTY } = load('src/lib/tracker.ts');
 
 /** How far from its chest or boss an item may land, and how long after. */
@@ -65,8 +66,9 @@ export function readMod(modDir) {
     return {
       slot: s.superunique, areas: s.areas, row: ids.get(id),
       monster: nameOf.get(uniques.find(r => r.Superunique === s.superunique).Name),
-      moved: /^d2rr_[ns]\d+$/.test(id), // a row of its own: nothing else in the game uses it
-      alone: ids.has(`${id}m`), // and its pack has another, so the row is the leader
+      moved: /^d2rr_[bns]\d+$/.test(id), // a row of its own: nothing else in the game uses it
+      // and its pack has another, so the row is the leader (d2rr_b: the Book of Skill's carrier)
+      alone: ids.has(`${id}m`) || /^d2rr_b/.test(id),
     };
   });
   const objectIds = new Map(read('objects.txt').map(r => [r.Class, Number(r['*ID'])]));
@@ -129,7 +131,7 @@ export function factsFrom(events, mod, now = Infinity) {
       if (spot) sources.push({ id: spot.id, at, x: e.x, y: e.y, item: leader || spot.boss || e.su ? undefined : 'unsure' });
     } else if (e.ev === 'drop' || e.ev === 'pickup' || e.ev === 'carry') {
       const code = itemCodes[e.classId];
-      if (!Object.hasOwn(ITEMS, code)) continue;
+      if (!Object.hasOwn(ITEMS, code) && code !== BOOK.code) continue;
       if (e.ev === 'drop') place(at, code, e);
       else if (carried(e.where)) {
         if (e.ev === 'pickup' && !placed.has(code)) place(at, code); // handed straight over

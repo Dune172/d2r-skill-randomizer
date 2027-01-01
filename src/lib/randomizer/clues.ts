@@ -60,7 +60,12 @@ export function spotPlace(loc: PoolLocation): string {
 /** Dead ends: a player loses nothing by leaving them out. Every other quest spot is on the way. */
 const SKIPPABLE = new Set([...ENTRANCES.map(e => e.dungeonName), 'Tristram', "Radament's Lair", 'the Kurast Sewers']);
 
-export interface QuestPlacement { placements: ReadonlyMap<LocationId, ItemCode>; opts: OpenActsOptions }
+export interface QuestPlacement {
+  placements: ReadonlyMap<LocationId, ItemCode>;
+  opts: OpenActsOptions;
+  /** Another monster has Radament's quest (book.ts), so the quest's end says nothing about his lair. */
+  bookMoved?: boolean;
+}
 
 /** With Cain rescued his stones are open, and the Scroll's spot drops nothing. */
 const startItems = (opts: OpenActsOptions): ItemCode[] =>
@@ -355,7 +360,7 @@ export function townGossip({ seed, quest, doors, danger, vanilla, cain, bounty }
       const texts = mine.map(hint => hint(p)), keys = [...p.keys];
       // A line that goes away with a quest suits the hint about that quest's place, for whoever has it.
       for (const [ends, own] of Object.entries(p.untilDone) as [RetiringQuest, readonly string[]][]) {
-        const stop = stops.find(RETIRES[ends]), text = stop && nudge(stop)(p);
+        const stop = ends === 'radament' && quest?.bookMoved ? undefined : stops.find(RETIRES[ends]), text = stop && nudge(stop)(p);
         if (text && texts.includes(text)) for (const key of own) lines[key] = text;
         else keys.push(...own);
       }

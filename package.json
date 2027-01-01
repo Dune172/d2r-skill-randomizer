@@ -30,6 +30,7 @@
     "test:entrances": "node --test scripts/verify-entrance-shuffle.mjs",
     "test:guests": "node --test scripts/verify-dungeon-guests.mjs",
     "test:dungeonlevels": "node --test scripts/verify-dungeon-levels.mjs",
+    "test:book": "node --test scripts/verify-book-of-skill.mjs",
     "test:tree": "node --test scripts/verify-inifuss-tree.mjs",
     "start": "VIPS_CONCURRENCY=2 UV_THREADPOOL_SIZE=4 next start"
   },

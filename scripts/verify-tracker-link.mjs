@@ -20,6 +20,7 @@ const { ENTRANCES } = load('src/lib/randomizer/entrance-shuffle.ts');
 const { NAMED_MONSTER_SLOTS } = load('src/lib/randomizer/named-slots.ts');
 const { ITEMS, activeLocations } = load('src/lib/randomizer/open-acts/pool.ts');
 const { normalizeOpenActs } = load('src/lib/randomizer/open-acts/options.ts');
+const { BOOK } = load('src/lib/randomizer/open-acts/book.ts');
 const t = load('src/lib/tracker.ts');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tracker-link-'));
@@ -50,7 +51,7 @@ const config = {
 };
 assert.equal(config.crossActs, process.env.MOD_DIR ? config.crossActs : process.env.CROSS_ACTS === '1');
 const spots = activeLocations({ startWithCube: quest.startWithCube, bossLocations: quest.bossesHoldItems, openActs: quest.openActs, pool: quest.poolVersion });
-const itemByName = new Map(Object.values(ITEMS).map(i => [i.name, i.code]));
+const itemByName = new Map([...Object.values(ITEMS), BOOK].map(i => [i.name, i.code]));
 
 const classId = code => {
   let n = 0;

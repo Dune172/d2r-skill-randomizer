@@ -81,6 +81,7 @@ import { seasonDateFor, seasonFilesForNow } from '@/lib/seasons/overlay';
 import { openActsSavepath, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
 import { buildOpenActsFiles, runOpenActsShuffle, shuffleOptions, type StarterItem } from '@/lib/randomizer/open-acts/generate';
 import type { OpenActsShuffle } from '@/lib/randomizer/open-acts/fill';
+import { moveBook, type BookSpot } from '@/lib/randomizer/open-acts/book';
 import { ApModeOptions, ApManifest, ApTables, applyApCharstats, applyApTables, buildApLayoutFiles, buildApManifest } from '@/lib/randomizer/ap-mode';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -918,7 +919,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     reserved: new Set([...(hasMutation(mutationIds, 'krampus') ? KRAMPUS_SPAWNS.map(s => s.superunique) : []), ...(guestTables ? SPOTS_CLOSED_BY_GUESTS : [])]),
   }) : null;
   // The act each copied monster now lives in, which its scaling goes by.
-  const destinationActs = namedMonsters || dungeonLevels
+  let destinationActs = namedMonsters || dungeonLevels
     ? new Map([...(enemies?.destinationActs ?? []), ...(dungeonLevels?.destinationActs ?? []), ...(namedMonsters?.destinationActs ?? [])])
     : enemies?.destinationActs;
   // Remap Skill1–8 numeric IDs to match the new row positions in skills.txt
@@ -955,6 +956,17 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     openActsShuffle = runOpenActsShuffle(seed, openActs, startingHoradricCube, {
       objects: openActsObjects, monstats: monstatsSrc, superuniques: suSrc, treasureclass: tcSrc,
     }, ap?.questShuffle);
+  }
+  // The Book of Skill: another named monster carries Radament's quest. Archipelago rooms
+  // place their own items, so there it stays.
+  let book: BookSpot | null = null;
+  if (openActsShuffle && !ap) {
+    const graphics = monsterGraphics ?? readMonsterGraphics();
+    book = moveBook(seed, openActsShuffle, shuffleOptions(openActs, startingHoradricCube), { monstats: monstatsSrc, superuniques: suSrc, graphics });
+    if (book) {
+      monsterGraphics = graphics;
+      destinationActs = new Map([...(destinationActs ?? []), [book.id, book.location.act]]);
+    }
   }
 
   // Step 11d: mutations (the challenge's set, or the player's picks)
@@ -1090,6 +1102,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       ...(enemies?.manifest.profiles.map(p => ({ id: p.id, source: p.source })) ?? []),
       ...(dungeonLevels?.copies ?? []),
       ...(namedMonsters?.copies ?? []),
+      ...(book ? [{ id: book.id, source: book.source }] : []),
       ...auras.flatMap(a => a.copyOf ? [{ id: a.monster, source: a.copyOf }] : []),
     ];
     if (copies.length && !baseGame) {
@@ -1291,7 +1304,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     return { name: target.name, act: move?.slot.act ?? target.act, place: move?.slot.place ?? target.place, moved: !!move };
   }) : [];
   const quest = openActsShuffle && openActs.hints
-    ? { placements: openActsShuffle.placements, opts: shuffleOptions(openActs, startingHoradricCube) } : null;
+    ? { placements: openActsShuffle.placements, opts: shuffleOptions(openActs, startingHoradricCube), bookMoved: !!book } : null;
   // Read from the finished tables, so the hints about danger count every shuffle above.
   const cain = cainClues({
     seed, clues: exploration.clues, bounty, doors: entranceLinks, quest,
@@ -1305,7 +1318,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   const openActsFiles = buildOpenActsFiles({
     dialogue: { ...gossip?.lines, ...cain },
     cainRoad: gossip?.cainRoad,
-    dataDir: DATA_DIR, seed, modName, savepath, settings: openActs, shuffle: openActsShuffle,
+    dataDir: DATA_DIR, seed, modName, savepath, settings: openActs, shuffle: openActsShuffle, book,
     questLines: entranceLinks ? ENTRANCE_QUEST_LINES : undefined,
     bossNames: namedSpots && new Map(namedSpots.map(s => [s.superunique, `${s.monster}, in ${s.place}`])),
     // An Archipelago slot plays one class: only its character is made.

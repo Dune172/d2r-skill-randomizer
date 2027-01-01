@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { CLASS_DEFS } from '../config';
+import { BOOK, bookDialogue, bookQuestLines, type BookSpot } from './book';
 import { applyOpenActsShuffle, hostModes, type OpenActsTables, type Table } from './apply';
 import { shuffleFromPlacement, shuffleOpenActs, type OpenActsShuffle } from './fill';
 import { CAIN_GOSSIP_KEYS, applyDialogue, applyHints, dialogueStrings, hintStrings, neutralStrings, type QuestString } from './hints';
@@ -47,6 +48,8 @@ export interface OpenActsFilesInput {
   savepath: string;
   settings: OpenActsSettings;
   shuffle: OpenActsShuffle | null;
+  /** Who carries the Book of Skill, when it moved (book.ts). */
+  book?: BookSpot | null;
   startWithCube: boolean;
   /**
    * Named monster shuffle: superunique key → who is there now and where ("Rakanishu, in the
@@ -115,6 +118,7 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
     const raw = fs.readFileSync(path.join(input.dataDir, 'local', 'strings', 'quests.json'), 'utf-8');
     const entries = JSON.parse(raw.replace(/^﻿/, '')) as QuestString[];
     if (input.questLines) applyHints(entries, input.questLines);
+    if (input.book) applyHints(entries, bookQuestLines(input.book, settings.hints));
     if (shuffle) applyHints(entries, settings.hints ? hintStrings(shuffle.manifest) : neutralStrings(input.startWithCube, new Set(shuffle.placements.values())));
     // Same layout as the game's file: BOM, CRLF, 2-space indent.
     files.questsJson = '﻿' + JSON.stringify(entries, null, 2).replace(/\n/g, '\r\n');
@@ -126,6 +130,7 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
     const vo = JSON.parse(voRaw.replace(/^﻿/, '')) as QuestString[];
     const lines = {
       ...(shuffle ? dialogueStrings(settings.hints ? shuffle.manifest : null, new Set(shuffle.placements.values()), settings.pool) : {}),
+      ...(input.book ? bookDialogue(input.book, settings.hints) : {}),
       ...input.dialogue,
     };
     if (input.cainRoad) for (const key of CAIN_GOSSIP_KEYS) if (lines[key]) lines[key] += ` ${input.cainRoad}`;
@@ -138,7 +143,10 @@ export function buildOpenActsFiles(input: OpenActsFilesInput): OpenActsFiles {
         bossesHoldItems: settings.bosses,
         startWithCube: input.startWithCube,
         ...(settings.pool && settings.pool > 1 ? { poolVersion: settings.pool } : {}),
-        playthrough: shuffle.manifest.map(m => ({
+        playthrough: [
+          ...shuffle.manifest,
+          ...(input.book ? [{ sphere: input.book.sphere, itemName: BOOK.name, key: false, act: input.book.location.act, location: input.book.location.id, locationName: input.book.location.name }] : []),
+        ].map(m => ({
           sphere: m.sphere, item: m.itemName, key: m.key, act: m.act, location: bossName(input.bossNames, m.location) ?? m.locationName,
         })),
       }, null, 2);

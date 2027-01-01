@@ -62,6 +62,7 @@ Go/no-go for `src/lib/randomizer/named-monsters.ts` and `entrance-shuffle.ts`, o
 5. Talk to **Cain** in the Rogue Encampment, choose Talk, then his gossip, a few times. The subtitles list seven bounties and say where doors lead (C1, by eye; the voice still speaks the old lines).
    On a site mod with quest items shuffled (C2, not played yet): ask Akara, Kashya and Cain twice each, step out of town and back, and ask again. Expect the same line twice, a hint from each, a possible new line after the trip, and Cain's whole subtitle, his advice at the end included, on screen.
    On a site mod with the Expedition preset and dungeon entrances **off** (C3, not played yet): Cain's spare lines say where named monsters went, doors keep their normal names, and with `&live=1` the tracker lists no doors. Quest spots without a quest item drop one piece of armor: try the Moldy Tome and one chest.
+   On a site mod with quest items shuffled and bosses holding them (B1, not played yet): kill the monster that `quest-shuffle.json` lists with the Book of Skill. Expect one Book beside it, a skill point when you read it, Atma's reward, and no Book from its pack. Then kill Radament: no Book, and no crash entering his lair. Do B1 once in Act I before visiting Atma.
 6. Save and exit, load Explorer in **Hell**, enter one door again and kill Pindleskin in the Cold Plains (E9, H1).
 7. Quit D2R. The grades print and are saved in `logs/`.
 

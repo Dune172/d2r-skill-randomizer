@@ -60,6 +60,8 @@ async function build(seed, extra = {}) {
   const text = name => JSON.parse([...files].find(([k]) => k.endsWith(`/strings/${name}`))[1].toString('utf8').replace(/^\uFEFF/, ''));
   return { files, table, json, text };
 }
+/** They say which act the Book of Skill is in, and who can carry it depends on who lives where. */
+const BOOK_LINES = ['qstsa2q11', 'qstsa2q12', 'A2Q1InitAtma'];
 const changed = (a, b) => [...new Set([...a.files.keys(), ...b.files.keys()])]
   .filter(k => !a.files.has(k) || !b.files.has(k) || !a.files.get(k).equals(b.files.get(k))).map(k => k.split('/').pop()).sort();
 
@@ -110,8 +112,12 @@ test('Expedition: every copy is scaled, playable and named in the spoilers', asy
     const report = on.json('exploration.json').namedMonsters;
     assert.ok(report.length >= 20, `${report.length} moved`);
     // Same trees and quest items: only monsters differ.
-    for (const f of ['skills.txt', 'charstats.txt', 'objects.txt', 'treasureclassex.txt', 'levels.txt', 'quests.json', 'vo.json'])
+    for (const f of ['skills.txt', 'charstats.txt', 'objects.txt', 'treasureclassex.txt', 'levels.txt'])
       assert.ok(!changed(plain, on).includes(f), `${f} changed`);
+    for (const f of ['quests.json', 'vo.json']) {
+      const [a, b] = [plain, on].map(m => m.text(f).filter(e => !BOOK_LINES.includes(e.Key)));
+      assert.deepEqual(a, b, f);
+    }
 
     for (const s of NAMED_MONSTER_SLOTS) {
       const row = su.get(s.superunique), was = su0.get(s.superunique), m = mon.get(row.Class);
@@ -224,7 +230,7 @@ test('entrances compose with the monster shuffle, quest hunt, mutations and base
   assert.deepEqual(spots(both), spots(plain));
   const lines = m => new Map(m.text('quests.json').map(s => [s.Key, s.enUS]));
   const [p, q] = [lines(plain), lines(both)];
-  for (const [key, text] of q) if (text !== p.get(key)) assert.equal(text, ENTRANCE_QUEST_LINES[key], key);
+  for (const [key, text] of q) if (text !== p.get(key) && !BOOK_LINES.includes(key)) assert.equal(text, ENTRANCE_QUEST_LINES[key], key);
   // Krampus's names and the door text share one file.
   assert.ok(krampus.text('monsters.json').some(s => s.id === 42000));
 });
