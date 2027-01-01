@@ -4,7 +4,7 @@
  */
 
 import { FORGOTTEN_ARTS } from './forgotten-arts';
-import { OCTOBER_2026_CHALLENGE, DECEMBER_2026_CHALLENGE } from '../challenge/week';
+import { OCTOBER_2026_CHALLENGE, DECEMBER_2026_CHALLENGE, MARCH_2027_CHALLENGE } from '../challenge/week';
 
 export interface MutationDef {
   /** Slug used as the image filename: public/mutations/{id}.webp */
@@ -165,6 +165,31 @@ export const MUTATIONS: Record<number, MutationDef> = {
       'burst into a frost nova when they die. Every monster\'s cold attacks pierce 10 of ' +
       'your cold resistance.',
   },
+  22: {
+    id: 'holy-cow',
+    name: 'Holy Cow',
+    emoji: '🐄',
+    description:
+      'The act bosses have been turned into cows, but they kept every spell. Andariel still sprays poison, ' +
+      'Duriel still charges, and Mephisto, Diablo and Baal still cast their full arsenals. Most named ' +
+      'superuniques are cows now too, each leading a herd.',
+  },
+  23: {
+    id: 'hunting-season',
+    name: 'Hunting Season',
+    emoji: '🏹',
+    description:
+      'Bows, crossbows, javelins and throwing weapons deal 50% more damage. Beasts (quill rats, spiders, ' +
+      'bats, yetis, cows and more) have 50% more life, give double experience and drop champion-grade loot.',
+  },
+  24: {
+    id: 'soulmates',
+    name: 'Soulmates',
+    emoji: '💘',
+    description:
+      'Bosses no longer lead a crowd. They bring more bosses: every follower is as tough as its leader, ' +
+      'shares its strength, speed and elemental damage, and drops a boss\'s loot. This goes for random and named bosses.',
+  },
   18: {
     id: 'band-of-brothers',
     name: 'Band of Brothers',
@@ -205,6 +230,11 @@ export const EXCLUSIVE_MUTATION_PAIRS: ReadonlyArray<readonly [number, number]> 
   // House Always Wins removes all weapon drops, leaving the hero hireling with
   // nothing to swing.
   [18, 9],
+  // Both multiply weapon damage (Titan's Grip x2 on stat-requirement weapons,
+  // Hunting Season x1.5 on ranged ones): stacked, bows would deal triple.
+  [23, 11],
+  // Three times the boss packs, each of them all bosses.
+  [24, 17],
 ];
 
 /**
@@ -316,10 +346,13 @@ export function getActiveMutations(weekNumber: number): MutationDef[] {
  * Authored calendar events do not rewrite the historical rotation.
  * December 2026 is Dead Reckoning, Krampus Is Coming and Cold Snap. Krampus runs
  * before Cold Snap; he is Cold Enchanted either way.
+ * March 2027 is Holy Cow, Hunting Season and The Horde. Holy Cow runs first: Hunting
+ * Season counts its cow superuniques as beasts.
  */
 export function getMutationIds(challenge: number): readonly number[] {
   if (challenge === OCTOBER_2026_CHALLENGE) return [19, 15, 14];
   if (challenge === DECEMBER_2026_CHALLENGE) return [13, 20, 21];
+  if (challenge === MARCH_2027_CHALLENGE) return [22, 23, 5];
   if (!Number.isInteger(challenge) || challenge < 1) return [];
   return WEEKLY_MUTATIONS[(challenge - 1) % WEEKLY_MUTATIONS.length];
 }
@@ -328,5 +361,6 @@ export function getMutationIds(challenge: number): readonly number[] {
 export function getWeekName(weekNumber: number): string {
   if (weekNumber === OCTOBER_2026_CHALLENGE) return 'Return to Tristram';
   if (weekNumber === DECEMBER_2026_CHALLENGE) return 'Krampusnacht';
+  if (weekNumber === MARCH_2027_CHALLENGE) return 'The Stampede';
   return WEEK_NAMES[(weekNumber - 1) % WEEK_NAMES.length];
 }

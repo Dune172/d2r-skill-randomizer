@@ -32,6 +32,7 @@ export interface ZipContents {
   propertiesTxt?: string;         // cosmetic spell synergy tooltip properties
   missileGraphicsJson?: string;    // hd/missiles/missiles.json with entries for those projectiles
   hdAnimations?: Map<string, Buffer>; // state machines with their skills.txt rows moved, paths under data/
+  monseqTxt?: string;              // monster sequences rewritten for cow bodies (Holy Cow)
   missilesTxt?: string;            // private, owner-scaled projectiles for relocated enemies
   uniqueitemsTxt?: string;          // uniqueitems with Teleport Staff added
   setItemsTxt?: string;             // setitems.txt, skill-remapped (and rerolled with item randomization)
@@ -56,7 +57,7 @@ export interface ZipContents {
   monumodTxt?: string;              // monumod.txt — Aura Enchanted off; Cold Snap's Cold Enchanted weights
   monpropTxt?: string;              // monprop.txt — superunique auras; Cold Snap, Krampus
   monpetTxt?: string;               // monpet.txt — Bind Demon rows for the shuffle's and the aura copies
-  monsterStringsJson?: string;      // monsters string table with Krampus's name
+  monsterStringsJson?: string;      // monsters string table with Krampus's name or Soulmates' partner names
   mutationAssets?: Map<string, Buffer>; // mutation HD files (Krampus unit), paths under data/
   gambleTxt?: string;               // gamble.txt — comprehensive gamble pool (House Always Wins only)
   animDataD2?: Buffer;              // animdata.d2 with Warlock A1/A2 records synced to their COFs
@@ -173,6 +174,9 @@ export function buildZip(contents: ZipContents): Buffer {
     [`${xl}/properties.txt`, contents.propertiesTxt],
   ]) {
     if (value) zip.addFile(`${d}/data/${relativePath}`, str(value));
+  }
+  if (contents.monseqTxt) {
+    zip.addFile(`${d}/data/${xl}/monseq.txt`, str(contents.monseqTxt));
   }
   if (contents.missilesTxt) {
     zip.addFile(`${d}/data/${xl}/missiles.txt`, str(contents.missilesTxt));

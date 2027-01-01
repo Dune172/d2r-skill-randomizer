@@ -33,7 +33,28 @@ It is also played with Open Acts (`challengeOpenActs`) and fully random item sta
 (`challengeItemRando` in `src/lib/challenge/rules.ts`).
 
 Like October's override, December's doesn't replace the rotation slot it would have
-used (slot 17, The Long Rot); January carries on with slot 18.
+used (slot 17, The Long Rot); January carries on with slot 18, Ruin.
+
+March 1–31, 2027 is **Challenge 21: The Stampede**, seed **28077**
+(`MARCH_2027_CHALLENGE`), in place of rotation slot 20, The Warband. Built in September
+for November 2026, never merged, and nearly swapped in for January's Ruin; a finished
+Ruin run settled that. Its changelog entry is hidden until March 1 (`publishAt`).
+
+- Holy Cow (new, challenge-only): the act bosses become cows but keep their own AI,
+  stats and every spell (skill modes moved onto the cow's A1/A2, scripted sequences in
+  `monseq.txt` rewritten onto cow animations; skill slots never reordered). They wear
+  the Cow King model. Superuniques outside the quest scripts become cow clones of their
+  own class: same level, life, loot and enchantments, cow melee AI, bovine creature
+  type, and their packs become herds. The Countess stays herself: the game gives her a
+  special AI state. `src/lib/randomizer/mutations/holy-cow.ts`.
+- Hunting Season (new, challenge-only): bows, crossbows, javelins and throwing weapons
+  +50% damage; beasts (by MonType, the cow clones included) +50% life, double
+  experience and champion-grade normal loot. It can't run with Titan's Grip.
+- The Horde (existing).
+
+Verification: `npm run test:stampede`. All five boss spell kits were played on a cow
+body in September 2026, on early superuniques. **The real act-boss fights, their quests,
+and the cow herds have not been seen in game.**
 
 November becomes Challenge 17; subsequent challenges use successive calendar
 months and the existing mutation rotation. The October override doesn't replace

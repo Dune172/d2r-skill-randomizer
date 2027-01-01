@@ -37,6 +37,8 @@ import { buildZip } from '@/lib/zip-builder';
 import { loadPatchedAnimAssets } from '@/lib/anim/anim-assets';
 import { scaleMonstats } from '@/lib/randomizer/players-scaler';
 import { randomizeEnemies, finalizeEnemyManifest } from '@/lib/randomizer/enemy-randomizer';
+import { addMonsterStrings } from '@/lib/monster-strings';
+import { PARTNER_NAMES } from '@/lib/randomizer/mutations/soulmates';
 import { addMonsterCopyPetRows, type MonsterCopy } from '@/lib/randomizer/monster-pets';
 import { remapMonstatsSkillIds, stripSubstitutedHirelingSkills, stripSubstitutedMonsterSkills } from '@/lib/randomizer/monstats-skill-remapper';
 import { addMercenarySkillCopies, pointMercenaryMonstatsAtCopies, pointMissilesAtCopies, pointMonstersAtCopies, type MercSkillCopy } from '@/lib/randomizer/merc-skill-copies';
@@ -847,7 +849,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   const monstatsSrc = txt('monstats.txt');
   const summonIds = new Set(skills.flatMap(s => s.summon ? [s.summon] : []));
   // One shared levels table, so density mutations compose with spawn rewrites.
-  const levelsSrc = enemyShuffle || hasMutation(mutationIds, 'court-of-kings')
+  const levelsSrc = enemyShuffle || hasMutation(mutationIds, 'court-of-kings') || hasMutation(mutationIds, 'soulmates')
     ? txt('levels.txt') : null;
   const enemies = enemyShuffle && levelsSrc ? randomizeEnemies(
     seed, monstatsSrc, levelsSrc, txt('monstats2.txt'), txt('missiles.txt'),
@@ -911,9 +913,11 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   let mutationItemStatCostTxt: string | undefined;
   let mutationPropertiesTxt: string | undefined;
   let monsterStringsJson: string | undefined;
+  let monseqTxt: string | undefined;
   let mutationAssets: Map<string, Buffer> | undefined;
-  // monster id → HD token. The enemy shuffle's map when it ran; Krampus needs one either way.
+  // monster id → HD token. The enemy shuffle's map when it ran; Krampus, Holy Cow and Soulmates need one either way.
   let monsterGraphics: Record<string, string> | undefined = enemies?.graphics;
+  const mutationCopies: MonsterCopy[] = [];
 
   if (mutationIds.length) {
     const expSrc = txt('experience.txt');
@@ -935,7 +939,10 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     // The present's "cube it" tooltip line: a text-only stat and its property.
     const itemstatcostSrc = krampus ? txt('itemstatcost.txt') : null;
     const propertiesSrc = krampus ? txt('properties.txt') : null;
-    if (krampus && !monsterGraphics) monsterGraphics = readMonsterGraphics();
+    // Holy Cow moves the act bosses' scripted sequences onto cow animations.
+    const monseqSrc = hasMutation(mutationIds, 'holy-cow') ? txt('monseq.txt') : null;
+    const soulmates = hasMutation(mutationIds, 'soulmates');
+    if ((krampus || monseqSrc || soulmates) && !monsterGraphics) monsterGraphics = readMonsterGraphics();
 
     applyMutations(mutationIds, {
       weekNumber,
@@ -959,9 +966,12 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       presentCount:  opts.startingPresents ?? 1,
       ...(cubemainSrc && itemtypesSrc ? { cubemain: cubemainSrc, itemtypes: itemtypesSrc } : {}),
       ...(itemstatcostSrc && propertiesSrc ? { itemstatcost: itemstatcostSrc, properties: propertiesSrc } : {}),
+      ...(monseqSrc ? { monseq: monseqSrc } : {}),
       monsterGraphics,
+      monsterCopies: mutationCopies,
     });
 
+    if (monseqSrc) monseqTxt = serializeTxtFile(monseqSrc.headers, monseqSrc.rows);
     if (cubemainSrc) mutationCubemainTxt = serializeTxtFile(cubemainSrc.headers, cubemainSrc.rows);
     if (itemtypesSrc) itemtypesTxt = serializeTxtFile(itemtypesSrc.headers, itemtypesSrc.rows);
     if (itemstatcostSrc) mutationItemStatCostTxt = serializeTxtFile(itemstatcostSrc.headers, itemstatcostSrc.rows);
@@ -979,6 +989,10 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
       // The Wrapped Present's inventory art ships even when the unit is stale.
       mutationAssets = new Map([...(unit ?? []), ...presentAssetFiles()]);
       monsterStringsJson = monsterStringsWithKrampus(KRAMPUS_NAME_KEY, KRAMPUS_HELPER_KEY);
+    }
+
+    if (soulmates) {
+      monsterStringsJson = addMonsterStrings(PARTNER_NAMES.map((n, i) => ({ id: 42010 + i, ...n })), monsterStringsJson);
     }
 
     // Re-serialize charstats (may have been modified by Hyperdrive/Hollow Shell)
@@ -1024,6 +1038,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     // bound (monster-pets.ts). Base-game tables have no bind rows, so nothing to add there.
     const copies: MonsterCopy[] = [
       ...(enemies?.manifest.profiles.map(p => ({ id: p.id, source: p.source })) ?? []),
+      ...mutationCopies,
       ...auras.flatMap(a => a.copyOf ? [{ id: a.monster, source: a.copyOf }] : []),
     ];
     if (copies.length && !baseGame) {
@@ -1296,6 +1311,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     propertiesTxt,
     itemGraphicsJson,
     uniqueGraphicsJson,
+    monseqTxt,
     missilesTxt,
     missileGraphicsJson: enemies?.manifest.projectiles.length
       ? buildMissileGraphics(enemies.manifest.projectiles) : undefined,

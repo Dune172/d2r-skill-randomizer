@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.383',
+    date: 'March 2027',
+    // Hidden until challenge 21 starts, so merging early reveals nothing.
+    publishAt: '2027-03-01T08:00:00Z',
+    tagline: 'March’s challenge is The Stampede: the act bosses are cows, and they kept their spells',
+    notes: [
+      'New mutation, Holy Cow: the act bosses are cows that still fight with all their own spells. Most named superuniques are cows too, each leading a herd',
+      'New mutation, Hunting Season: bows, crossbows, javelins and throwing weapons deal 50% more damage. Beasts have 50% more life, give double experience and drop champion-grade loot',
+      'The third mutation is The Horde, with its much bigger packs',
+    ],
+  },
+  {
     version: 'v0.382',
     date: 'January 2027',
     tagline: 'The Generate page now opens on Full Shuffle, so your first mod shuffles every class and lets you preview the trees',

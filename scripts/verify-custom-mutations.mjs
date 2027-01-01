@@ -49,8 +49,9 @@ const {
 
 test('every registry mutation but the challenge-only ones is pickable', () => {
   const all = Object.keys(MUTATIONS).map(Number).sort((a, b) => a - b);
-  // Forgotten Arts (19), Krampus Is Coming (20) and Cold Snap (21) are challenge-only.
-  assert.deepEqual(PICKABLE_MUTATION_IDS, all.filter(id => ![19, 20, 21].includes(id)));
+  // Forgotten Arts (19), Krampus Is Coming (20), Cold Snap (21), Holy Cow (22),
+  // Hunting Season (23) and Soulmates (24) are challenge-only.
+  assert.deepEqual(PICKABLE_MUTATION_IDS, all.filter(id => ![19, 20, 21, 22, 23, 24].includes(id)));
   for (const id of PICKABLE_MUTATION_IDS) {
     assert.ok(fs.existsSync(path.join(root, 'public/mutations', `${MUTATIONS[id].id}.webp`)), `image for ${id}`);
   }

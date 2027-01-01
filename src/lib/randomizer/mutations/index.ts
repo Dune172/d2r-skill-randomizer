@@ -23,7 +23,11 @@ import { applyCourtOfKings } from './court-of-kings';
 import { applyBandOfBrothers } from './band-of-brothers';
 import { applyKrampus } from './krampus';
 import { applyColdSnap } from './cold-snap';
+import { applyHolyCow } from './holy-cow';
+import { applyHuntingSeason } from './hunting-season';
+import { applySoulmates } from './soulmates';
 import { assertNoFractionalCells } from './util';
+import type { MonsterCopy } from '../monster-pets';
 
 export { getActiveMutations };
 
@@ -60,11 +64,15 @@ export interface MutationContext {
   /** itemstatcost.txt and properties.txt — loaded only when Krampus Is Coming is active (the present's tooltip hint). */
   itemstatcost?: { headers: string[]; rows: string[][] };
   properties?:   { headers: string[]; rows: string[][] };
+  /** monseq.txt (monster animation sequences) — loaded only when Holy Cow is active. */
+  monseq?:       { headers: string[]; rows: string[][] };
   /**
-   * hd/character/monsters.json (monster id → HD token), mutable. Krampus adds his
-   * rows here; the generator ships it whenever it is present.
+   * hd/character/monsters.json (monster id → HD token), mutable. Krampus, Holy Cow
+   * and Soulmates add their rows here; the generator ships it whenever it is present.
    */
   monsterGraphics?: Record<string, string>;
+  /** Monster rows a mutation copied, so Bind Demon can still take them (monster-pets.ts). */
+  monsterCopies?: MonsterCopy[];
 }
 
 type ApplyFn = (ctx: MutationContext) => void;
@@ -89,6 +97,9 @@ const APPLY_FNS: Record<number, ApplyFn> = {
   18: applyBandOfBrothers,
   20: applyKrampus,
   21: applyColdSnap,
+  22: applyHolyCow,
+  23: applyHuntingSeason,
+  24: applySoulmates,
   // Forgotten Arts (19) needs final skill IDs and art assets: the route applies it last.
 };
 
@@ -176,7 +187,7 @@ export function applyMutations(ids: readonly number[], ctx: MutationContext): vo
   // misreads a decimal cell as a much larger number. Vanilla data has no bare
   // decimal cells, so any match here is a mutation bug.
   for (const [name, file] of Object.entries(ctx) as [string, MutationContext[keyof MutationContext]][]) {
-    if (!file || typeof file !== 'object' || name === 'monsterGraphics' || !('headers' in file)) continue;
+    if (!file || typeof file !== 'object' || name === 'monsterGraphics' || name === 'monsterCopies' || !('headers' in file)) continue;
     if (typeof file.headers === 'string' || typeof file.rows === 'string') continue;
     assertNoFractionalCells(`${name}.txt`, file.headers, file.rows);
   }
