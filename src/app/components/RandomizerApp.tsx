@@ -10,6 +10,7 @@ import { pickRaceClassName } from '@/lib/classes';
 import type { PreviewData } from '@/lib/randomizer/types';
 import { generateMod } from '@/lib/generate-mod';
 import AdUnit from './AdUnit';
+import PlaytestNote from './PlaytestNote';
 import TrackerLink from './TrackerLink';
 import { DEFAULT_OPEN_ACTS, openActsFromParams, openActsToParams, type OpenActsSettings } from '@/lib/randomizer/open-acts/options';
 import { encodeMutationParam, parseMutationParam } from '@/lib/mutations/custom';
@@ -156,6 +157,8 @@ export default function RandomizerApp() {
   const [currentOptions, setCurrentOptions] = useState<Options>(
     () => parseOptionsFromParams(searchParams) ?? { ...defaultOptions }
   );
+  // Opened from a tester link. Kept for every mod made here, and so for every link shared.
+  const [playtest] = useState(() => searchParams.get('playtest') === '1');
   const [seed, setSeed] = useState<string>(() => searchParams.get('seed') ?? '');
 
   const buildQueryParams = (seed: number, opts: Options = currentOptions) => {
@@ -198,7 +201,7 @@ export default function RandomizerApp() {
       const previewRes = await fetch('/api/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seed: seedInput, forgottenArts: options.forgottenArts, mutations: options.mutations, shuffleAmount: options.shuffleAmount, ownClassSkills: options.ownClassSkills, leftOutClasses: options.leftOutClasses, baseGame: options.baseGame }),
+        body: JSON.stringify({ seed: seedInput, forgottenArts: options.forgottenArts, mutations: options.mutations, shuffleAmount: options.shuffleAmount, ownClassSkills: options.ownClassSkills, leftOutClasses: options.leftOutClasses, baseGame: options.baseGame, playtest: options.playtest }),
       });
 
       if (!previewRes.ok) {
@@ -241,6 +244,8 @@ export default function RandomizerApp() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 md:py-8 space-y-6">
+      {playtest && <PlaytestNote />}
+
       {/* ── Form panel ── */}
       <div className="rounded-lg border border-[#4a1e14] bg-[#0c0405]/80 p-4 md:p-6 panel-shadow">
         <RandomizerForm
@@ -250,6 +255,7 @@ export default function RandomizerApp() {
           seed={seed}
           onSeedChange={setSeed}
           hideSubmit={status === 'ready'}
+          playtest={playtest}
         />
 
         {status === 'ready' && (
@@ -286,7 +292,7 @@ export default function RandomizerApp() {
             )}
 
             <div className="pt-0.5">
-              <InstallInstructions seed={currentSeed!} baseGame={currentOptions.baseGame} raceMode={currentOptions.raceMode} forgottenArts={currentOptions.forgottenArts} openActs={currentOptions.openActs} mutations={currentOptions.mutations} />
+              <InstallInstructions seed={currentSeed!} baseGame={currentOptions.baseGame} raceMode={currentOptions.raceMode} forgottenArts={currentOptions.forgottenArts} openActs={currentOptions.openActs} mutations={currentOptions.mutations} playtest={currentOptions.playtest} />
             </div>
           </div>
         )}

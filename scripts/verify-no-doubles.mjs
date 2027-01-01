@@ -7,7 +7,8 @@ import { load } from './lib/load-ts.mjs';
 const { loadSkills, loadTreeGrid } = load('src/lib/data-loader.ts');
 const { createRNG } = load('src/lib/randomizer/seed.ts');
 const { CLASS_DEFS } = load('src/lib/randomizer/config.ts');
-const { SKILL_CLASS_EXCLUSIONS, COPACEMENT_REQUIRES, LEVEL_TOLERANCE, ROW_TO_LEVEL, lockedClassSkills, noDoubleSkills } = load('src/lib/randomizer/skill-placer.ts');
+const { SKILL_CLASS_EXCLUSIONS, COPACEMENT_REQUIRES, LEVEL_TOLERANCE, ROW_TO_LEVEL, lockedClassSkills } = load('src/lib/randomizer/skill-placer.ts');
+const { newRules, PLAYTEST_RELEASED } = load('src/lib/playtest.ts');
 const { resolveMechanics } = load('src/lib/randomizer/skill-mechanics.ts');
 const { runPlacement } = load('src/lib/randomizer/placement-step.ts');
 const { NO_GUARD_EXCLUDED_SKILLS } = load('src/lib/randomizer/mutations/no-guard.ts');
@@ -24,8 +25,10 @@ function doubles(r) {
 }
 
 test('the gate: Generate seeds and challenges from 20 on, never Archipelago', () => {
-  assert.deepEqual([0, 18, 19, 20].map(w => noDoubleSkills(w)), [true, false, false, true]);
-  assert.equal(noDoubleSkills(0, true), false);
+  // Generate page mods only for playtesters, for now.
+  assert.deepEqual([0, 18, 19, 20].map(w => newRules(w)), [PLAYTEST_RELEASED, false, false, true]);
+  assert.equal(newRules(0, false, true), true);
+  assert.equal(newRules(0, true, true), false);
 });
 
 test('the check sees the bug: without the rule about 1 seed in 8 has a double', () => {
@@ -90,7 +93,7 @@ for (const seed of [1, 3, 5]) test(`the mod for seed ${seed}: every class shows 
     playersCount: 1, playersActs: [], startingTeleportStaff: false, teleportStaffLevel: 1, teleportStaffDropSource: 'Corpsefire',
     teleportStaffSpeed: false, hirelingAura: false, disableChat: false, startingHoradricCube: false, xpMultiplier: 1, xpActs: [],
     xpDifficulties: [], raceMode: false, enemyShuffle: false, openActs: DEFAULT_OPEN_ACTS, mutationIds: [], customMutations: [],
-    extras: { seasonal: false, anyClassItems: false },
+    extras: { seasonal: false, anyClassItems: false }, exploration: { ...load('src/lib/exploration.ts').DEFAULT_EXPLORATION, playtest: true },
   });
   const table = f => { const [h, ...rows] = new AdmZip(zip).getEntry(`${modName}.mpq/data/global/excel/${f}`).getData().toString('utf8').split(/\r?\n/).filter(Boolean).map(l => l.split('\t')); return rows.map(r => Object.fromEntries(h.map((k, i) => [k, r[i]]))); };
   const name = new Map(table('skilldesc.txt').map(r => [r.skilldesc, r['str name']]));

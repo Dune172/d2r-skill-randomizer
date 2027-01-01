@@ -62,7 +62,7 @@ export default function OpenActsFields({
               checked={value.bosses}
               onChange={v => update({ bosses: v })}
               label="Bosses can hold quest items"
-              tooltip="Act bosses and named monsters in Acts I–III, such as Blood Raven, Radament and Duriel, can carry a quest item. It drops on every kill, so a lost item can be farmed again. Radament's Book of Skill moves to another named monster too, and drops once per difficulty."
+              tooltip="Act bosses and named monsters in Acts I–III, such as Blood Raven, Radament and Duriel, can carry a quest item. It drops on every kill, so a lost item can be farmed again."
             />
             <Checkbox
               id={`${idPrefix}questHints`}

@@ -46,10 +46,10 @@ async function generateZip(seed) {
   const r = await fetch(`${BASE}/api/randomize`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ seed }),
+    body: JSON.stringify({ seed, playtest: true }), // kept procs are for playtesters, for now
   });
   if (!r.ok) throw new Error(`randomize ${seed}: ${r.status} ${await r.text()}`);
-  const dl = await fetch(`${BASE}/api/download?seed=${seed}`);
+  const dl = await fetch(`${BASE}/api/download?seed=${seed}&playtest=1`);
   if (!dl.ok) throw new Error(`download ${seed}: ${dl.status} ${await dl.text()}`);
   return new AdmZip(Buffer.from(await dl.arrayBuffer()));
 }

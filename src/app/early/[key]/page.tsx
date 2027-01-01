@@ -7,6 +7,7 @@ import { ChallengeGenerator } from '@/app/challenge/ChallengeGenerator';
 import { getActiveMutations, getWeekName } from '@/lib/mutations/registry';
 import { MUTATION_TIPS } from '@/lib/mutations/tips';
 import { formatWeekDate, getWeekEnd, getWeekSeed, getWeekStart } from '@/lib/challenge/week';
+import PlaytestPage from '../PlaytestPage';
 import { earlyAccess } from '@/lib/challenge/early-access';
 import { EARLY_ACCESS_PRESENTS } from '@/lib/challenge/early-presents';
 import { challengeOpenActs } from '@/lib/challenge/rules';
@@ -23,10 +24,12 @@ export const metadata: Metadata = {
 
 type Params = { params: Promise<{ key: string }> };
 
-/** A private page for testers to play an upcoming challenge (src/lib/challenge/early-access.ts). */
+/** A private page for testers: an upcoming challenge, or the options in playtest (src/lib/challenge/early-access.ts). */
 export default async function EarlyAccessPage({ params }: Params) {
   const access = earlyAccess((await params).key);
   if (access.status === 'invalid') notFound();
+  if (access.status === 'playtest') return <PlaytestPage />;
+  if (access.status === 'released') redirect('/generate');
   if (access.status === 'started') redirect('/challenge');
 
   const n = access.challenge;

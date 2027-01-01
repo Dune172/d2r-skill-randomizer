@@ -63,6 +63,13 @@ node scripts/verify-season.mjs --season winter --src D:/D2RModding/data/data
 - **Grade:** the LUT is a global cool grade with slight desaturation. It must
   never be hue-selective (the autumn playtest showed that turns the poison
   tint yellow); the wintry colour comes from textures.
+- **Player light:** snow reflects several times more light than grass, and Act V's
+  `snow01/02` are glossy, so the light the player carries made a shiny hotspot
+  around them. The Act 1 outdoor lighting files, the terror-zone one included, run
+  it at 35% power with less specular (`PLAYER_LIGHT` in `build-winter-overlay.mjs`).
+  Its reach is vanilla. Raise or lower `power` to tune it.
+- **Rebuilding without the foliage step:** `data/winter/foliage/*.texture` is
+  gitignored, but the same files are in `overlay.zip` and can be copied out of it.
 - **Snow ground:** Act 1 grass layers take the Albedo, Normal and ORM of
   `expansion_siege_snow01..03`, the dry grass atlas `expansion_siege_grass_atlas01`
   (6×1, as Act V uses it) and `snow_clump01/03` clutter. They keep their own

@@ -56,6 +56,7 @@ export async function POST(request: NextRequest) {
       classBuild,
       baseGame,
       weekNumber,
+      playtest: body.playtest === true,
       // Same guard as /api/randomize: challenges and builds always shuffle fully.
       shuffleShare: classBuild || weekNumber > 0 ? undefined : shuffleShareOf(normalizeShuffleAmount(body.shuffleAmount)),
       // Same guards as /api/randomize (placement ignores own-class skills with a partial shuffle).

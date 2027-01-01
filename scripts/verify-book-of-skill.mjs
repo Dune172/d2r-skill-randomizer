@@ -41,8 +41,9 @@ test('every family walks near its own pace as a carrier, and Radament keeps his'
   for (const f of B.SPARE_CARRIERS) assert.ok(pace(f) <= 3 && !B.CARRIERS.has(f), `${f} ${pace(f)}`);
 });
 
-test('one carrier, never a pack member, on a boss spot without a quest item', () => {
-  for (const named of [false, true]) for (const extra of [{}, { startWithCube: true }, { openActs: [] }]) {
+// A test each, so they can run side by side with --test-name-pattern.
+for (const named of [false, true]) for (const extra of [{}, { startWithCube: true }, { openActs: [] }]) {
+  test(`one carrier, never a pack member, on a boss spot without a quest item: named ${named} ${JSON.stringify(extra)}`, () => {
     const opts = { ...OPTS, ...extra }, seen = new Map();
     let spare = 0;
     const seeds = 250;
@@ -85,8 +86,8 @@ test('one carrier, never a pack member, on a boss spot without a quest item', ()
     console.log(`named ${named} ${JSON.stringify(extra)}: ${seen.size} spots, ${spare} of ${seeds} on a spare family, most used ${Math.max(...seen.values())}`);
     assert.ok(seen.size >= (named ? 12 : 6));
     assert.ok(spare <= seeds * 0.15, `${spare} spare`);
-  }
-});
+  });
+}
 
 const MOD = {
   classBuild: null, weeklyEnabled: false, weekNumber: 0, forgottenArts: false, enablePrereqs: true,
@@ -97,7 +98,7 @@ const MOD = {
   mutationIds: [], customMutations: [], extras: { seasonal: false, anyClassItems: false },
 };
 async function build(seed, openActs, extra = {}) {
-  const { zip } = await generateMod(seed, { ...MOD, openActs, ...extra });
+  const { zip } = await generateMod(seed, { ...MOD, openActs, ...extra, exploration: { ...DEFAULT_EXPLORATION, playtest: true, ...extra.exploration } });
   const files = new Map(new AdmZip(zip).getEntries().map(e => [e.entryName, e.getData()]));
   const find = name => [...files].find(([k]) => `/${k}`.endsWith(`/${name}`))?.[1].toString('utf8').replace(/^\uFEFF/, '');
   const table = name => {
@@ -110,7 +111,7 @@ const quests = (o, pool) => ({ ...normalizeOpenActs({ shuffle: true, acts: [2, 3
 const holders = m => [...m.table('monstats.txt').values()].filter(r => r.BaseId === 'radament').map(r => r.Id);
 
 test('finished mods: the carrier is scaled, drawn, listed and hinted at', async () => {
-  for (const [seed, extra] of [[7, {}], [4242, { enemyShuffle: true, exploration: { ...DEFAULT_EXPLORATION, namedMonsters: true, entrances: true, crossActs: true, clues: true } }], [90210, { raceMode: true }]]) {
+  for (const [seed, extra] of [[7, {}], [4242, { enemyShuffle: true, exploration: { ...DEFAULT_EXPLORATION, namedMonsters: true, entrances: true, crossActs: true, clues: true, playtest: true } }], [90210, { raceMode: true }]]) {
     const m = await build(seed, { ...quests({ spoiler: true }, 3) }, extra);
     const mon = m.table('monstats.txt'), su = m.table('superuniques.txt'), graphics = m.json('hd/character/monsters.json');
     const [id, ...more] = holders(m);
@@ -140,5 +141,8 @@ test('it stays with Radament where it must', async () => {
     assert.deepEqual(holders(m), ['radament']);
     assert.equal(m.find('quests.json')?.includes('Book of Skill') ?? false, false);
   }
+  // Only for playtesters, for now.
+  const released = load('src/lib/playtest.ts').PLAYTEST_RELEASED;
+  assert.equal(holders(await build(7, quests({}, 3), { exploration: { playtest: false } }))[0] === 'radament', !released);
   assert.ok(!LOCATIONS.some(l => l.vanilla === B.BOOK.code)); // no pool item: Archipelago's tables are as they were
 });

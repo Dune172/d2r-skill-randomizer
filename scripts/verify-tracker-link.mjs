@@ -34,7 +34,7 @@ if (!dir) {
     playersCount: 1, playersActs: [], startingTeleportStaff: false, teleportStaffLevel: 1, teleportStaffDropSource: 'Corpsefire',
     teleportStaffSpeed: false, hirelingAura: true, disableChat: false, startingHoradricCube: false, xpMultiplier: 1, xpActs: [],
     xpDifficulties: [], raceMode: false, enemyShuffle: entrances, mutationIds: [], customMutations: [],
-    exploration: { namedMonsters: true, entrances, crossActs: process.env.CROSS_ACTS === '1', clues: true, goal: 'baal' },
+    exploration: { namedMonsters: true, entrances, crossActs: process.env.CROSS_ACTS === '1', clues: true, goal: 'baal', playtest: true },
     openActs: { ...normalizeOpenActs({ shuffle: true, acts: [2, 3] }, false), pool: 3 }, extras: { seasonal: false, anyClassItems: false },
   });
   dir = path.join(tmp, modName);

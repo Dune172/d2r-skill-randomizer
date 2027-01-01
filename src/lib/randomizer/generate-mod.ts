@@ -17,7 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import { createRNG } from '@/lib/randomizer/seed';
 import { loadTreeGrid, loadSkills, loadSkillDescs, loadTxtFile, serializeTxtFile, loadSkillStrings, txtDir, type GameData } from '@/lib/data-loader';
-import { engineRefFixes, groupByClass, levelBalancedPlacement, noDoubleSkills } from '@/lib/randomizer/skill-placer';
+import { engineRefFixes, groupByClass, levelBalancedPlacement } from '@/lib/randomizer/skill-placer';
 import { animatedRows, buildHdAnimations } from '@/lib/randomizer/hd-animations';
 import { buildMissileGraphics } from '@/lib/randomizer/missile-graphics';
 import { resolveMechanics } from '@/lib/randomizer/skill-mechanics';
@@ -60,6 +60,7 @@ import { activeClassDefs } from '@/lib/randomizer/config';
 import { baseGameModName, baseGameSavepath, BASE_GAME_README } from '@/lib/base-game';
 import { applySkillPoints } from '@/lib/skill-points';
 import { DEFAULT_QOL, applyStatPoints, applyTownSkills, type QolOptions } from '@/lib/qol';
+import { newRules } from '@/lib/playtest';
 import { DEFAULT_EXPLORATION, explorationActive, type ExplorationOptions } from '@/lib/exploration';
 import { shuffleShareOf } from '@/lib/shuffle-amount';
 import { DEFAULT_MOD_EXTRAS, openClassItems, type ModExtras } from '@/lib/mod-extras';
@@ -241,6 +242,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   if (explorationActive(exploration) && (ap || weeklyEnabled || forgottenArts)) {
     throw new Error('The exploration options cannot be combined with challenges or Archipelago');
   }
+  // What only playtesters and challenges from 20 on get for now.
+  const rules = newRules(weekNumber, ap !== undefined, exploration.playtest);
   const gameData: GameData = baseGame ? 'base' : 'rotw';
   const txt = (filename: string) => loadTxtFile(filename, gameData);
   const classDefs = activeClassDefs(baseGame);
@@ -287,7 +290,8 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     ownClassCount,
     leftOutClasses,
     unlockClassSkills: engineRefFixes(weekNumber, ap !== undefined),
-    noDoubles: noDoubleSkills(weekNumber, ap !== undefined),
+    noDoubles: rules,
+    usableOnly: rules,
   });
   const treeAssignments = placed.treeAssignments;
   const droppedSkillNames = placed.droppedSkillNames;
@@ -471,7 +475,7 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
   };
   if (engineFixes) shareSubstituteSynergies(missileSynergies);
   // Item procs of a skill that kept its own row are left alone (item-skills-writer.ts).
-  const procSubstitutes = engineFixes ? new Set(substitutes.map(s => s.droppedSkill.skill)) : undefined;
+  const procSubstitutes = engineFixes && rules ? new Set(substitutes.map(s => s.droppedSkill.skill)) : undefined;
 
   // Assign prerequisites based on grid position (or empty map if disabled)
   const prereqAssignments = enablePrereqs
@@ -955,12 +959,11 @@ export async function generateMod(seed: number, opts: GenerateModOptions): Promi
     openActsObjects = txt('objects.txt');
     openActsShuffle = runOpenActsShuffle(seed, openActs, startingHoradricCube, {
       objects: openActsObjects, monstats: monstatsSrc, superuniques: suSrc, treasureclass: tcSrc,
-    }, ap?.questShuffle);
+    }, ap?.questShuffle, rules);
   }
-  // The Book of Skill: another named monster carries Radament's quest. Archipelago rooms
-  // place their own items, so there it stays.
+  // The Book of Skill: another named monster carries Radament's quest.
   let book: BookSpot | null = null;
-  if (openActsShuffle && !ap) {
+  if (openActsShuffle && rules) {
     const graphics = monsterGraphics ?? readMonsterGraphics();
     book = moveBook(seed, openActsShuffle, shuffleOptions(openActs, startingHoradricCube), { monstats: monstatsSrc, superuniques: suSrc, graphics });
     if (book) {

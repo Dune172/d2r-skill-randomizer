@@ -31,10 +31,10 @@ export function shuffleOptions(settings: OpenActsSettings, startWithCube: boolea
  */
 export function runOpenActsShuffle(
   seed: number, settings: OpenActsSettings, startWithCube: boolean, tables: OpenActsTables,
-  preset?: ReadonlyMap<string, string>,
+  preset?: ReadonlyMap<string, string>, freeSpots = false,
 ): OpenActsShuffle | null {
   if (!settings.shuffle) return null;
-  const opts = shuffleOptions(settings, startWithCube);
+  const opts = { ...shuffleOptions(settings, startWithCube), freeSpots };
   const modes = hostModes(tables.objects);
   const shuffle = preset ? shuffleFromPlacement(preset, opts, modes) : shuffleOpenActs(seed, opts, modes);
   applyOpenActsShuffle(shuffle, tables);

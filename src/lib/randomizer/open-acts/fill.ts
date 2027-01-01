@@ -261,12 +261,15 @@ export function validatePlacement(
 }
 
 function vacantHandler(loc: ObjectLocation, opts: OpenActsOptions, modes: HostModes): number {
-  // From pool 3 on every empty spot gives one ordinary item, so you can see it was searched
+  // With freeSpots, from pool 3 on, every empty spot gives one ordinary item, so you can see it was searched
   // (found in play 2026-12: an empty tree and the Moldy Tome did nothing, a plain chest comes
   // up empty 4 times in 10, and another item's handler gives a second copy of that item).
-  if ((opts.pool ?? 1) >= 3) return ONE_ITEM_HANDLER;
+  if (opts.freeSpots && (opts.pool ?? 1) >= 3) return ONE_ITEM_HANDLER;
   if (loc.chest) return PLAIN_CHEST_HANDLER;
+  if (loc.vacantHandler !== undefined) return loc.vacantHandler;
   if (loc.vanilla === undefined) throw new Error(`open-acts: ${loc.objectClass} has no handler for an empty slot`);
+  // With Cain rescued the Scroll's handler only plays the tree's animation.
+  if (loc.vanilla === 'bks' && (opts.pool ?? 1) >= 3 && cainRescued(opts)) return ITEMS.bks.handler!;
   // A non-chest host keeps a filler's handler (its own when its vanilla item is a filler).
   // A duplicate filler source is harmless: those handlers skip a player who has the item.
   const own = ITEMS[loc.vanilla];
@@ -282,12 +285,16 @@ function vacantHandler(loc: ObjectLocation, opts: OpenActsOptions, modes: HostMo
  * Gidbinn altar once that quest is rewarded, the Moldy Tome once the Countess is dead, the Viper
  * altar once the Amulet dropped elsewhere, and the Tree of Inifuss (9) in every game of a
  * character whose Cain is rescued, which is every starter (seen in play 2026-12-30). From pool 3
- * on they all lose it unless they hold their own item; empty ones too, or being clickable would
- * give the item away. Pools 1 and 2 only free the tree.
+ * on those holding another quest's item lose it. With freeSpots the tree and the empty ones do
+ * too, or being clickable would give the item away. Pools 1 and 2 only free the tree, and only
+ * with freeSpots.
  */
 function clearsInit(loc: ObjectLocation, item: ItemCode | undefined, opts: OpenActsOptions): boolean {
-  if ((opts.pool ?? 1) >= 3) return !loc.chest && (!item || item !== loc.vanilla);
-  return loc.vanilla === 'bks' && cainRescued(opts) && !!item;
+  if ((opts.pool ?? 1) >= 3) {
+    if (loc.chest || (item && item === loc.vanilla)) return false;
+    return !!opts.freeSpots || (!!item && loc.vanilla !== 'bks');
+  }
+  return !!opts.freeSpots && loc.vanilla === 'bks' && cainRescued(opts) && !!item;
 }
 
 /** The handlers, boss drops and playthrough of a finished placement. */

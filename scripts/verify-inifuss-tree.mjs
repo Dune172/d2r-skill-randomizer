@@ -22,7 +22,7 @@ function tree(shuffle) {
 test('an item in the tree can be reached by a starter character', () => {
   let held = 0, empty = 0;
   for (const pool of [1, 2, 3]) for (const openActs of [[2, 3], [2], []]) for (const bossLocations of [true, false]) {
-    const opts = { startWithCube: false, bossLocations, openActs, pool };
+    const opts = { startWithCube: false, bossLocations, openActs, pool, freeSpots: true };
     for (let seed = 1; seed <= 25; seed++) {
       const shuffle = F.shuffleOpenActs(seed * 7919, opts, modes);
       const item = shuffle.placements.get('inifuss-tree'), [init, operate] = tree(shuffle);

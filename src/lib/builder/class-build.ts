@@ -2,7 +2,7 @@ import type { ClassCode, SkillEntry, SkillPlacement, TreePage } from '../randomi
 import { CLASS_DEFS } from '../randomizer/config';
 import { createRNG } from '../randomizer/seed';
 import {
-  COPACEMENT_REQUIRES,
+  PARTNER_REQUIRES,
   SKILL_CLASS_EXCLUSIONS,
   lockedClassSkills,
   orderedFilledSlots,
@@ -108,12 +108,12 @@ export function blockReason(skillName: string, classCode: ClassCode): string | n
 
 /**
  * Skills that only work beside a partner on the same class. Fury and Shock Wave
- * are pinned to Druid and form-gated; the rest are COPACEMENT_REQUIRES.
+ * are pinned to Druid and form-gated; the rest are PARTNER_REQUIRES.
  */
 const FORM_ANCHORS: Record<string, string[]> = { Fury: ['Wearwolf'], 'Shock Wave': ['Wearbear'] };
 export function partnersFor(skill: Pick<BuildSkill, 'skill' | 'restrict'>): string[] | null {
   return FORM_ANCHORS[skill.skill]
-    ?? COPACEMENT_REQUIRES[skill.skill]
+    ?? PARTNER_REQUIRES[skill.skill]
     ?? (skill.restrict === 2 ? ['Wearwolf', 'Wearbear'] : null);
 }
 

@@ -15,7 +15,7 @@ const STEP = 'inline-flex items-center justify-center w-5 h-5 rounded-full borde
  * `challenge`: a Mutation Challenge mod, whose saves (starters included) live in the mod's
  * own folder name rather than the Generate page's `_openacts` folder.
  */
-export function InstallInstructions({ seed, raceMode = true, forgottenArts = false, baseGame = false, modName, openActs, mutations = [], challenge = false }: { seed: number; raceMode?: boolean; forgottenArts?: boolean; baseGame?: boolean; modName?: string; openActs?: OpenActsSettings; mutations?: number[]; challenge?: boolean }) {
+export function InstallInstructions({ seed, raceMode = true, forgottenArts = false, baseGame = false, modName, openActs, mutations = [], challenge = false, playtest = false }: { seed: number; raceMode?: boolean; forgottenArts?: boolean; baseGame?: boolean; modName?: string; openActs?: OpenActsSettings; mutations?: number[]; challenge?: boolean; playtest?: boolean }) {
   const seedUnsigned = seed >>> 0;
   // Class Builder mods are named by their build, not their seed (the server already
   // added the base-game suffix to a build's name).
@@ -208,7 +208,7 @@ export function InstallInstructions({ seed, raceMode = true, forgottenArts = fal
       </div>
 
       <div className="md:col-span-2">
-        <CopySeedInfo mod={mod} seed={seed} />
+        <CopySeedInfo mod={mod} seed={seed} playtest={playtest} />
       </div>
     </div>
   );

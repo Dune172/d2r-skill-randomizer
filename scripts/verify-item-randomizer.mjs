@@ -137,12 +137,15 @@ test('off: Leaf and Black grant the skills they name in vanilla', async () => {
   assert.equal(checked, 16);
 });
 
+/** Kept procs are for playtesters, for now (src/lib/playtest.ts). */
+const PLAYTEST = { ...load('src/lib/exploration.ts').DEFAULT_EXPLORATION, playtest: true };
+
 test('off: every proc and charge keeps its vanilla skill, buffs included', async () => {
   const was = source('skills.txt'), PROC = /^(charged|(hit|att|gethit|kill|death|levelup)-skill(-noc)?)$/;
   const MECHANICS = ['srvdofunc', 'srvmissile', 'summon', 'passivestate', 'aurastate'];
   const seen = new Set();
   for (const [seed, options] of [[5, {}], [6, {}], [7, { raceMode: true }]]) {
-    const mod = await build(seed, options), skills = mod.table('skills.txt');
+    const mod = await build(seed, { ...options, exploration: PLAYTEST }), skills = mod.table('skills.txt');
     const nameOf = (t, param) => (/^[0-9]+$/.test(param) ? t.rows[Number(param)]?.[0] : param);
     for (const name of ['uniqueitems.txt', 'setitems.txt', 'sets.txt', 'runes.txt']) {
       const src = source(name), out = mod.table(name);
@@ -242,7 +245,7 @@ test('kept charges and procs follow their skill through the shuffle', async () =
   }
   let checked = 0;
   for (const seed of [5, 6, 7, 8]) {
-    const mod = await build(seed, { itemRando: 1 });
+    const mod = await build(seed, { itemRando: 1, exploration: PLAYTEST });
     const skills = mod.table('skills.txt');
     const passive = skills.headers.indexOf('passive');
     for (const name of ['uniqueitems.txt', 'setitems.txt', 'sets.txt', 'runes.txt']) {

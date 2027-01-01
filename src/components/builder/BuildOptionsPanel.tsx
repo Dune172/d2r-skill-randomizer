@@ -6,7 +6,8 @@ import type { ModOptions } from '@/lib/builder/mod-options';
 import { openActsLabel } from '@/lib/randomizer/open-acts/options';
 import OpenActsFields from '../OpenActsFields';
 import ExplorationFields from '../ExplorationFields';
-import { hasClues } from '@/lib/exploration';
+import { explorationActive, hasClues } from '@/lib/exploration';
+import { PLAYTEST_RELEASED } from '@/lib/playtest';
 import MutationPicker from '../mutations/MutationPicker';
 import { mutationName, mutationOptionConflict } from '@/lib/mutations/custom';
 import { baseGameConflict } from '@/lib/base-game';
@@ -84,6 +85,7 @@ export default function BuildOptionsPanel({
     value.entrances && (value.crossActs ? 'entrance shuffle across acts' : 'entrance shuffle'),
     value.clues && hasClues(value, value.openActs.shuffle && value.openActs.hints) && 'townspeople give clues',
     value.goal === 'bounty' && 'bounty hunt',
+    value.playtest && 'playtest',
     value.openActs.shuffle && 'quest shuffle',
     value.openActs.acts.length > 0 && `${openActsLabel(value.openActs.acts)} open`,
     ...value.mutations.map(mutationName),
@@ -319,9 +321,13 @@ export default function BuildOptionsPanel({
             </div>
           </div>
 
-          <SectionDivider label="Exploration" />
-          <ExplorationFields idPrefix="b-" value={value} onChange={v => onChange({ ...value, ...v })}
-            questHints={value.openActs.shuffle && value.openActs.hints} />
+          {(PLAYTEST_RELEASED || explorationActive(value)) && (
+            <>
+              <SectionDivider label="Exploration" />
+              <ExplorationFields idPrefix="b-" value={value} onChange={v => onChange({ ...value, ...v })}
+                questHints={value.openActs.shuffle && value.openActs.hints} />
+            </>
+          )}
 
           <SectionDivider label="Open Acts" />
           {openActsBlocked && <p className="text-xs text-[#8a7040] italic">{openActsBlocked}</p>}

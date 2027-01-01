@@ -47,7 +47,8 @@ const EXPEDITION = {
 };
 
 async function build(seed, extra = {}) {
-  const { zip } = await generateMod(seed, { ...OPTS, ...extra });
+  // As a playtester makes them: that is the only way to these options for now.
+  const { zip } = await generateMod(seed, { ...OPTS, ...extra, exploration: { ...ex.DEFAULT_EXPLORATION, ...extra.exploration, playtest: true } });
   const files = new Map(new AdmZip(zip).getEntries().map(e => [e.entryName, e.getData()]));
   const table = name => {
     const key = [...files.keys()].find(k => k.endsWith(`/data/global/excel/${name}`) || k.endsWith(`/data/global/excel/base/${name}`));

@@ -7,6 +7,7 @@
  * which Cain tells every player.
  */
 import { bountyTargets } from './bounties';
+import { showsPlaytest } from './playtest';
 import { explorationFromParams, explorationParams, pickExploration, type ExplorationOptions } from './exploration';
 import { ACT5_GUESTS, ACT5_HOSTS, GUESTS, SPOTS_CLOSED_BY_GUESTS } from './randomizer/dungeon-guests';
 import { ENTRANCES, type Entrance } from './randomizer/entrance-shuffle';
@@ -66,7 +67,7 @@ export function questTracked(c: TrackerConfig): { spots: PoolLocation[]; needed:
     spots: activeLocations(opts),
     // With Cain rescued the Scroll of Inifuss never drops, so it isn't worth looking for.
     needed: keys.filter(k => !(k === 'bks' && cainRescued(opts))),
-    others: [...[...fillerItems(opts), ...(scrollPinned(opts) ? ['bks' as const] : [])].filter(i => !keys.includes(i)), ...(bookMoves(opts) ? [BOOK.code] : [])],
+    others: [...[...fillerItems(opts), ...(scrollPinned(opts) ? ['bks' as const] : [])].filter(i => !keys.includes(i)), ...(showsPlaytest(c.playtest) && bookMoves(opts) ? [BOOK.code] : [])],
   };
 }
 

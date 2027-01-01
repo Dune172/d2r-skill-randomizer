@@ -176,7 +176,17 @@
 // no longer locks once its own quest is done. No class shows the same skill twice
 // (noDoubleSkills): only the doubled stand-ins change; challenges 1-19 and Archipelago keep theirs.
 // PR #76's own v90 (quest spots that lock) is part of v95.
-// (v96 is taken by the usable-skills work in PR #74.)
+// v96: Generate page and Class Builder
+// mods and challenges from 20 on (usableSkillsOnly): no class gets a skill it can't use.
+// Stand-ins no longer copy class-locked or partner skills (Dragon Claw on the Barbarian),
+// and Golem Mastery, Summon Resist, Enhanced Entropy and the Warlock's demon skills always
+// share a class with a skill they work on. Re-rolls most trees; challenges 1-19 and
+// Archipelago rooms keep theirs.
 // v97: from pool version 3 on, with bosses holding items, another named monster carries
 // Radament's quest and the Book of Skill (open-acts/book.ts). Archipelago is unchanged.
-export const PIPELINE_VERSION = 97;
+// v98: of v90 to v97, Generate page and Class Builder mods get these only with playtest=1
+// (newRules in src/lib/playtest.ts): kept buff procs, no doubled or unusable skills, quest
+// spots that always drop something and never lock, and the moved Book of Skill. Challenges get
+// them from 20 on, so challenge 19 keeps its items. Every other mod is as it was in v0.383 but
+// for the snow overlay and the list of monsters in race downloads. Archipelago is as in v0.383.
+export const PIPELINE_VERSION = 98;

@@ -9,7 +9,8 @@
  */
 import { createRNG } from './seed';
 import { loadTreeGrid, loadSkills, loadSkillDescs, loadSkillStrings } from '@/lib/data-loader';
-import { engineRefFixes, groupByClass, levelBalancedPlacement, noDoubleSkills } from './skill-placer';
+import { engineRefFixes, groupByClass, levelBalancedPlacement } from './skill-placer';
+import { newRules } from '@/lib/playtest';
 import { runPlacement } from './placement-step';
 import { activeClassDefs } from './config';
 import { MYSTERY_ICON } from './mutations/mystery-box';
@@ -34,6 +35,8 @@ export type PreviewInput = {
   ownClassCount?: number;
   /** Left-out classes (src/lib/skill-mix.ts). */
   leftOutClasses?: readonly ClassCode[];
+  /** A playtester's mod (src/lib/playtest.ts). */
+  playtest?: boolean;
 };
 
 /** Forgotten Arts disables skill trees, so there is no layout to show. */
@@ -45,6 +48,7 @@ export function buildPreview(input: PreviewInput): PreviewData | ForgottenArtsPr
   if (hasMutation(mutationIds, 'forgotten-arts')) {
     return { seed, masked: false, classes: [], mode: 'forgotten-arts' };
   }
+  const rules = newRules(input.weekNumber ?? 0, false, input.playtest);
   const classDefs = activeClassDefs(baseGame);
   const rng = createRNG(seed);
 
@@ -62,7 +66,8 @@ export function buildPreview(input: PreviewInput): PreviewData | ForgottenArtsPr
     ownClassCount: input.ownClassCount,
     leftOutClasses: input.leftOutClasses,
     unlockClassSkills: engineRefFixes(input.weekNumber ?? 0),
-    noDoubles: noDoubleSkills(input.weekNumber ?? 0),
+    noDoubles: rules,
+    usableOnly: rules,
   });
   const placementsByClass = groupByClass(placements);
 

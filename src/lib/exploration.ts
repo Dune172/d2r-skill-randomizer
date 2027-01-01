@@ -14,6 +14,8 @@
  *   quest-item hints.
  * - goal: 'baal' as ever, or 'bounty' (kill any five of seven named monsters first;
  *   src/lib/bounties.ts). On the honour system: the game can't check it.
+ * - playtest: the mod was made by a playtester, so it has the rules not yet released
+ *   (src/lib/playtest.ts). Not a choice on the form.
  *
  * Each rolls its own RNG, so a seed keeps its trees, quest items and monsters whatever is
  * on. The defaults add nothing to any request, share link or cache key, so every existing
@@ -31,13 +33,14 @@ export interface ExplorationOptions {
   crossActs: boolean;
   clues: boolean;
   goal: Goal;
+  playtest: boolean;
 }
 
-export const DEFAULT_EXPLORATION: ExplorationOptions = { namedMonsters: false, entrances: false, crossActs: false, clues: false, goal: 'baal' };
+export const DEFAULT_EXPLORATION: ExplorationOptions = { namedMonsters: false, entrances: false, crossActs: false, clues: false, goal: 'baal', playtest: false };
 
 /** Only the exploration options out of a bigger options object. */
-export function pickExploration({ namedMonsters, entrances, crossActs, clues, goal }: ExplorationOptions): ExplorationOptions {
-  return { namedMonsters, entrances, crossActs, clues, goal };
+export function pickExploration({ namedMonsters, entrances, crossActs, clues, goal, playtest }: ExplorationOptions): ExplorationOptions {
+  return { namedMonsters, entrances, crossActs, clues, goal, playtest };
 }
 
 export const explorationActive = (e: ExplorationOptions): boolean => explorationParams(e).length > 0;
@@ -54,13 +57,14 @@ export function normalizeExploration(body: { [K in keyof ExplorationOptions]?: u
     crossActs: body?.entrances === true && body?.crossActs === true,
     clues: body?.clues === true,
     goal: body?.goal === 'bounty' ? 'bounty' : 'baal',
+    playtest: body?.playtest === true,
   };
 }
 
 /** From a query string (/api/download, share links). */
 export function explorationFromParams(get: (name: string) => string | null): ExplorationOptions {
   return normalizeExploration({
-    namedMonsters: get('namedMonsters') === '1', entrances: get('entrances') === '1', crossActs: get('crossActs') === '1', clues: get('clues') === '1', goal: get('goal'),
+    namedMonsters: get('namedMonsters') === '1', entrances: get('entrances') === '1', crossActs: get('crossActs') === '1', clues: get('clues') === '1', goal: get('goal'), playtest: get('playtest') === '1',
   });
 }
 
@@ -68,12 +72,12 @@ const present = (parts: (string | false)[]) => parts.filter((p): p is string => 
 
 /** Query params without leading '&', default values omitted. */
 export function explorationParams(e: ExplorationOptions): string[] {
-  return present([e.namedMonsters && 'namedMonsters=1', e.entrances && 'entrances=1', e.entrances && e.crossActs && 'crossActs=1', e.clues && 'clues=1', e.goal === 'bounty' && 'goal=bounty']);
+  return present([e.namedMonsters && 'namedMonsters=1', e.entrances && 'entrances=1', e.entrances && e.crossActs && 'crossActs=1', e.clues && 'clues=1', e.goal === 'bounty' && 'goal=bounty', e.playtest && 'playtest=1']);
 }
 
 /** Cache-key segment: empty at the defaults so every existing key is unchanged. */
 export const explorationCacheSegment = (e: ExplorationOptions): string =>
-  present([e.namedMonsters && ':named', e.entrances && ':doors', e.entrances && e.crossActs && ':acts', e.clues && ':clues', e.goal === 'bounty' && ':bounty']).join('');
+  present([e.namedMonsters && ':named', e.entrances && ':doors', e.entrances && e.crossActs && ':acts', e.clues && ':clues', e.goal === 'bounty' && ':bounty', e.playtest && ':playtest']).join('');
 
 export const explorationFeatureKeys = (e: ExplorationOptions): string[] =>
-  present([e.namedMonsters && 'named-monsters', e.entrances && 'entrances', e.entrances && e.crossActs && 'cross-acts', e.clues && 'clues', e.goal === 'bounty' && 'goal:bounty']);
+  present([e.namedMonsters && 'named-monsters', e.entrances && 'entrances', e.entrances && e.crossActs && 'cross-acts', e.clues && 'clues', e.goal === 'bounty' && 'goal:bounty', e.playtest && 'playtest']);

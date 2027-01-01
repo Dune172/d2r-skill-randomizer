@@ -79,9 +79,6 @@ const freshTables = () => ({
         if (seed <= 3) {
           const t = freshTables();
           apply.applyOpenActsShuffle(r, t);
-          // The one repair since the freeze: an item in the tree is reachable (verify-inifuss-tree.mjs).
-          const { headers: th, rows: tr } = t.objects;
-          for (const row of tr) if (row[th.indexOf('Class')] === 'InifussTree') row[th.indexOf('InitFn')] = '9';
           hash.update(JSON.stringify(t));
         }
       }
@@ -97,12 +94,14 @@ const freshTables = () => ({
 // the Gidbinn and fourteen spots) and 3 (the game's real gates, the Horadric Scroll, the
 // Jade Figurine and four spots).
 const pool1Combos = [...combos, ...[[2], []].flatMap(openActs => combos.map(c => ({ ...c, openActs })))];
-const actCombos = [...pool1Combos, ...pool1Combos.map(c => ({ ...c, pool: 2 })), ...pool1Combos.map(c => ({ ...c, pool: 3 }))];
+const actCombos = [...pool1Combos, ...pool1Combos.map(c => ({ ...c, pool: 2 })), ...pool1Combos.map(c => ({ ...c, pool: 3 })),
+  // As playtesters get it (src/lib/playtest.ts): empty spots drop something and none can lock.
+  ...pool1Combos.map(c => ({ ...c, pool: 3, freeSpots: true }))];
 for (const opts of actCombos) {
   const locs = new Map(pool.activeLocations(opts).map(l => [l.id, l]));
   const freq = {};
   let maxTries = 0, totalTries = 0, gatedSeeds = 0;
-  const depth = {}, held = { palace: 0, duriel: 0 }, inAct3 = {}, empties = {}, chains = { long: 0, short: 0, none: 0 };
+  const depth = {}, freed = {}, held = { palace: 0, duriel: 0 }, inAct3 = {}, empties = {}, chains = { long: 0, short: 0, none: 0 };
   const rescued = pool.cainRescued(opts), open3 = (opts.openActs ?? [2, 3]).includes(3);
   for (let seed = 1; seed <= seeds; seed++) {
     let r;
@@ -162,10 +161,12 @@ for (const opts of actCombos) {
       for (const g of Object.keys(has)) held[g]++;
       const staffGated = ['msf', 'box'].some(k => at(k) && pool.gateOf(locs.get(at(k)), opts) !== 'none');
       chains[has.duriel && staffGated ? 'long' : Object.keys(has).length ? 'short' : 'none']++;
-      // Every empty spot gives one ordinary item (the armor stand's handler).
+      // With freeSpots every empty spot gives one ordinary item (the armor stand's handler).
+      // Without, an empty tree and an empty Moldy Tome keep their own.
       for (const l of objects) if (!r.placements.has(l.id)) {
         empties[l.id] = (empties[l.id] ?? 0) + 1;
-        if (r.objectHandlers.get(l.objectClass) !== 19) fail(`seed ${seed}: empty ${l.id} runs ${r.objectHandlers.get(l.objectClass)}`);
+        const want = opts.freeSpots ? 19 : l.id === 'tower-tome' ? 6 : l.id === 'inifuss-tree' && rescued ? 12 : undefined;
+        if (want && r.objectHandlers.get(l.objectClass) !== want) fail(`seed ${seed}: empty ${l.id} runs ${r.objectHandlers.get(l.objectClass)}`);
       }
       if (seed <= 12) {
         const t = freshTables(), was = freshTables();
@@ -173,9 +174,12 @@ for (const opts of actCombos) {
         const hosts = new Map(objects.map(l => [l.objectClass, l]));
         const init = t.objects.headers.indexOf('InitFn'), op = t.objects.headers.indexOf('OperateFn'), cls = t.objects.headers.indexOf('Class');
         t.objects.rows.forEach((row, i) => row.forEach((v, c) => {
-          // A host that isn't a chest loses its InitFn, which can lock it, unless it holds its own item.
-          const host = hosts.get(row[cls]);
-          const want = c === init && host && !host.chest && !(at(host.vanilla) === host.id) ? '0' : was.objects.rows[i][c];
+          // A host that isn't a chest loses its InitFn, which can lock it, if it holds another quest's
+          // item, and with freeSpots always unless it holds its own.
+          const host = hosts.get(row[cls]), item = host && r.placements.get(host.id);
+          const frees = host && !host.chest && !(item && item === host.vanilla) && (opts.freeSpots || (item && host.id !== 'inifuss-tree'));
+          const want = c === init && frees ? '0' : was.objects.rows[i][c];
+          if (c === init && frees) freed[host.id] = (freed[host.id] ?? 0) + 1;
           if (c === op && host ? v !== String(r.objectHandlers.get(row[cls])) : v !== want) fail(`seed ${seed}: objects.txt ${row[cls]} ${t.objects.headers[c]} is ${v}, not ${want}`);
         }));
       }

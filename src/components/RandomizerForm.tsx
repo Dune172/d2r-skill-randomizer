@@ -12,7 +12,8 @@ import Chevron from '@/components/Chevron';
 import { ITEM_RANDO_LABELS, ITEM_RANDO_LEVELS, normalizeItemRando, type ItemRandoLevel } from '@/lib/item-rando';
 import { CLASS_DEFS } from '@/lib/randomizer/config';
 import { MAX_LEFT_OUT } from '@/lib/skill-mix';
-import { DEFAULT_EXPLORATION, pickExploration, type ExplorationOptions } from '@/lib/exploration';
+import { PLAYTEST_RELEASED, showsPlaytest } from '@/lib/playtest';
+import { DEFAULT_EXPLORATION, explorationActive, hasClues, pickExploration, type ExplorationOptions } from '@/lib/exploration';
 import { STAT_POINT_CHOICES, normalizeStatPoints } from '@/lib/qol';
 
 type Preset = 'custom' | 'fullshuffle' | 'season1race' | 'turbo' | 'openacts' | 'expedition';
@@ -190,6 +191,8 @@ interface RandomizerFormProps {
   seed: string;
   onSeedChange: (s: string) => void;
   hideSubmit?: boolean;
+  /** Opened from a tester link (src/lib/playtest.ts). */
+  playtest?: boolean;
 }
 
 function Tip({ text, align = 'center', width = 'w-56', below = false }: { text: string; align?: 'center' | 'right'; width?: string; below?: boolean }) {
@@ -328,41 +331,45 @@ function SectionDivider({ label }: { label: string }) {
   );
 }
 
-export default function RandomizerForm({ initialOptions, onGenerate, isLoading, seed, onSeedChange, hideSubmit }: RandomizerFormProps) {
-  const [preset, setPreset] = useState<Preset>(initialOptions ? 'custom' : 'fullshuffle');
-  const [enablePrereqs, setEnablePrereqs] = useState(initialOptions?.enablePrereqs ?? FULL_SHUFFLE_PRESET.enablePrereqs);
-  const [playersCount, setPlayersCount] = useState(initialOptions?.playersCount ?? FULL_SHUFFLE_PRESET.playersCount);
-  const [playersActs, setPlayersActs] = useState<number[]>(initialOptions?.playersActs ?? FULL_SHUFFLE_PRESET.playersActs);
-  const [teleportStaff, setTeleportStaff] = useState(initialOptions?.startingItems.teleportStaff ?? FULL_SHUFFLE_PRESET.teleportStaff);
-  const [teleportStaffLevel, setTeleportStaffLevel] = useState(initialOptions?.startingItems.teleportStaffLevel ?? FULL_SHUFFLE_PRESET.teleportStaffLevel);
-  const [teleportStaffDropSource, setTeleportStaffDropSource] = useState(initialOptions?.startingItems.teleportStaffDropSource ?? FULL_SHUFFLE_PRESET.teleportStaffDropSource);
-  const [teleportStaffSpeed, setTeleportStaffSpeed] = useState(initialOptions?.startingItems.teleportStaffSpeed ?? FULL_SHUFFLE_PRESET.teleportStaffSpeed);
-  const [horadricCube, setHoradricCube] = useState(initialOptions?.startingItems.horadricCube ?? FULL_SHUFFLE_PRESET.horadricCube);
-  const [hirelingAura, setHirelingAura] = useState(initialOptions?.hirelingAura ?? FULL_SHUFFLE_PRESET.hirelingAura);
-  const [disableChat, setDisableChat] = useState(initialOptions?.disableChat ?? FULL_SHUFFLE_PRESET.disableChat);
-  const [xpMultiplier, setXpMultiplier] = useState(initialOptions?.xpMultiplier ?? FULL_SHUFFLE_PRESET.xpMultiplier);
-  const [xpActs, setXpActs] = useState<number[]>(initialOptions?.xpActs ?? FULL_SHUFFLE_PRESET.xpActs);
-  const [xpDifficulties, setXpDifficulties] = useState<number[]>(initialOptions?.xpDifficulties ?? FULL_SHUFFLE_PRESET.xpDifficulties);
-  const [skillPoints, setSkillPoints] = useState(initialOptions?.skillPoints ?? FULL_SHUFFLE_PRESET.skillPoints);
-  const [shuffleAmount, setShuffleAmount] = useState(initialOptions?.shuffleAmount ?? FULL_SHUFFLE_PRESET.shuffleAmount);
-  const [ownClassSkills, setOwnClassSkills] = useState(initialOptions?.ownClassSkills ?? FULL_SHUFFLE_PRESET.ownClassSkills);
-  const [leftOutClasses, setLeftOutClasses] = useState<string[]>(initialOptions?.leftOutClasses ?? FULL_SHUFFLE_PRESET.leftOutClasses);
-  const [seasonal, setSeasonal] = useState(initialOptions?.seasonal ?? FULL_SHUFFLE_PRESET.seasonal);
-  const [anyClassItems, setAnyClassItems] = useState(initialOptions?.anyClassItems ?? FULL_SHUFFLE_PRESET.anyClassItems);
-  const [statPoints, setStatPoints] = useState(initialOptions?.statPoints ?? FULL_SHUFFLE_PRESET.statPoints);
-  const [townSkills, setTownSkills] = useState(initialOptions?.townSkills ?? FULL_SHUFFLE_PRESET.townSkills);
-  const [leftClick, setLeftClick] = useState(initialOptions?.leftClick ?? FULL_SHUFFLE_PRESET.leftClick);
-  const [itemRando, setItemRando] = useState<ItemRandoLevel>(initialOptions?.itemRando ?? FULL_SHUFFLE_PRESET.itemRando);
-  const [raceMode, setRaceMode] = useState(initialOptions?.raceMode ?? FULL_SHUFFLE_PRESET.raceMode);
+export default function RandomizerForm({ initialOptions, onGenerate, isLoading, seed, onSeedChange, hideSubmit, playtest = false }: RandomizerFormProps) {
+  // Testers came for the Expedition options, so their page opens on them.
+  const start = showsPlaytest(playtest) && !PLAYTEST_RELEASED ? EXPEDITION_PRESET : FULL_SHUFFLE_PRESET;
+  const [preset, setPreset] = useState<Preset>(initialOptions ? 'custom' : start === EXPEDITION_PRESET ? 'expedition' : 'fullshuffle');
+  const [enablePrereqs, setEnablePrereqs] = useState(initialOptions?.enablePrereqs ?? start.enablePrereqs);
+  const [playersCount, setPlayersCount] = useState(initialOptions?.playersCount ?? start.playersCount);
+  const [playersActs, setPlayersActs] = useState<number[]>(initialOptions?.playersActs ?? start.playersActs);
+  const [teleportStaff, setTeleportStaff] = useState(initialOptions?.startingItems.teleportStaff ?? start.teleportStaff);
+  const [teleportStaffLevel, setTeleportStaffLevel] = useState(initialOptions?.startingItems.teleportStaffLevel ?? start.teleportStaffLevel);
+  const [teleportStaffDropSource, setTeleportStaffDropSource] = useState(initialOptions?.startingItems.teleportStaffDropSource ?? start.teleportStaffDropSource);
+  const [teleportStaffSpeed, setTeleportStaffSpeed] = useState(initialOptions?.startingItems.teleportStaffSpeed ?? start.teleportStaffSpeed);
+  const [horadricCube, setHoradricCube] = useState(initialOptions?.startingItems.horadricCube ?? start.horadricCube);
+  const [hirelingAura, setHirelingAura] = useState(initialOptions?.hirelingAura ?? start.hirelingAura);
+  const [disableChat, setDisableChat] = useState(initialOptions?.disableChat ?? start.disableChat);
+  const [xpMultiplier, setXpMultiplier] = useState(initialOptions?.xpMultiplier ?? start.xpMultiplier);
+  const [xpActs, setXpActs] = useState<number[]>(initialOptions?.xpActs ?? start.xpActs);
+  const [xpDifficulties, setXpDifficulties] = useState<number[]>(initialOptions?.xpDifficulties ?? start.xpDifficulties);
+  const [skillPoints, setSkillPoints] = useState(initialOptions?.skillPoints ?? start.skillPoints);
+  const [shuffleAmount, setShuffleAmount] = useState(initialOptions?.shuffleAmount ?? start.shuffleAmount);
+  const [ownClassSkills, setOwnClassSkills] = useState(initialOptions?.ownClassSkills ?? start.ownClassSkills);
+  const [leftOutClasses, setLeftOutClasses] = useState<string[]>(initialOptions?.leftOutClasses ?? start.leftOutClasses);
+  const [seasonal, setSeasonal] = useState(initialOptions?.seasonal ?? start.seasonal);
+  const [anyClassItems, setAnyClassItems] = useState(initialOptions?.anyClassItems ?? start.anyClassItems);
+  const [statPoints, setStatPoints] = useState(initialOptions?.statPoints ?? start.statPoints);
+  const [townSkills, setTownSkills] = useState(initialOptions?.townSkills ?? start.townSkills);
+  const [leftClick, setLeftClick] = useState(initialOptions?.leftClick ?? start.leftClick);
+  const [itemRando, setItemRando] = useState<ItemRandoLevel>(initialOptions?.itemRando ?? start.itemRando);
+  const [raceMode, setRaceMode] = useState(initialOptions?.raceMode ?? start.raceMode);
   // Forgotten Arts is challenge-only; the standard generator never enables it.
   const forgottenArts = false;
-  const [enemyShuffle, setEnemyShuffle] = useState(initialOptions?.enemyShuffle ?? FULL_SHUFFLE_PRESET.enemyShuffle);
-  const [exploration, setExploration] = useState<ExplorationOptions>(pickExploration(initialOptions ?? FULL_SHUFFLE_PRESET));
+  const [enemyShuffle, setEnemyShuffle] = useState(initialOptions?.enemyShuffle ?? start.enemyShuffle);
+  const [exploration, setExploration] = useState<ExplorationOptions>(pickExploration(initialOptions ?? start));
   // The spoiler file follows Race Mode's default (off in Race Mode) until changed by hand.
   const withModeSpoiler = (oa: OpenActsSettings, race: boolean) => ({ ...oa, spoiler: defaultSpoiler(race) });
   const [openActs, setOpenActs] = useState<OpenActsSettings>(
-    initialOptions?.openActs ?? withModeSpoiler(FULL_SHUFFLE_PRESET.openActs, FULL_SHUFFLE_PRESET.raceMode));
-  const [mutations, setMutations] = useState<number[]>(initialOptions?.mutations ?? FULL_SHUFFLE_PRESET.mutations);
+    initialOptions?.openActs ?? withModeSpoiler(start.openActs, start.raceMode));
+  const [mutations, setMutations] = useState<number[]>(initialOptions?.mutations ?? start.mutations);
+  // A link that uses them shows them too, so nothing is on unseen.
+  const exploring = showsPlaytest(playtest) || explorationActive(exploration);
   // For players without Reign of the Warlock (src/lib/base-game.ts). Not part of any
   // preset: it describes the player's game, so a preset never changes it.
   const [baseGame, setBaseGame] = useState(initialOptions?.baseGame ?? false);
@@ -471,6 +478,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       raceMode: forgottenArts ? false : raceMode,
       enemyShuffle,
       ...exploration,
+      playtest,
       forgottenArts,
       openActs: baseGame ? { ...DEFAULT_OPEN_ACTS, spoiler: openActs.spoiler } : openActs,
       mutations: baseGame ? [] : mutations,
@@ -532,6 +540,12 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       !baseGame && openActs.shuffle && 'Shuffled',
       !baseGame && openActs.acts.length > 0 && `${actList(openActs.acts)} open from the start`,
     ]),
+    summaryRow('Exploration', exploring ? 'Normal' : '', [
+      exploration.namedMonsters && 'named monsters trade places',
+      exploration.entrances && `dungeon entrances shuffled${exploration.crossActs ? ' across acts' : ''}`,
+      exploration.clues && hasClues(exploration, !baseGame && openActs.shuffle && openActs.hints) && 'clues from the townspeople',
+      exploration.goal === 'bounty' && 'bounty hunt',
+    ]),
     summaryRow('Mutations', 'None', baseGame ? [] : mutations.map(mutationName)),
     summaryRow('Mercenaries', 'Normal', [hirelingAura && 'Each has a random aura']),
     summaryRow('Race Mode', 'Off', [raceMode && 'On: same map for everyone, trees kept secret']),
@@ -574,7 +588,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
               <option value="season1race" title="Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!">Season Beta Race</option>
               <option value="turbo" title="Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.">Turbo</option>
               <option value="openacts" disabled={baseGame} title="Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.">Open Acts</option>
-              <option value="expedition" disabled={baseGame}>Expedition (experimental)</option>
+              {showsPlaytest(playtest) && <option value="expedition" disabled={baseGame}>Expedition (experimental)</option>}
             </select>
             <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
         </div>
@@ -610,7 +624,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
             <span className="block mt-1 text-xs leading-relaxed text-[#c8a870]">
               {baseGame
                 ? 'Skills, monsters, XP, items, mercenaries, Race Mode'
-                : 'Skills, monsters, XP, items, quest items, mutations, mercenaries, Race Mode'}
+                : `Skills, monsters, XP, items, ${exploring ? 'exploration, ' : ''}quest items, mutations, mercenaries, Race Mode`}
             </span>
           </span>
           <Chevron className={`w-4 text-[#f0c040] transition-transform duration-200 ${showMore ? 'rotate-180' : ''}`} />
@@ -940,14 +954,14 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       </div>
 
       {/* Exploration section */}
-      <div className="space-y-3 pt-1 pb-2">
+      {exploring && <div className="space-y-3 pt-1 pb-2">
         <SectionDivider label="Exploration" />
         <ExplorationFields
           value={exploration}
           onChange={field(setExploration)}
           questHints={!baseGame && openActs.shuffle && openActs.hints}
         />
-      </div>
+      </div>}
 
       {/* Open Acts section */}
       <div className="space-y-3 pt-1 pb-2">
