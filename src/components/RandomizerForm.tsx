@@ -529,23 +529,23 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
     <form onSubmit={handleSubmit} className="space-y-1">
 
       {/* Game version (first: it decides which options exist) + preset */}
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
         <RotwSwitch
           id="rotw"
           baseGame={baseGame}
           onChange={toggleBaseGame}
           offNote="Base-game mod: play a non-expansion character. No Warlock, Open Acts or mutations."
         />
-        <div className="flex items-center gap-2 ml-auto">
-          <label htmlFor="preset" className="font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870] flex items-center">
+        <div className="flex items-center gap-3 w-full sm:w-auto sm:ml-auto">
+          <label htmlFor="preset" className="w-16 sm:w-auto flex-shrink-0 font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870]">
             Preset
           </label>
-          <div className="relative">
+          <div className="relative flex-1 sm:flex-none">
             <select
               id="preset"
               value={preset}
               onChange={e => applyPreset(e.target.value as Preset)}
-              className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+              className="w-full appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
                 text-sm text-[#e8d5a0]
                 focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                 transition-colors cursor-pointer"
@@ -562,11 +562,11 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       </div>
 
       {/* What you'll get, then More options (kept mounted while closed, so nothing picked is lost) */}
-      <div className="pt-3 pb-2 space-y-3">
-        <p className="text-sm text-[#c8a870]">
+      <div className="pt-4 pb-3 space-y-5">
+        <p className="max-w-5xl text-sm leading-relaxed text-pretty text-[#c8a870]">
           {presetDesc ?? 'Your own mix of options.'}
         </p>
-        <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1.5 text-sm">
+        <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-sm">
           {summary.map(row => (
             <div key={row.label} className="flex gap-3">
               <dt className="w-28 flex-shrink-0 text-[#a89060]">{row.label}</dt>
@@ -580,16 +580,17 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
           aria-controls="more-options"
           onClick={() => setShowMore(v => !v)}
           className="w-full flex items-center justify-between gap-4 rounded border border-[#8a6020] bg-[#1a0d08] px-4 py-3 text-left
-            hover:border-[#c8942a] hover:bg-[#241208] transition-colors"
+            hover:border-[#c8942a] hover:bg-[#241208] transition-colors
+            focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f0c040]"
         >
           <span>
             <span className="block font-cinzel font-bold text-sm tracking-[0.18em] uppercase text-[#f0c040]">
               {showMore ? 'Fewer options' : 'More options'}
             </span>
-            <span className="block mt-0.5 text-xs text-[#c8a870]">
+            <span className="block mt-1 text-xs leading-relaxed text-[#c8a870]">
               {baseGame
-                ? 'Change skills, monsters, XP, items, mercenaries and Race Mode'
-                : 'Change skills, monsters, XP, items, quest items, mutations, mercenaries and Race Mode'}
+                ? 'Skills, monsters, XP, items, mercenaries, Race Mode'
+                : 'Skills, monsters, XP, items, quest items, mutations, mercenaries, Race Mode'}
             </span>
           </span>
           <svg aria-hidden="true" viewBox="0 0 12 8" fill="none" className={`w-4 flex-shrink-0 text-[#f0c040] transition-transform duration-200 ${showMore ? 'rotate-180' : ''}`}>
@@ -598,7 +599,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
         </button>
       </div>
 
-      <div id="more-options" hidden={!showMore} className="space-y-1">
+      <div id="more-options" hidden={!showMore} className="space-y-3 pb-3">
       {/* Gameplay section */}
       <div className="space-y-3 pt-1 pb-2">
         <SectionDivider label="Gameplay" />
@@ -806,7 +807,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Left: Teleport Staff */}
-          <div className={teleportStaff ? 'rounded border border-[#5c1818] bg-[#1a0606]/50 p-3 -m-3 w-fit justify-self-start' : ''}>
+          <div className={teleportStaff ? 'rounded border border-[#5c1818] bg-[#1a0606]/50 p-3 min-w-0 sm:w-fit sm:justify-self-start' : ''}>
             <Checkbox
               id="teleportStaff"
               checked={!forgottenArts && teleportStaff}
@@ -819,16 +820,16 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
             {teleportStaff && !forgottenArts && (
               <>
                 <div className="flex flex-wrap gap-x-6 gap-y-2 mt-2">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <label htmlFor="teleportStaffDropSource" className="font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870] whitespace-nowrap">
                       Dropped By
                     </label>
-                    <div className="relative">
+                    <div className="relative min-w-0">
                       <select
                         id="teleportStaffDropSource"
                         value={teleportStaffDropSource}
                         onChange={e => { setPreset('custom'); setTeleportStaffDropSource(e.target.value); }}
-                        className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                        className="w-full appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
                           text-sm text-[#e8d5a0]
                           focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                           transition-colors cursor-pointer"
@@ -978,7 +979,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       {/* Seed */}
       <div className="pt-1 pb-2">
         <div className="flex items-center gap-3">
-          <label htmlFor="seed" className="font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870] whitespace-nowrap flex-shrink-0">
+          <label htmlFor="seed" className="w-16 sm:w-auto flex-shrink-0 font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870]">
             Seed
           </label>
           <input
@@ -987,7 +988,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
             value={seed}
             onChange={e => onSeedChange(e.target.value)}
             placeholder="Leave blank for a random seed"
-            className="flex-1 rounded bg-[#090203] border border-[#3a1510] px-3 py-1.5 text-[#e8d5a0] placeholder-[#4a3020]
+            className="flex-1 min-w-0 rounded bg-[#090203] border border-[#3a1510] px-3 py-2 text-[#e8d5a0] placeholder-[#4a3020]
               focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
               transition-colors text-sm"
           />
