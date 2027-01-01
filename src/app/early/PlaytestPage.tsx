@@ -36,7 +36,7 @@ export default function PlaytestPage() {
       <ol>
         <li>
           The page opens on the <strong>Expedition</strong> preset. Leave the seed empty for a random one and press
-          Generate. It can take a minute or two.
+          Generate. It takes up to a minute.
         </li>
         <li>
           Download the zip and follow the steps under the button. You need Diablo II: Resurrected with Reign of the
