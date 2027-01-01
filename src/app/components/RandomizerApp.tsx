@@ -84,7 +84,7 @@ const defaultOptions: Options = {
   ...DEFAULT_QOL,
   baseGame: false,
   itemRando: 0,
-  raceMode: true,
+  raceMode: false,
   enemyShuffle: false,
   forgottenArts: false,
   openActs: DEFAULT_OPEN_ACTS,

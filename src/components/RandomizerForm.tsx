@@ -12,7 +12,7 @@ import { CLASS_DEFS } from '@/lib/randomizer/config';
 import { MAX_LEFT_OUT } from '@/lib/skill-mix';
 import { STAT_POINT_CHOICES, normalizeStatPoints } from '@/lib/qol';
 
-type Preset = 'custom' | 'season1race' | 'turbo' | 'openacts';
+type Preset = 'custom' | 'fullshuffle' | 'season1race' | 'turbo' | 'openacts';
 
 interface FormState {
   enablePrereqs: boolean;
@@ -140,7 +140,8 @@ const OPEN_ACTS_PRESET: FormState = {
   mutations: [],
 };
 
-const DEFAULT_STATE: FormState = {
+// What the page opens on: every class shuffled with a preview of the trees, normal XP, no race rules.
+const FULL_SHUFFLE_PRESET: FormState = {
   enablePrereqs: true,
   playersCount: 1,
   playersActs: [1, 2, 3, 4, 5],
@@ -164,7 +165,7 @@ const DEFAULT_STATE: FormState = {
   townSkills: false,
   leftClick: false,
   itemRando: 0,
-  raceMode: true,
+  raceMode: false,
   enemyShuffle: false,
   forgottenArts: false,
   openActs: DEFAULT_OPEN_ACTS,
@@ -317,39 +318,39 @@ function SectionDivider({ label }: { label: string }) {
 }
 
 export default function RandomizerForm({ initialOptions, onGenerate, isLoading, seed, onSeedChange, hideSubmit }: RandomizerFormProps) {
-  const [preset, setPreset] = useState<Preset>(initialOptions ? 'custom' : 'season1race');
-  const [enablePrereqs, setEnablePrereqs] = useState(initialOptions?.enablePrereqs ?? SEASON1_PRESET.enablePrereqs);
-  const [playersCount, setPlayersCount] = useState(initialOptions?.playersCount ?? SEASON1_PRESET.playersCount);
-  const [playersActs, setPlayersActs] = useState<number[]>(initialOptions?.playersActs ?? SEASON1_PRESET.playersActs);
-  const [teleportStaff, setTeleportStaff] = useState(initialOptions?.startingItems.teleportStaff ?? SEASON1_PRESET.teleportStaff);
-  const [teleportStaffLevel, setTeleportStaffLevel] = useState(initialOptions?.startingItems.teleportStaffLevel ?? SEASON1_PRESET.teleportStaffLevel);
-  const [teleportStaffDropSource, setTeleportStaffDropSource] = useState(initialOptions?.startingItems.teleportStaffDropSource ?? SEASON1_PRESET.teleportStaffDropSource);
-  const [teleportStaffSpeed, setTeleportStaffSpeed] = useState(initialOptions?.startingItems.teleportStaffSpeed ?? SEASON1_PRESET.teleportStaffSpeed);
-  const [horadricCube, setHoradricCube] = useState(initialOptions?.startingItems.horadricCube ?? SEASON1_PRESET.horadricCube);
-  const [hirelingAura, setHirelingAura] = useState(initialOptions?.hirelingAura ?? SEASON1_PRESET.hirelingAura);
-  const [disableChat, setDisableChat] = useState(initialOptions?.disableChat ?? SEASON1_PRESET.disableChat);
-  const [xpMultiplier, setXpMultiplier] = useState(initialOptions?.xpMultiplier ?? SEASON1_PRESET.xpMultiplier);
-  const [xpActs, setXpActs] = useState<number[]>(initialOptions?.xpActs ?? SEASON1_PRESET.xpActs);
-  const [xpDifficulties, setXpDifficulties] = useState<number[]>(initialOptions?.xpDifficulties ?? SEASON1_PRESET.xpDifficulties);
-  const [skillPoints, setSkillPoints] = useState(initialOptions?.skillPoints ?? SEASON1_PRESET.skillPoints);
-  const [shuffleAmount, setShuffleAmount] = useState(initialOptions?.shuffleAmount ?? SEASON1_PRESET.shuffleAmount);
-  const [ownClassSkills, setOwnClassSkills] = useState(initialOptions?.ownClassSkills ?? SEASON1_PRESET.ownClassSkills);
-  const [leftOutClasses, setLeftOutClasses] = useState<string[]>(initialOptions?.leftOutClasses ?? SEASON1_PRESET.leftOutClasses);
-  const [seasonal, setSeasonal] = useState(initialOptions?.seasonal ?? SEASON1_PRESET.seasonal);
-  const [anyClassItems, setAnyClassItems] = useState(initialOptions?.anyClassItems ?? SEASON1_PRESET.anyClassItems);
-  const [statPoints, setStatPoints] = useState(initialOptions?.statPoints ?? SEASON1_PRESET.statPoints);
-  const [townSkills, setTownSkills] = useState(initialOptions?.townSkills ?? SEASON1_PRESET.townSkills);
-  const [leftClick, setLeftClick] = useState(initialOptions?.leftClick ?? SEASON1_PRESET.leftClick);
-  const [itemRando, setItemRando] = useState<ItemRandoLevel>(initialOptions?.itemRando ?? SEASON1_PRESET.itemRando);
-  const [raceMode, setRaceMode] = useState(initialOptions?.raceMode ?? SEASON1_PRESET.raceMode);
+  const [preset, setPreset] = useState<Preset>(initialOptions ? 'custom' : 'fullshuffle');
+  const [enablePrereqs, setEnablePrereqs] = useState(initialOptions?.enablePrereqs ?? FULL_SHUFFLE_PRESET.enablePrereqs);
+  const [playersCount, setPlayersCount] = useState(initialOptions?.playersCount ?? FULL_SHUFFLE_PRESET.playersCount);
+  const [playersActs, setPlayersActs] = useState<number[]>(initialOptions?.playersActs ?? FULL_SHUFFLE_PRESET.playersActs);
+  const [teleportStaff, setTeleportStaff] = useState(initialOptions?.startingItems.teleportStaff ?? FULL_SHUFFLE_PRESET.teleportStaff);
+  const [teleportStaffLevel, setTeleportStaffLevel] = useState(initialOptions?.startingItems.teleportStaffLevel ?? FULL_SHUFFLE_PRESET.teleportStaffLevel);
+  const [teleportStaffDropSource, setTeleportStaffDropSource] = useState(initialOptions?.startingItems.teleportStaffDropSource ?? FULL_SHUFFLE_PRESET.teleportStaffDropSource);
+  const [teleportStaffSpeed, setTeleportStaffSpeed] = useState(initialOptions?.startingItems.teleportStaffSpeed ?? FULL_SHUFFLE_PRESET.teleportStaffSpeed);
+  const [horadricCube, setHoradricCube] = useState(initialOptions?.startingItems.horadricCube ?? FULL_SHUFFLE_PRESET.horadricCube);
+  const [hirelingAura, setHirelingAura] = useState(initialOptions?.hirelingAura ?? FULL_SHUFFLE_PRESET.hirelingAura);
+  const [disableChat, setDisableChat] = useState(initialOptions?.disableChat ?? FULL_SHUFFLE_PRESET.disableChat);
+  const [xpMultiplier, setXpMultiplier] = useState(initialOptions?.xpMultiplier ?? FULL_SHUFFLE_PRESET.xpMultiplier);
+  const [xpActs, setXpActs] = useState<number[]>(initialOptions?.xpActs ?? FULL_SHUFFLE_PRESET.xpActs);
+  const [xpDifficulties, setXpDifficulties] = useState<number[]>(initialOptions?.xpDifficulties ?? FULL_SHUFFLE_PRESET.xpDifficulties);
+  const [skillPoints, setSkillPoints] = useState(initialOptions?.skillPoints ?? FULL_SHUFFLE_PRESET.skillPoints);
+  const [shuffleAmount, setShuffleAmount] = useState(initialOptions?.shuffleAmount ?? FULL_SHUFFLE_PRESET.shuffleAmount);
+  const [ownClassSkills, setOwnClassSkills] = useState(initialOptions?.ownClassSkills ?? FULL_SHUFFLE_PRESET.ownClassSkills);
+  const [leftOutClasses, setLeftOutClasses] = useState<string[]>(initialOptions?.leftOutClasses ?? FULL_SHUFFLE_PRESET.leftOutClasses);
+  const [seasonal, setSeasonal] = useState(initialOptions?.seasonal ?? FULL_SHUFFLE_PRESET.seasonal);
+  const [anyClassItems, setAnyClassItems] = useState(initialOptions?.anyClassItems ?? FULL_SHUFFLE_PRESET.anyClassItems);
+  const [statPoints, setStatPoints] = useState(initialOptions?.statPoints ?? FULL_SHUFFLE_PRESET.statPoints);
+  const [townSkills, setTownSkills] = useState(initialOptions?.townSkills ?? FULL_SHUFFLE_PRESET.townSkills);
+  const [leftClick, setLeftClick] = useState(initialOptions?.leftClick ?? FULL_SHUFFLE_PRESET.leftClick);
+  const [itemRando, setItemRando] = useState<ItemRandoLevel>(initialOptions?.itemRando ?? FULL_SHUFFLE_PRESET.itemRando);
+  const [raceMode, setRaceMode] = useState(initialOptions?.raceMode ?? FULL_SHUFFLE_PRESET.raceMode);
   // Forgotten Arts is challenge-only; the standard generator never enables it.
   const forgottenArts = false;
-  const [enemyShuffle, setEnemyShuffle] = useState(initialOptions?.enemyShuffle ?? SEASON1_PRESET.enemyShuffle);
+  const [enemyShuffle, setEnemyShuffle] = useState(initialOptions?.enemyShuffle ?? FULL_SHUFFLE_PRESET.enemyShuffle);
   // The spoiler file follows Race Mode's default (off in Race Mode) until changed by hand.
   const withModeSpoiler = (oa: OpenActsSettings, race: boolean) => ({ ...oa, spoiler: defaultSpoiler(race) });
   const [openActs, setOpenActs] = useState<OpenActsSettings>(
-    initialOptions?.openActs ?? withModeSpoiler(SEASON1_PRESET.openActs, SEASON1_PRESET.raceMode));
-  const [mutations, setMutations] = useState<number[]>(initialOptions?.mutations ?? SEASON1_PRESET.mutations);
+    initialOptions?.openActs ?? withModeSpoiler(FULL_SHUFFLE_PRESET.openActs, FULL_SHUFFLE_PRESET.raceMode));
+  const [mutations, setMutations] = useState<number[]>(initialOptions?.mutations ?? FULL_SHUFFLE_PRESET.mutations);
   // For players without Reign of the Warlock (src/lib/base-game.ts). Not part of any
   // preset: it describes the player's game, so a preset never changes it.
   const [baseGame, setBaseGame] = useState(initialOptions?.baseGame ?? false);
@@ -364,7 +365,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
   };
   const applyPreset = (p: Preset) => {
     setPreset(p);
-    const src = p === 'season1race' ? SEASON1_PRESET : p === 'turbo' ? TURBO_PRESET : p === 'openacts' ? OPEN_ACTS_PRESET : null;
+    const src = p === 'fullshuffle' ? FULL_SHUFFLE_PRESET : p === 'season1race' ? SEASON1_PRESET : p === 'turbo' ? TURBO_PRESET : p === 'openacts' ? OPEN_ACTS_PRESET : null;
     if (src) {
       // Open Acts needs Reign of the Warlock; the form disables that preset in base-game mode.
       setEnablePrereqs(src.enablePrereqs);
@@ -459,7 +460,9 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
   };
 
   const presetDesc =
-    preset === 'season1race'
+    preset === 'fullshuffle'
+      ? 'Full Shuffle: Every class gets new skill trees, and you can open a preview of them before you download. Normal XP, no race rules. A good first run.'
+      : preset === 'season1race'
       ? 'Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!'
       : preset === 'turbo'
         ? 'Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.'
@@ -494,6 +497,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                 transition-colors cursor-pointer"
             >
               <option value="custom">Custom</option>
+              <option value="fullshuffle" title="Full Shuffle: Every class gets new skill trees, and you can open a preview of them before you download. Normal XP, no race rules. A good first run.">Full Shuffle</option>
               <option value="season1race" title="Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!">Season Beta Race</option>
               <option value="turbo" title="Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.">Turbo</option>
               <option value="openacts" disabled={baseGame} title="Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.">Open Acts</option>
