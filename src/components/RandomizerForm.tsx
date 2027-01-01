@@ -7,6 +7,7 @@ import MutationPicker from './mutations/MutationPicker';
 import { mutationName, mutationOptionConflict } from '@/lib/mutations/custom';
 import { baseGameConflict } from '@/lib/base-game';
 import RotwSwitch from './RotwSwitch';
+import Chevron from '@/components/Chevron';
 import { ITEM_RANDO_LABELS, ITEM_RANDO_LEVELS, normalizeItemRando, type ItemRandoLevel } from '@/lib/item-rando';
 import { CLASS_DEFS } from '@/lib/randomizer/config';
 import { MAX_LEFT_OUT } from '@/lib/skill-mix';
@@ -545,7 +546,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
               id="preset"
               value={preset}
               onChange={e => applyPreset(e.target.value as Preset)}
-              className="w-full appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+              className="w-full appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                 text-sm text-[#e8d5a0]
                 focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                 transition-colors cursor-pointer"
@@ -556,7 +557,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
               <option value="turbo" title="Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.">Turbo</option>
               <option value="openacts" disabled={baseGame} title="Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.">Open Acts</option>
             </select>
-            <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+            <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
         </div>
         </div>
       </div>
@@ -593,9 +594,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                 : 'Skills, monsters, XP, items, quest items, mutations, mercenaries, Race Mode'}
             </span>
           </span>
-          <svg aria-hidden="true" viewBox="0 0 12 8" fill="none" className={`w-4 flex-shrink-0 text-[#f0c040] transition-transform duration-200 ${showMore ? 'rotate-180' : ''}`}>
-            <path d="M1 1.5l5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Chevron className={`w-4 text-[#f0c040] transition-transform duration-200 ${showMore ? 'rotate-180' : ''}`} />
         </button>
       </div>
 
@@ -651,7 +650,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                     id="xpMultiplier"
                     value={xpMultiplier}
                     onChange={e => { setPreset('custom'); setXpMultiplier(Number(e.target.value)); }}
-                    className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                    className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                       text-sm text-[#e8d5a0]
                       focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                       transition-colors cursor-pointer"
@@ -662,7 +661,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                     <option value={2.5}>2.5×</option>
                     <option value={3}>3×</option>
                   </select>
-                  <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                  <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
                 </div>
               </div>
               {xpMultiplier > 1 && (
@@ -688,7 +687,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   id="shuffleAmount"
                   value={shuffleAmount}
                   onChange={e => { setPreset('custom'); setShuffleAmount(Number(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                     text-sm text-[#e8d5a0]
                     focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                     transition-colors cursor-pointer"
@@ -697,7 +696,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   <option value={50}>50%</option>
                   <option value={25}>25%</option>
                 </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
               </div>
             </div>
             <div className="flex items-center gap-2.5">
@@ -711,7 +710,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   value={shuffleAmount < 100 ? 0 : ownClassSkills}
                   disabled={shuffleAmount < 100}
                   onChange={e => { setPreset('custom'); setOwnClassSkills(Number(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                     text-sm text-[#e8d5a0] disabled:opacity-50 disabled:cursor-not-allowed
                     focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                     transition-colors cursor-pointer"
@@ -719,7 +718,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   <option value={0}>Any (full shuffle)</option>
                   {[5, 10, 15, 20, 25, 30].map(n => <option key={n} value={n}>{n} of 30</option>)}
                 </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
               </div>
             </div>
             <div className="space-y-1.5">
@@ -749,7 +748,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   id="skillPoints"
                   value={skillPoints}
                   onChange={e => { setPreset('custom'); setSkillPoints(Number(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                     text-sm text-[#e8d5a0]
                     focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                     transition-colors cursor-pointer"
@@ -758,7 +757,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   <option value={2}>2 per level</option>
                   <option value={3}>3 per level</option>
                 </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
               </div>
             </div>
             <div className="flex items-center gap-2.5">
@@ -771,14 +770,14 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   id="statPoints"
                   value={statPoints}
                   onChange={e => { setPreset('custom'); setStatPoints(normalizeStatPoints(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                     text-sm text-[#e8d5a0]
                     focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                     transition-colors cursor-pointer"
                 >
                   {STAT_POINT_CHOICES.map(n => <option key={n} value={n}>{n} per level</option>)}
                 </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
               </div>
             </div>
           </div>
@@ -829,7 +828,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                         id="teleportStaffDropSource"
                         value={teleportStaffDropSource}
                         onChange={e => { setPreset('custom'); setTeleportStaffDropSource(e.target.value); }}
-                        className="w-full appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                        className="w-full appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                           text-sm text-[#e8d5a0]
                           focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                           transition-colors cursor-pointer"
@@ -838,7 +837,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                         <option value="Griswold">Griswold</option>
                         <option value="Coldworm the Burrower">Coldworm the Burrower</option>
                       </select>
-                      <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                      <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
@@ -850,7 +849,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                         id="teleportStaffLevel"
                         value={teleportStaffLevel}
                         onChange={e => { setPreset('custom'); setTeleportStaffLevel(Number(e.target.value)); }}
-                        className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                        className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                           text-sm text-[#e8d5a0]
                           focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                           transition-colors cursor-pointer"
@@ -861,7 +860,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                         <option value={18}>18</option>
                         <option value={24}>24</option>
                       </select>
-                      <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                      <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
                     </div>
                   </div>
                 </div>
@@ -907,14 +906,14 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   id="itemRando"
                   value={itemRando}
                   onChange={e => { setPreset('custom'); setItemRando(normalizeItemRando(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                     text-sm text-[#e8d5a0]
                     focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                     transition-colors cursor-pointer"
                 >
                   {ITEM_RANDO_LEVELS.map(l => <option key={l} value={l}>{ITEM_RANDO_LABELS[l]}</option>)}
                 </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
               </div>
             </div>
           </div>

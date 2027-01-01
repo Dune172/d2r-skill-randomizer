@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import Chevron from '@/components/Chevron';
 import { MUTATIONS } from '@/lib/mutations/registry';
 import { PICKABLE_MUTATION_IDS, findMutationConflict, mutationName, normalizeMutationIds } from '@/lib/mutations/custom';
 
@@ -66,7 +67,7 @@ export default function MutationPicker({
           aria-controls={`${idPrefix}-grid`}
           className="flex items-center gap-2 min-w-0 text-left"
         >
-          <span className={`text-[#c8942a] text-[14px] transition-transform duration-200 ${open ? 'rotate-180' : ''}`}>▾</span>
+          <Chevron className={`w-3 text-[#c8942a] transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
           <span className="text-sm text-[#c8a870] truncate">
             {value.length > 0 && <span className="text-[#f0c040] font-semibold mr-1.5">{value.length}</span>}
             {summary}
