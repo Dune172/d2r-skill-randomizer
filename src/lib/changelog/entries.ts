@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v0.382',
+    date: 'January 2027',
+    tagline: 'The Generate page now opens on Full Shuffle, so your first mod shuffles every class and lets you preview the trees',
+    notes: [
+      'New Full Shuffle preset: every class gets new skill trees, you can open a preview of them before you download, XP is normal and there are no race rules. The Generate page opens on it',
+      'It used to open on Season Beta Race, which shuffles one class and keeps its trees hidden. Racers: pick Season Beta Race from the Preset menu, or open a shared race link as before',
+      'Links you already shared make the same mod as before',
+    ],
+  },
+  {
     version: 'v0.371',
     date: 'January 2027',
     // Hidden until the bigger pool goes live (QUEST_SHUFFLE_LAUNCH), so merging early reveals nothing.
