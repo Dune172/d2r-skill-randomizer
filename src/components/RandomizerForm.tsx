@@ -165,11 +165,11 @@ const FULL_SHUFFLE_PRESET: FormState = {
   statPoints: 5,
   townSkills: false,
   leftClick: false,
-  itemRando: 0,
+  itemRando: 2,
   raceMode: false,
-  enemyShuffle: false,
+  enemyShuffle: true,
   forgottenArts: false,
-  openActs: DEFAULT_OPEN_ACTS,
+  openActs: { ...DEFAULT_OPEN_ACTS, shuffle: true },
   mutations: [],
 };
 
@@ -361,6 +361,8 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
   const mutationsBlocked = baseGameConflict({ baseGame, mutations: 1 });
   const toggleBaseGame = (v: boolean) => {
     setBaseGame(v);
+    // Full Shuffle stays Full Shuffle in a base-game mod, just without the quest items.
+    if (preset === 'fullshuffle') { setOpenActs(v ? DEFAULT_OPEN_ACTS : FULL_SHUFFLE_PRESET.openActs); return; }
     if (!v) return;
     // Open Acts and mutations need Reign of the Warlock: clear them.
     if (openActs.acts.length || openActs.shuffle) { setPreset('custom'); setOpenActs(prev => ({ ...DEFAULT_OPEN_ACTS, spoiler: prev.spoiler })); }
@@ -396,7 +398,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       setItemRando(src.itemRando);
       setRaceMode(src.raceMode);
       setEnemyShuffle(src.enemyShuffle);
-      setOpenActs(withModeSpoiler(src.openActs, src.raceMode));
+      setOpenActs(withModeSpoiler(baseGame ? DEFAULT_OPEN_ACTS : src.openActs, src.raceMode));
       setMutations(src.mutations);
     }
   };
@@ -464,7 +466,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
 
   const presetDesc =
     preset === 'fullshuffle'
-      ? 'Full Shuffle: Every class gets new skill trees, and you can open a preview of them before you download. Normal XP, no race rules. A good first run.'
+      ? `Full Shuffle: Every class gets new skill trees, monsters move between acts${baseGame ? ' and item stats are random' : ', item stats are random and quest items hide in new places'}. You can open a preview of the trees before you download. Normal XP, no race rules.`
       : preset === 'season1race'
       ? 'Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!'
       : preset === 'turbo'
@@ -474,7 +476,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
           : null;
 
   // What the mod will contain, shown while More options is closed, so a preset or a shared
-  // link never hides what it changed. `changed` marks what differs from Full Shuffle.
+  // link never hides what it changed. `changed` marks what differs from the normal game.
   const list = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
   const actList = (acts: number[]) => `Act${acts.length > 1 ? 's' : ''} ${list([...acts].sort((a, b) => a - b).map(a => ['I', 'II', 'III', 'IV', 'V'][a - 1]))}`;
   const inActs = (acts: number[]) => acts.length < 5 ? ` in ${actList(acts)}` : '';
@@ -516,7 +518,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       !baseGame && openActs.acts.length > 0 && `${actList(openActs.acts)} open from the start`,
     ]),
     summaryRow('Mutations', 'None', baseGame ? [] : mutations.map(mutationName)),
-    summaryRow('Mercenaries', 'Each has a random aura', [!hirelingAura && 'No added auras']),
+    summaryRow('Mercenaries', 'Normal', [hirelingAura && 'Each has a random aura']),
     summaryRow('Race Mode', 'Off', [raceMode && 'On: same map for everyone, trees kept secret']),
     summaryRow('Also', '', [
       townSkills && 'skills work in town',
@@ -525,6 +527,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       !seasonal && 'no seasonal decorations',
     ]),
   ].filter(row => row.value);
+  summary[0].changed = true; // the skill trees always are
 
   return (
     <form onSubmit={handleSubmit} className="space-y-1">
@@ -552,7 +555,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                 transition-colors cursor-pointer"
             >
               <option value="custom">Custom</option>
-              <option value="fullshuffle" title="Full Shuffle: Every class gets new skill trees, and you can open a preview of them before you download. Normal XP, no race rules. A good first run.">Full Shuffle</option>
+              <option value="fullshuffle" title="Full Shuffle: New skill trees for every class, monsters moved between acts, random item stats and quest items in new places. Normal XP, no race rules.">Full Shuffle</option>
               <option value="season1race" title="Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!">Season Beta Race</option>
               <option value="turbo" title="Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.">Turbo</option>
               <option value="openacts" disabled={baseGame} title="Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.">Open Acts</option>

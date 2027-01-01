@@ -20,10 +20,11 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: 'v0.383',
     date: 'January 2027',
-    tagline: 'A shorter Generate page: pick a preset, type a seed if you have one, and generate',
+    tagline: 'Full Shuffle now shuffles monsters, item stats and quest items too, and the Generate page is shorter',
     notes: [
+      'Full Shuffle, the preset the Generate page opens on, now shuffles everything: skill trees, monsters, item stats and quest items. To keep any of them normal, change it under More options',
       'The Generate page now shows the preset, the seed and the Generate button. Every other option is still there, under More options',
-      'A short list shows what your mod will contain: skills, monsters, XP, items, quest items, mutations, mercenaries and Race Mode. Anything your preset or a shared link changes is in gold',
+      'A short list shows what your mod will contain: skills, monsters, XP, items, quest items, mutations, mercenaries and Race Mode. Anything that differs from the normal game is in gold',
       'After you generate, one line names an odd skill in your mod, such as “Your Barbarian has Blizzard.” Race Mode and Mystery Box don’t show it, and the full trees stay closed until you open them',
       'Links you already shared make the same mod as before',
     ],
