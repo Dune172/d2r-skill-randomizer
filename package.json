@@ -22,6 +22,7 @@
     "test:doubles": "node --test scripts/verify-no-doubles.mjs",
     "test:mercs": "node --test scripts/verify-merc-monster-skills.mjs",
     "test:binddemon": "node --test scripts/verify-bind-demon.mjs",
+    "test:strange": "node --test scripts/verify-strange-skill.mjs",
     "test:enginerefs": "node --test scripts/verify-engine-refs.mjs",
     "test:named": "node --test scripts/verify-named-monsters.mjs",
     "test:exploration": "node --test scripts/verify-exploration.mjs",

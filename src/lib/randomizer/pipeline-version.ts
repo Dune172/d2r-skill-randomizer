@@ -175,6 +175,7 @@
 // From pool version 3 on, every quest spot without an item drops one piece of armor, and a spot
 // no longer locks once its own quest is done. No class shows the same skill twice
 // (noDoubleSkills): only the doubled stand-ins change; challenges 1-19 and Archipelago keep theirs.
+// PR #76's own v90 (quest spots that lock) is part of v95.
 // (v96 is taken by the usable-skills work in PR #74.)
 // v97: from pool version 3 on, with bosses holding items, another named monster carries
 // Radament's quest and the Book of Skill (open-acts/book.ts). Archipelago is unchanged.

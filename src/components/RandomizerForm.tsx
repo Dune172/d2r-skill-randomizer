@@ -5,16 +5,17 @@ import { DEFAULT_OPEN_ACTS, defaultSpoiler, type OpenActsSettings } from '@/lib/
 import OpenActsFields from './OpenActsFields';
 import ExplorationFields from './ExplorationFields';
 import MutationPicker from './mutations/MutationPicker';
-import { mutationOptionConflict } from '@/lib/mutations/custom';
+import { mutationName, mutationOptionConflict } from '@/lib/mutations/custom';
 import { baseGameConflict } from '@/lib/base-game';
 import RotwSwitch from './RotwSwitch';
+import Chevron from '@/components/Chevron';
 import { ITEM_RANDO_LABELS, ITEM_RANDO_LEVELS, normalizeItemRando, type ItemRandoLevel } from '@/lib/item-rando';
 import { CLASS_DEFS } from '@/lib/randomizer/config';
 import { MAX_LEFT_OUT } from '@/lib/skill-mix';
 import { DEFAULT_EXPLORATION, pickExploration, type ExplorationOptions } from '@/lib/exploration';
 import { STAT_POINT_CHOICES, normalizeStatPoints } from '@/lib/qol';
 
-type Preset = 'custom' | 'season1race' | 'turbo' | 'openacts' | 'expedition';
+type Preset = 'custom' | 'fullshuffle' | 'season1race' | 'turbo' | 'openacts' | 'expedition';
 
 interface FormState extends ExplorationOptions {
   enablePrereqs: boolean;
@@ -149,15 +150,8 @@ const OPEN_ACTS_PRESET: FormState = {
 // options (src/lib/exploration.ts) join this preset.
 const EXPEDITION_PRESET: FormState = { ...OPEN_ACTS_PRESET, enemyShuffle: true, namedMonsters: true, entrances: true, crossActs: true, clues: true };
 
-/** Preset descriptions: the tooltip next to the picker, and each option's title. */
-const PRESET_DESC: Record<Exclude<Preset, 'custom'>, string> = {
-  season1race: 'Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!',
-  turbo: 'Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.',
-  openacts: 'Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.',
-  expedition: 'Expedition: Open Acts in a world that isn’t where you left it. The quest items are shuffled, ordinary monsters move between acts, named monsters trade places, and dungeon doors lead to other dungeons, so you never know what you’re walking into. Ask Cain: he knows which places matter. Turn on Race Mode to race it. Experimental.',
-};
-
-const DEFAULT_STATE: FormState = {
+// What the page opens on: every class shuffled with a preview of the trees, normal XP, no race rules.
+const FULL_SHUFFLE_PRESET: FormState = {
   enablePrereqs: true,
   playersCount: 1,
   playersActs: [1, 2, 3, 4, 5],
@@ -180,12 +174,12 @@ const DEFAULT_STATE: FormState = {
   statPoints: 5,
   townSkills: false,
   leftClick: false,
-  itemRando: 0,
-  raceMode: true,
-  enemyShuffle: false,
+  itemRando: 2,
+  raceMode: false,
+  enemyShuffle: true,
   ...DEFAULT_EXPLORATION,
   forgottenArts: false,
-  openActs: DEFAULT_OPEN_ACTS,
+  openActs: { ...DEFAULT_OPEN_ACTS, shuffle: true },
   mutations: [],
 };
 
@@ -335,47 +329,51 @@ function SectionDivider({ label }: { label: string }) {
 }
 
 export default function RandomizerForm({ initialOptions, onGenerate, isLoading, seed, onSeedChange, hideSubmit }: RandomizerFormProps) {
-  const [preset, setPreset] = useState<Preset>(initialOptions ? 'custom' : 'season1race');
-  const [enablePrereqs, setEnablePrereqs] = useState(initialOptions?.enablePrereqs ?? SEASON1_PRESET.enablePrereqs);
-  const [playersCount, setPlayersCount] = useState(initialOptions?.playersCount ?? SEASON1_PRESET.playersCount);
-  const [playersActs, setPlayersActs] = useState<number[]>(initialOptions?.playersActs ?? SEASON1_PRESET.playersActs);
-  const [teleportStaff, setTeleportStaff] = useState(initialOptions?.startingItems.teleportStaff ?? SEASON1_PRESET.teleportStaff);
-  const [teleportStaffLevel, setTeleportStaffLevel] = useState(initialOptions?.startingItems.teleportStaffLevel ?? SEASON1_PRESET.teleportStaffLevel);
-  const [teleportStaffDropSource, setTeleportStaffDropSource] = useState(initialOptions?.startingItems.teleportStaffDropSource ?? SEASON1_PRESET.teleportStaffDropSource);
-  const [teleportStaffSpeed, setTeleportStaffSpeed] = useState(initialOptions?.startingItems.teleportStaffSpeed ?? SEASON1_PRESET.teleportStaffSpeed);
-  const [horadricCube, setHoradricCube] = useState(initialOptions?.startingItems.horadricCube ?? SEASON1_PRESET.horadricCube);
-  const [hirelingAura, setHirelingAura] = useState(initialOptions?.hirelingAura ?? SEASON1_PRESET.hirelingAura);
-  const [disableChat, setDisableChat] = useState(initialOptions?.disableChat ?? SEASON1_PRESET.disableChat);
-  const [xpMultiplier, setXpMultiplier] = useState(initialOptions?.xpMultiplier ?? SEASON1_PRESET.xpMultiplier);
-  const [xpActs, setXpActs] = useState<number[]>(initialOptions?.xpActs ?? SEASON1_PRESET.xpActs);
-  const [xpDifficulties, setXpDifficulties] = useState<number[]>(initialOptions?.xpDifficulties ?? SEASON1_PRESET.xpDifficulties);
-  const [skillPoints, setSkillPoints] = useState(initialOptions?.skillPoints ?? SEASON1_PRESET.skillPoints);
-  const [shuffleAmount, setShuffleAmount] = useState(initialOptions?.shuffleAmount ?? SEASON1_PRESET.shuffleAmount);
-  const [ownClassSkills, setOwnClassSkills] = useState(initialOptions?.ownClassSkills ?? SEASON1_PRESET.ownClassSkills);
-  const [leftOutClasses, setLeftOutClasses] = useState<string[]>(initialOptions?.leftOutClasses ?? SEASON1_PRESET.leftOutClasses);
-  const [seasonal, setSeasonal] = useState(initialOptions?.seasonal ?? SEASON1_PRESET.seasonal);
-  const [anyClassItems, setAnyClassItems] = useState(initialOptions?.anyClassItems ?? SEASON1_PRESET.anyClassItems);
-  const [statPoints, setStatPoints] = useState(initialOptions?.statPoints ?? SEASON1_PRESET.statPoints);
-  const [townSkills, setTownSkills] = useState(initialOptions?.townSkills ?? SEASON1_PRESET.townSkills);
-  const [leftClick, setLeftClick] = useState(initialOptions?.leftClick ?? SEASON1_PRESET.leftClick);
-  const [itemRando, setItemRando] = useState<ItemRandoLevel>(initialOptions?.itemRando ?? SEASON1_PRESET.itemRando);
-  const [raceMode, setRaceMode] = useState(initialOptions?.raceMode ?? SEASON1_PRESET.raceMode);
+  const [preset, setPreset] = useState<Preset>(initialOptions ? 'custom' : 'fullshuffle');
+  const [enablePrereqs, setEnablePrereqs] = useState(initialOptions?.enablePrereqs ?? FULL_SHUFFLE_PRESET.enablePrereqs);
+  const [playersCount, setPlayersCount] = useState(initialOptions?.playersCount ?? FULL_SHUFFLE_PRESET.playersCount);
+  const [playersActs, setPlayersActs] = useState<number[]>(initialOptions?.playersActs ?? FULL_SHUFFLE_PRESET.playersActs);
+  const [teleportStaff, setTeleportStaff] = useState(initialOptions?.startingItems.teleportStaff ?? FULL_SHUFFLE_PRESET.teleportStaff);
+  const [teleportStaffLevel, setTeleportStaffLevel] = useState(initialOptions?.startingItems.teleportStaffLevel ?? FULL_SHUFFLE_PRESET.teleportStaffLevel);
+  const [teleportStaffDropSource, setTeleportStaffDropSource] = useState(initialOptions?.startingItems.teleportStaffDropSource ?? FULL_SHUFFLE_PRESET.teleportStaffDropSource);
+  const [teleportStaffSpeed, setTeleportStaffSpeed] = useState(initialOptions?.startingItems.teleportStaffSpeed ?? FULL_SHUFFLE_PRESET.teleportStaffSpeed);
+  const [horadricCube, setHoradricCube] = useState(initialOptions?.startingItems.horadricCube ?? FULL_SHUFFLE_PRESET.horadricCube);
+  const [hirelingAura, setHirelingAura] = useState(initialOptions?.hirelingAura ?? FULL_SHUFFLE_PRESET.hirelingAura);
+  const [disableChat, setDisableChat] = useState(initialOptions?.disableChat ?? FULL_SHUFFLE_PRESET.disableChat);
+  const [xpMultiplier, setXpMultiplier] = useState(initialOptions?.xpMultiplier ?? FULL_SHUFFLE_PRESET.xpMultiplier);
+  const [xpActs, setXpActs] = useState<number[]>(initialOptions?.xpActs ?? FULL_SHUFFLE_PRESET.xpActs);
+  const [xpDifficulties, setXpDifficulties] = useState<number[]>(initialOptions?.xpDifficulties ?? FULL_SHUFFLE_PRESET.xpDifficulties);
+  const [skillPoints, setSkillPoints] = useState(initialOptions?.skillPoints ?? FULL_SHUFFLE_PRESET.skillPoints);
+  const [shuffleAmount, setShuffleAmount] = useState(initialOptions?.shuffleAmount ?? FULL_SHUFFLE_PRESET.shuffleAmount);
+  const [ownClassSkills, setOwnClassSkills] = useState(initialOptions?.ownClassSkills ?? FULL_SHUFFLE_PRESET.ownClassSkills);
+  const [leftOutClasses, setLeftOutClasses] = useState<string[]>(initialOptions?.leftOutClasses ?? FULL_SHUFFLE_PRESET.leftOutClasses);
+  const [seasonal, setSeasonal] = useState(initialOptions?.seasonal ?? FULL_SHUFFLE_PRESET.seasonal);
+  const [anyClassItems, setAnyClassItems] = useState(initialOptions?.anyClassItems ?? FULL_SHUFFLE_PRESET.anyClassItems);
+  const [statPoints, setStatPoints] = useState(initialOptions?.statPoints ?? FULL_SHUFFLE_PRESET.statPoints);
+  const [townSkills, setTownSkills] = useState(initialOptions?.townSkills ?? FULL_SHUFFLE_PRESET.townSkills);
+  const [leftClick, setLeftClick] = useState(initialOptions?.leftClick ?? FULL_SHUFFLE_PRESET.leftClick);
+  const [itemRando, setItemRando] = useState<ItemRandoLevel>(initialOptions?.itemRando ?? FULL_SHUFFLE_PRESET.itemRando);
+  const [raceMode, setRaceMode] = useState(initialOptions?.raceMode ?? FULL_SHUFFLE_PRESET.raceMode);
   // Forgotten Arts is challenge-only; the standard generator never enables it.
   const forgottenArts = false;
-  const [enemyShuffle, setEnemyShuffle] = useState(initialOptions?.enemyShuffle ?? SEASON1_PRESET.enemyShuffle);
-  const [exploration, setExploration] = useState<ExplorationOptions>(pickExploration(initialOptions ?? SEASON1_PRESET));
+  const [enemyShuffle, setEnemyShuffle] = useState(initialOptions?.enemyShuffle ?? FULL_SHUFFLE_PRESET.enemyShuffle);
+  const [exploration, setExploration] = useState<ExplorationOptions>(pickExploration(initialOptions ?? FULL_SHUFFLE_PRESET));
   // The spoiler file follows Race Mode's default (off in Race Mode) until changed by hand.
   const withModeSpoiler = (oa: OpenActsSettings, race: boolean) => ({ ...oa, spoiler: defaultSpoiler(race) });
   const [openActs, setOpenActs] = useState<OpenActsSettings>(
-    initialOptions?.openActs ?? withModeSpoiler(SEASON1_PRESET.openActs, SEASON1_PRESET.raceMode));
-  const [mutations, setMutations] = useState<number[]>(initialOptions?.mutations ?? SEASON1_PRESET.mutations);
+    initialOptions?.openActs ?? withModeSpoiler(FULL_SHUFFLE_PRESET.openActs, FULL_SHUFFLE_PRESET.raceMode));
+  const [mutations, setMutations] = useState<number[]>(initialOptions?.mutations ?? FULL_SHUFFLE_PRESET.mutations);
   // For players without Reign of the Warlock (src/lib/base-game.ts). Not part of any
   // preset: it describes the player's game, so a preset never changes it.
   const [baseGame, setBaseGame] = useState(initialOptions?.baseGame ?? false);
+  // Everything but the preset and the seed sits behind "More options", closed at first.
+  const [showMore, setShowMore] = useState(false);
   const openActsBlocked = baseGameConflict({ baseGame, openActs: true });
   const mutationsBlocked = baseGameConflict({ baseGame, mutations: 1 });
   const toggleBaseGame = (v: boolean) => {
     setBaseGame(v);
+    // Full Shuffle stays Full Shuffle in a base-game mod, just without the quest items.
+    if (preset === 'fullshuffle') { setOpenActs(v ? DEFAULT_OPEN_ACTS : FULL_SHUFFLE_PRESET.openActs); return; }
     if (!v) return;
     // Open Acts and mutations need Reign of the Warlock: clear them.
     if (openActs.acts.length || openActs.shuffle) { setPreset('custom'); setOpenActs(prev => ({ ...DEFAULT_OPEN_ACTS, spoiler: prev.spoiler })); }
@@ -383,7 +381,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
   };
   const applyPreset = (p: Preset) => {
     setPreset(p);
-    const src = p === 'season1race' ? SEASON1_PRESET : p === 'turbo' ? TURBO_PRESET : p === 'openacts' ? OPEN_ACTS_PRESET : p === 'expedition' ? EXPEDITION_PRESET : null;
+    const src = p === 'fullshuffle' ? FULL_SHUFFLE_PRESET : p === 'season1race' ? SEASON1_PRESET : p === 'turbo' ? TURBO_PRESET : p === 'openacts' ? OPEN_ACTS_PRESET : p === 'expedition' ? EXPEDITION_PRESET : null;
     if (src) {
       // Open Acts and Expedition need Reign of the Warlock; the form disables them in base-game mode.
       setEnablePrereqs(src.enablePrereqs);
@@ -412,7 +410,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
       setRaceMode(src.raceMode);
       setEnemyShuffle(src.enemyShuffle);
       setExploration(pickExploration(src));
-      setOpenActs(withModeSpoiler(src.openActs, src.raceMode));
+      setOpenActs(withModeSpoiler(baseGame ? DEFAULT_OPEN_ACTS : src.openActs, src.raceMode));
       setMutations(src.mutations);
     }
   };
@@ -479,45 +477,147 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
     });
   };
 
-  const presetDesc = preset === 'custom' ? null : PRESET_DESC[preset];
+  const presetDesc =
+    preset === 'fullshuffle'
+      ? `Full Shuffle: Every class gets new skill trees, monsters move between acts${baseGame ? ' and item stats are random' : ', item stats are random and quest items hide in new places'}. You can open a preview of the trees before you download. Normal XP, no race rules.`
+      : preset === 'season1race'
+      ? 'Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!'
+      : preset === 'turbo'
+        ? 'Turbo: A power-levelling preset. 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.'
+        : preset === 'openacts'
+          ? 'Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.'
+          : preset === 'expedition'
+            ? 'Expedition: Open Acts in a world that isn’t where you left it. The quest items are shuffled, ordinary monsters move between acts, named monsters trade places, and dungeon doors lead to other dungeons, so you never know what you’re walking into. Ask Cain: he knows which places matter. Turn on Race Mode to race it. Experimental.'
+            : null;
+
+  // What the mod will contain, shown while More options is closed, so a preset or a shared
+  // link never hides what it changed. `changed` marks what differs from the normal game.
+  const list = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+  const actList = (acts: number[]) => `Act${acts.length > 1 ? 's' : ''} ${list([...acts].sort((a, b) => a - b).map(a => ['I', 'II', 'III', 'IV', 'V'][a - 1]))}`;
+  const inActs = (acts: number[]) => acts.length < 5 ? ` in ${actList(acts)}` : '';
+  const onDifficulties = xpDifficulties.length < 3
+    ? ` on ${list([...xpDifficulties].sort((a, b) => a - b).map(d => ['Normal', 'Nightmare', 'Hell'][d - 1]))}` : '';
+  const summaryRow = (label: string, usual: string, parts: (string | false)[]) => {
+    const set = parts.filter((p): p is string => !!p);
+    const value = set.length ? set.join(', ') : usual;
+    return { label, value: value.charAt(0).toUpperCase() + value.slice(1), changed: set.length > 0 };
+  };
+  const everyClass = `All ${baseGame ? 7 : 8} classes get new trees`;
+  const skillsTouched = ownClassSkills > 0 || leftOutClasses.length > 0 || !enablePrereqs;
+  const summary = [
+    summaryRow('Skills', everyClass, [
+      !raceMode && shuffleAmount === 100 && skillsTouched && everyClass,
+      raceMode && 'One class gets new trees, picked by the seed',
+      shuffleAmount < 100 && `${shuffleAmount}% of each tree shuffled`,
+      shuffleAmount === 100 && ownClassSkills > 0 && `${ownClassSkills} of each class’s own skills kept`,
+      leftOutClasses.length > 0 && `none from ${CLASS_DEFS.filter(d => leftOutClasses.includes(d.code)).map(d => d.name).join(', ')}`,
+      !enablePrereqs && 'no prerequisites',
+    ]),
+    summaryRow('Monsters', 'In their usual acts', [
+      enemyShuffle && 'Moved between acts',
+      playersCount > 1 && `as tough as /players ${playersCount}${inActs(playersActs)}`,
+    ]),
+    summaryRow('XP and points', 'Normal', [
+      xpMultiplier > 1 && `${xpMultiplier}× XP${inActs(xpActs)}${onDifficulties}`,
+      skillPoints > 1 && `${skillPoints} skill points a level`,
+      statPoints !== FULL_SHUFFLE_PRESET.statPoints && `${statPoints} stat points a level`,
+    ]),
+    summaryRow('Items', 'Normal', [
+      teleportStaff && 'Teleport Staff',
+      horadricCube && 'Horadric Cube from the start',
+      itemRando > 0 && `${ITEM_RANDO_LABELS[itemRando].toLowerCase()} stats`,
+      anyClassItems && 'class items for any class',
+    ]),
+    summaryRow('Quest items', 'In their usual places', [
+      !baseGame && openActs.shuffle && 'Shuffled',
+      !baseGame && openActs.acts.length > 0 && `${actList(openActs.acts)} open from the start`,
+    ]),
+    summaryRow('Mutations', 'None', baseGame ? [] : mutations.map(mutationName)),
+    summaryRow('Mercenaries', 'Normal', [hirelingAura && 'Each has a random aura']),
+    summaryRow('Race Mode', 'Off', [raceMode && 'On: same map for everyone, trees kept secret']),
+    summaryRow('Also', '', [
+      townSkills && 'skills work in town',
+      leftClick && 'any skill on left click',
+      disableChat && 'chat off',
+      !seasonal && 'no seasonal decorations',
+    ]),
+  ].filter(row => row.value);
+  summary[0].changed = true; // the skill trees always are
 
   return (
     <form onSubmit={handleSubmit} className="space-y-1">
 
       {/* Game version (first: it decides which options exist) + preset */}
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
         <RotwSwitch
           id="rotw"
           baseGame={baseGame}
           onChange={toggleBaseGame}
           offNote="Base-game mod: play a non-expansion character. No Warlock, Open Acts or mutations."
         />
-        <div className="flex items-center gap-2 ml-auto">
-          <label htmlFor="preset" className="font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870] flex items-center">
+        <div className="flex items-center gap-3 w-full sm:w-auto sm:ml-auto">
+          <label htmlFor="preset" className="w-16 sm:w-auto flex-shrink-0 font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870]">
             Preset
-            {presetDesc && <Tip text={presetDesc} align="right" width="w-72" below />}
           </label>
-          <div className="relative">
+          <div className="relative flex-1 sm:flex-none">
             <select
               id="preset"
               value={preset}
               onChange={e => applyPreset(e.target.value as Preset)}
-              className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+              className="w-full appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                 text-sm text-[#e8d5a0]
                 focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                 transition-colors cursor-pointer"
             >
               <option value="custom">Custom</option>
-              <option value="season1race" title={PRESET_DESC.season1race}>Season Beta Race</option>
-              <option value="turbo" title={PRESET_DESC.turbo}>Turbo</option>
-              <option value="openacts" disabled={baseGame} title={PRESET_DESC.openacts}>Open Acts</option>
-              <option value="expedition" disabled={baseGame} title={PRESET_DESC.expedition}>Expedition (experimental)</option>
+              <option value="fullshuffle" title="Full Shuffle: New skill trees for every class, monsters moved between acts, random item stats and quest items in new places. Normal XP, no race rules.">Full Shuffle</option>
+              <option value="season1race" title="Season Beta Race: Competitive preset for Normal difficulty Baal kill races. This is a beta, any and all feedback is appreciated!">Season Beta Race</option>
+              <option value="turbo" title="Turbo: A power-levelling preset — 3× XP across all acts, Horadric Cube from the start, a Teleport Staff (req. level 6) dropped by Corpsefire, +15% Faster Run/Walk, and auras on all mercenaries.">Turbo</option>
+              <option value="openacts" disabled={baseGame} title="Open Acts: A quest-item hunt. Starter characters begin with Acts II and III open, and the Horadric Cube, Staff of Kings, Khalim’s parts and other quest items are shuffled across Acts I–III, with quest-log hints and a spoiler file. 1.5× XP in Normal.">Open Acts</option>
+              <option value="expedition" disabled={baseGame}>Expedition (experimental)</option>
             </select>
-            <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+            <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
         </div>
         </div>
       </div>
 
+      {/* What you'll get, then More options (kept mounted while closed, so nothing picked is lost) */}
+      <div className="pt-4 pb-3 space-y-5">
+        <p className="max-w-5xl text-sm leading-relaxed text-pretty text-[#c8a870]">
+          {presetDesc ?? 'Your own mix of options.'}
+        </p>
+        <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          {summary.map(row => (
+            <div key={row.label} className="flex gap-3">
+              <dt className="w-28 flex-shrink-0 text-[#a89060]">{row.label}</dt>
+              <dd className={row.changed ? 'text-[#f0c040]' : 'text-[#e8d5a0]'}>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <button
+          type="button"
+          aria-expanded={showMore}
+          aria-controls="more-options"
+          onClick={() => setShowMore(v => !v)}
+          className="w-full flex items-center justify-between gap-4 rounded border border-[#8a6020] bg-[#1a0d08] px-4 py-3 text-left
+            hover:border-[#c8942a] hover:bg-[#241208] transition-colors
+            focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f0c040]"
+        >
+          <span>
+            <span className="block font-cinzel font-bold text-sm tracking-[0.18em] uppercase text-[#f0c040]">
+              {showMore ? 'Fewer options' : 'More options'}
+            </span>
+            <span className="block mt-1 text-xs leading-relaxed text-[#c8a870]">
+              {baseGame
+                ? 'Skills, monsters, XP, items, mercenaries, Race Mode'
+                : 'Skills, monsters, XP, items, quest items, mutations, mercenaries, Race Mode'}
+            </span>
+          </span>
+          <Chevron className={`w-4 text-[#f0c040] transition-transform duration-200 ${showMore ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+
+      <div id="more-options" hidden={!showMore} className="space-y-3 pb-3">
       {/* Gameplay section */}
       <div className="space-y-3 pt-1 pb-2">
         <SectionDivider label="Gameplay" />
@@ -569,7 +669,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                     id="xpMultiplier"
                     value={xpMultiplier}
                     onChange={e => { setPreset('custom'); setXpMultiplier(Number(e.target.value)); }}
-                    className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                    className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                       text-sm text-[#e8d5a0]
                       focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                       transition-colors cursor-pointer"
@@ -580,7 +680,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                     <option value={2.5}>2.5×</option>
                     <option value={3}>3×</option>
                   </select>
-                  <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                  <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
                 </div>
               </div>
               {xpMultiplier > 1 && (
@@ -606,7 +706,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   id="shuffleAmount"
                   value={shuffleAmount}
                   onChange={e => { setPreset('custom'); setShuffleAmount(Number(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                     text-sm text-[#e8d5a0]
                     focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                     transition-colors cursor-pointer"
@@ -615,7 +715,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   <option value={50}>50%</option>
                   <option value={25}>25%</option>
                 </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
               </div>
             </div>
             <div className="flex items-center gap-2.5">
@@ -629,7 +729,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   value={shuffleAmount < 100 ? 0 : ownClassSkills}
                   disabled={shuffleAmount < 100}
                   onChange={e => { setPreset('custom'); setOwnClassSkills(Number(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                     text-sm text-[#e8d5a0] disabled:opacity-50 disabled:cursor-not-allowed
                     focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                     transition-colors cursor-pointer"
@@ -637,7 +737,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   <option value={0}>Any (full shuffle)</option>
                   {[5, 10, 15, 20, 25, 30].map(n => <option key={n} value={n}>{n} of 30</option>)}
                 </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
               </div>
             </div>
             <div className="space-y-1.5">
@@ -667,7 +767,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   id="skillPoints"
                   value={skillPoints}
                   onChange={e => { setPreset('custom'); setSkillPoints(Number(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                     text-sm text-[#e8d5a0]
                     focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                     transition-colors cursor-pointer"
@@ -676,7 +776,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   <option value={2}>2 per level</option>
                   <option value={3}>3 per level</option>
                 </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
               </div>
             </div>
             <div className="flex items-center gap-2.5">
@@ -689,14 +789,14 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   id="statPoints"
                   value={statPoints}
                   onChange={e => { setPreset('custom'); setStatPoints(normalizeStatPoints(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                     text-sm text-[#e8d5a0]
                     focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                     transition-colors cursor-pointer"
                 >
                   {STAT_POINT_CHOICES.map(n => <option key={n} value={n}>{n} per level</option>)}
                 </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
               </div>
             </div>
           </div>
@@ -725,7 +825,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Left: Teleport Staff */}
-          <div className={teleportStaff ? 'rounded border border-[#5c1818] bg-[#1a0606]/50 p-3 -m-3 w-fit justify-self-start' : ''}>
+          <div className={teleportStaff ? 'rounded border border-[#5c1818] bg-[#1a0606]/50 p-3 min-w-0 sm:w-fit sm:justify-self-start' : ''}>
             <Checkbox
               id="teleportStaff"
               checked={!forgottenArts && teleportStaff}
@@ -738,16 +838,16 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
             {teleportStaff && !forgottenArts && (
               <>
                 <div className="flex flex-wrap gap-x-6 gap-y-2 mt-2">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <label htmlFor="teleportStaffDropSource" className="font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870] whitespace-nowrap">
                       Dropped By
                     </label>
-                    <div className="relative">
+                    <div className="relative min-w-0">
                       <select
                         id="teleportStaffDropSource"
                         value={teleportStaffDropSource}
                         onChange={e => { setPreset('custom'); setTeleportStaffDropSource(e.target.value); }}
-                        className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                        className="w-full appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                           text-sm text-[#e8d5a0]
                           focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                           transition-colors cursor-pointer"
@@ -756,7 +856,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                         <option value="Griswold">Griswold</option>
                         <option value="Coldworm the Burrower">Coldworm the Burrower</option>
                       </select>
-                      <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                      <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
@@ -768,7 +868,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                         id="teleportStaffLevel"
                         value={teleportStaffLevel}
                         onChange={e => { setPreset('custom'); setTeleportStaffLevel(Number(e.target.value)); }}
-                        className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                        className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                           text-sm text-[#e8d5a0]
                           focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                           transition-colors cursor-pointer"
@@ -779,7 +879,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                         <option value={18}>18</option>
                         <option value={24}>24</option>
                       </select>
-                      <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                      <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
                     </div>
                   </div>
                 </div>
@@ -825,14 +925,14 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
                   id="itemRando"
                   value={itemRando}
                   onChange={e => { setPreset('custom'); setItemRando(normalizeItemRando(e.target.value)); }}
-                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-2
+                  className="appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-2
                     text-sm text-[#e8d5a0]
                     focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
                     transition-colors cursor-pointer"
                 >
                   {ITEM_RANDO_LEVELS.map(l => <option key={l} value={l}>{ITEM_RANDO_LABELS[l]}</option>)}
                 </select>
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+                <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
               </div>
             </div>
           </div>
@@ -890,7 +990,7 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
         </div>
       </div>
 
-      {/* Seed */}
+      {/* Race Mode */}
       <div className="space-y-3 pt-1 pb-2">
         <div className="h-px bg-[#3a1510]/50" />
         <Checkbox
@@ -901,8 +1001,13 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
           label="Race Mode"
           tooltip="Includes -seed in the launch shortcut and manual args, locking the map seed so all racers see the same maps. Also hides the spoiler so the randomized skill trees stay secret, and leaves the lists of moved monsters and dungeon doors out of the zip."
         />
+      </div>
+      </div>{/* more-options */}
+
+      {/* Seed */}
+      <div className="pt-1 pb-2">
         <div className="flex items-center gap-3">
-          <label htmlFor="seed" className="font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870] whitespace-nowrap flex-shrink-0">
+          <label htmlFor="seed" className="w-16 sm:w-auto flex-shrink-0 font-cinzel text-[11px] tracking-[0.25em] uppercase text-[#c8a870]">
             Seed
           </label>
           <input
@@ -910,8 +1015,8 @@ export default function RandomizerForm({ initialOptions, onGenerate, isLoading, 
             type="text"
             value={seed}
             onChange={e => onSeedChange(e.target.value)}
-            placeholder="Leave blank for random — or enter a seed to race on the same run"
-            className="flex-1 rounded bg-[#090203] border border-[#3a1510] px-3 py-1.5 text-[#e8d5a0] placeholder-[#4a3020]
+            placeholder="Leave blank for a random seed"
+            className="flex-1 min-w-0 rounded bg-[#090203] border border-[#3a1510] px-3 py-2 text-[#e8d5a0] placeholder-[#4a3020]
               focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40
               transition-colors text-sm"
           />

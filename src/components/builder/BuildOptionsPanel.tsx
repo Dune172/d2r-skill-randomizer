@@ -12,9 +12,10 @@ import { mutationName, mutationOptionConflict } from '@/lib/mutations/custom';
 import { baseGameConflict } from '@/lib/base-game';
 import { ITEM_RANDO_LABELS, ITEM_RANDO_LEVELS, normalizeItemRando } from '@/lib/item-rando';
 import { STAT_POINT_CHOICES, normalizeStatPoints } from '@/lib/qol';
+import Chevron from '@/components/Chevron';
 
 const SELECT_CLASS =
-  'appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-7 py-1.5 text-sm text-[#e8d5a0] ' +
+  'appearance-none rounded border border-[#3a1510] bg-[#090203] pl-3 pr-8 py-1.5 text-sm text-[#e8d5a0] ' +
   'focus:outline-none focus:border-[#7a3020] focus:ring-1 focus:ring-[#7a3020]/40 transition-colors cursor-pointer';
 
 function Select({ id, value, onChange, children }: {
@@ -28,7 +29,7 @@ function Select({ id, value, onChange, children }: {
       <select id={id} value={value} onChange={e => onChange(e.target.value)} className={SELECT_CLASS}>
         {children}
       </select>
-      <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#7a5818] text-[10px]">▾</div>
+      <Chevron className="pointer-events-none absolute right-2.5 top-1/2 w-3 -translate-y-1/2 text-[#c8942a]" />
     </div>
   );
 }
@@ -101,7 +102,7 @@ export default function BuildOptionsPanel({
         </span>
         <span className="flex items-center gap-2 min-w-0">
           <span className="text-[10px] text-[#7a6a4a] truncate">{summary || 'defaults'}</span>
-          <span className={`text-[#c8942a] text-[14px] transition-transform duration-200 ${open ? 'rotate-180' : ''}`}>▾</span>
+          <Chevron className={`w-3 text-[#c8942a] transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
         </span>
       </button>
 

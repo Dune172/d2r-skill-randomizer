@@ -190,6 +190,7 @@ for (const opts of actCombos) {
   }
   console.log(`\n${JSON.stringify(opts)}: ${seeds} seeds, tries avg ${(totalTries / seeds).toFixed(1)} max ${maxTries}, ` +
     `gated key in ${(100 * gatedSeeds / seeds).toFixed(0)}%, deepest key sphere ${JSON.stringify(depth)}`);
+  if (opts.pool === 3 && opts.bossLocations && Object.keys(freed).length < 2) fail(`the seeds checked free only ${Object.keys(freed).join() || 'no spot'}`);
   if (opts.pool === 3) {
     const pct = n => `${(100 * n / seeds).toFixed(0)}%`;
     console.log(`  needed item held: ${Object.entries(held).map(([g, n]) => `${g} ${pct(n)}`).join(', ')}; chains: long ${pct(chains.long)}, short ${pct(chains.short)}, none ${pct(chains.none)}`);
