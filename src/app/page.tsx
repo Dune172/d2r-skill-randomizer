@@ -64,49 +64,43 @@ const faqSchema = {
   ],
 };
 
-const features = [
+const shuffles = [
   {
-    icon: '⚔',
-    title: 'Skills From Every Class',
-    desc: 'Each class gets three new tree layouts and skills from all eight classes. Your Sorceress might shout war cries while your Necromancer fires a bow.',
+    title: 'Skills',
+    when: 'In every seed',
+    desc: 'Each class gets three new tree layouts and skills from all eight classes. Your Sorceress might shout war cries while your Necromancer fires a bow. Synergies point at skills you actually have, and every skill can be reached.',
   },
   {
-    icon: '🔗',
-    title: 'Trees That Still Work',
-    desc: 'Synergies point at skills you actually have, and prerequisites are rebuilt so every skill can be reached.',
+    title: 'Monsters',
+    when: 'Optional',
+    desc: 'Monster families trade places between acts, with stats and rewards rebalanced for their new areas.',
   },
   {
-    icon: '👹',
-    title: 'Monster Shuffle',
-    desc: 'Optional: monster families trade places between acts, with stats and rewards rebalanced for their new areas.',
+    title: 'Item Stats',
+    when: 'Optional',
+    desc: 'Reroll the stats on uniques, set items and runewords. Each one is swapped for a stat of similar strength.',
   },
   {
-    icon: '💍',
-    title: 'Random Item Stats',
-    desc: 'Optional: reroll the stats on uniques, set items and runewords. Each one is swapped for a stat of similar strength.',
+    title: 'Acts and Quest Items',
+    when: 'Optional',
+    desc: 'Start with later acts open and hunt for quest items hidden in new places, with hints from the NPCs in town.',
   },
+];
+
+const waysToPlay = [
   {
-    icon: '🗝',
-    title: 'Open Acts and Quest Items',
-    desc: 'Optional: start with later acts open and hunt for quest items hidden in new places, with hints from the NPCs in town.',
-  },
-  {
-    icon: '🛠',
-    title: 'Class Builder',
-    desc: 'Design one class by hand, every skill slot included, and let the other seven randomize from what is left.',
-  },
-  {
-    icon: '🌐',
-    title: 'Archipelago Multiworld',
-    desc: 'In preview: your skill points become items scattered across everyone’s games in an Archipelago multiworld.',
-  },
-  {
-    icon: '🔢',
     title: 'Shareable Seeds',
     desc: 'Pick a number and download a ready-to-install ZIP. The same seed and options give your friends the exact same run.',
   },
   {
-    icon: '🛡',
+    title: 'Class Builder',
+    desc: 'Design one class by hand, every skill slot included, and let the other seven randomize from what is left.',
+  },
+  {
+    title: 'Archipelago',
+    desc: 'In preview: your skill points become items scattered across everyone’s games in a multiworld.',
+  },
+  {
     title: 'Offline Only',
     desc: 'Play single-player, or TCP/IP with offline characters. Never use the mod with Battle.net online characters.',
   },
@@ -209,22 +203,44 @@ export default function Home() {
         <div className="flex-1 h-px bg-gradient-to-l from-transparent via-[#7a5818] to-[#c8942a]" />
       </div>
 
-      {/* ── Feature Grid ── */}
-      <section className="max-w-5xl mx-auto px-4 mb-14">
-        <h2 className="font-cinzel font-bold text-[#c8942a] tracking-[0.15em] uppercase text-xs text-center mb-8">
+      {/* ── What gets randomized ── */}
+      <section className="max-w-5xl mx-auto px-4 mb-16">
+        <h2 className="font-cinzel font-bold text-[#c8942a] tracking-[0.1em] uppercase text-lg text-center mb-6">
           What Gets Randomized
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {features.map((f) => (
-            <div
-              key={f.title}
-              className="border border-[#3a1510] bg-[#0c0304] p-5 panel-shadow feature-card transition-colors group"
-            >
-              <div className="text-2xl mb-3 text-[#c8942a]">{f.icon}</div>
-              <h3 className="font-cinzel font-bold text-[#e8c87a] text-sm tracking-[0.08em] mb-2">
-                {f.title}
-              </h3>
-              <p className="text-[#a89060]/75 text-xs leading-relaxed">{f.desc}</p>
+
+        {/* One panel, quartered by hairlines that meet at the site's diamond. The
+            1px gaps show the grid's own background, so the rules always line up. */}
+        <div className="card-ornate panel-shadow border border-[#3a1510]">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-[#3a1510]">
+            {shuffles.map((s, i) => (
+              <div key={s.title} className="relative bg-[#0c0304] px-6 py-7 md:px-9 md:py-9">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3">
+                  <h3 className="font-cinzel font-bold text-[#e8c87a] text-xl md:text-2xl leading-tight">
+                    {s.title}
+                  </h3>
+                  <span className="text-[#a87830] text-sm">{s.when}</span>
+                </div>
+                <p className="text-[#b8a070] text-[15px] leading-relaxed">{s.desc}</p>
+                {i === 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="hidden md:block absolute z-10 -bottom-px -right-px size-2.5 translate-x-1/2 translate-y-1/2 rotate-45 bg-[#c8942a] ring-4 ring-[#0c0304]"
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <h2 className="font-cinzel font-bold text-[#c8942a] tracking-[0.1em] uppercase text-lg text-center mt-14 mb-6">
+          How You Play
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-7">
+          {waysToPlay.map((w) => (
+            <div key={w.title}>
+              <h3 className="font-cinzel font-bold text-[#e8c87a] text-base mb-1.5">{w.title}</h3>
+              <p className="text-[#a89060] text-sm leading-relaxed">{w.desc}</p>
             </div>
           ))}
         </div>
